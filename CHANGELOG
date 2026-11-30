@@ -5,6 +5,34 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.6 — 2026-11-30 — pietro gerletti
+
+A killed warm-up worker no longer hangs the job until its walltime
+------------------------------------------------------------------
+
+#20261127-1353 (N = 10000 over 1825 days): all 168 builds, tx, runs and the
+11 explore tasks completed, but the pack job (`pack_cache.sh`, 16 GB, 8 CPUs)
+ended TIMEOUT after 3 h with an OOM event, and 4 of the 32 warm shards
+timed out at 1 h. Its log stops at `[warm] 9100/9116 daily`, 8 minutes in:
+the `daily` kind reads a seed's raw run output, eight of them at once went over
+16 GB, the kernel killed one worker, and `multiprocessing.Pool.imap_unordered`
+waited for that task's answer for the remaining 2 h 50 min. No archive was
+written.
+
+New `figures_gui/procpool.py`: `run()` uses `concurrent.futures`, which
+notices a dead worker (BrokenProcessPool), and retries whatever was unfinished
+on half the processes; at one process the job that was running is reported as
+`KILLED` and the rest go on. `warm_panels.py` and `warm_explore.py` use it. A
+memo that could not be warmed is computed on demand in the studio, as before.
+`compute.py` (the build), `export_transmissions.py` and
+`export_clade_explorer.py` keep `multiprocessing.Pool`: `compute.py` is a
+hashed file, and none of the three failed here.
+
+`figures_gui/test_procpool.py`: 13 checks, workers killed with SIGKILL as the
+OOM killer does, under a 60 s alarm.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.5 — 2026-11-27 — pietro gerletti
 
 One set per folder: pack, prune and unpack keep builds apart

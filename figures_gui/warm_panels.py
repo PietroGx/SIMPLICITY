@@ -41,7 +41,6 @@ import json
 import os
 import sys
 import time
-from multiprocessing import Pool
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -50,6 +49,7 @@ sys.path.insert(0, HERE)
 import compute
 import layout
 import panels
+import procpool
 import sweep
 
 # The read parameters the rail offers. The build axes are not listed here: they
@@ -212,21 +212,22 @@ def main():
     t0 = time.time()
     nbad = 0
     seen = {}
-    with Pool(a.procs, initializer=_init,
-              initargs=(store, a.stamp, a.exp_name)) as pool:
-        for i, (kind, q, dt, err) in enumerate(
-                pool.imap_unordered(_one, jobs, chunksize=4), 1):
-            seen[kind] = seen.get(kind, 0) + dt
-            if err:
-                nbad += 1
-                if nbad <= 20:
-                    print(f"[warm] {i}/{len(jobs)} {kind} {q}  FAILED  {err}",
-                          flush=True)
-            elif i % 50 == 0 or i == len(jobs):
-                el = time.time() - t0
-                eta = el * (len(jobs) - i) / max(i, 1)
-                print(f"[warm] {i}/{len(jobs)} {kind}  {el/60:5.1f} min in, "
-                      f"~{eta/60:.0f} min left, {nbad} failed", flush=True)
+    shrink = lambda n, left: print(f"[warm] a worker was killed (out of memory?): "
+                                   f"{left} unfinished jobs again on {n} process(es)", flush=True)
+    for i, (job, res, killed) in enumerate(procpool.run(
+            _one, jobs, a.procs, _init, (store, a.stamp, a.exp_name), shrink), 1):
+        kind, q, dt, err = res or (job[0], job[1], 0.0, killed)
+        seen[kind] = seen.get(kind, 0) + dt
+        if err:
+            nbad += 1
+            if nbad <= 20:
+                print(f"[warm] {i}/{len(jobs)} {kind} {q}  FAILED  {err}",
+                      flush=True)
+        elif i % 50 == 0 or i == len(jobs):
+            el = time.time() - t0
+            eta = el * (len(jobs) - i) / max(i, 1)
+            print(f"[warm] {i}/{len(jobs)} {kind}  {el/60:5.1f} min in, "
+                  f"~{eta/60:.0f} min left, {nbad} failed", flush=True)
     size = sum(os.path.getsize(os.path.join(d, f)) for d in layout.memo_dirs(store)
                if os.path.isdir(d) for f in os.listdir(d))
     print("[warm] core-seconds by kind: "

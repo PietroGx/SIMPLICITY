@@ -33,7 +33,6 @@ import argparse
 import os
 import sys
 import time
-from multiprocessing import Pool
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -44,6 +43,7 @@ import compute                                                    # noqa: E402
 import panels                                                     # noqa: E402
 import sweep                                                      # noqa: E402
 import explore                                                    # noqa: E402
+import procpool                                                   # noqa: E402
 
 FIG5_Q = dict(  # the detection tabs' defaults, which Figure 5 measures with
     k=None, mt=None, win="15", prom="0.1", lo="0.1", burnin="1",
@@ -124,13 +124,15 @@ def main():
     print(f"[warm_explore] {a.exp_name} #{a.stamp}  {len(pairs)} (k, m_T) pair(s)  "
           f"{len(jobs)} runs (shard {si}/{sn})  store={store}", flush=True)
     t0, bad = time.time(), []
-    with Pool(max(1, a.procs)) as pool:
-        for i, (sc, seed, s, err) in enumerate(pool.imap_unordered(_one, jobs), 1):
-            if err:
-                bad.append(f"{sc}/{seed}: {err}")
-            if err or i % 25 == 0 or i == len(jobs):
-                print(f"  {i}/{len(jobs)}  {sc}/{seed}  {s} s{'  ' + err if err else ''}"
-                      f"   elapsed {time.time() - t0:.0f} s", flush=True)
+    shrink = lambda n, left: print(f"[warm_explore] a worker was killed (out of memory?): "
+                                   f"{left} unfinished runs again on {n} process(es)", flush=True)
+    for i, (job, res, killed) in enumerate(procpool.run(_one, jobs, a.procs, on_shrink=shrink), 1):
+        sc, seed, s, err = res or (job[3], job[4], 0, killed)
+        if err:
+            bad.append(f"{sc}/{seed}: {err}")
+        if err or i % 25 == 0 or i == len(jobs):
+            print(f"  {i}/{len(jobs)}  {sc}/{seed}  {s} s{'  ' + err if err else ''}"
+                  f"   elapsed {time.time() - t0:.0f} s", flush=True)
     if not a.no_panel and sn == 1 and not bad:
         qs = panels_to_warm(pairs, a.k, a.mt)
         for i, q in enumerate(qs, 1):
