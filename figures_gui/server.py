@@ -16,7 +16,7 @@ and this box also serves production vhosts:
 Every path the browser uses is origin-relative, so putting nginx in front needs
 no code change.
 """
-import argparse, json, os, shutil, subprocess, sys, threading, time
+import argparse, json, os, subprocess, sys, threading, time
 import numpy as np
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -145,26 +145,6 @@ class Jobs:
 
 
 JOBS = Jobs()
-
-
-def cache_cap(limit_gb):
-    """Keep the cache under a cap, oldest keyed directory first. The box runs at
-    84% full and a full disk would break the production vhosts, not just this."""
-    root = os.path.join(STORE, "cache")
-    if not os.path.isdir(root):
-        return
-    def size(p):
-        return sum(os.path.getsize(os.path.join(d, f))
-                   for d, _, fs in os.walk(p) for f in fs)
-    ds = [(os.path.getmtime(os.path.join(root, d)), os.path.join(root, d))
-          for d in os.listdir(root) if os.path.isdir(os.path.join(root, d))]
-    ds.sort()
-    tot = sum(size(p) for _, p in ds)
-    cap = limit_gb * 1024 ** 3
-    while tot > cap and len(ds) > 1:
-        _, p = ds.pop(0)
-        tot -= size(p)
-        shutil.rmtree(p, ignore_errors=True)
 
 
 # ------------------------------------------------------------------ presets
@@ -349,7 +329,8 @@ class H(SimpleHTTPRequestHandler):
             # thread and the Export page saw a dropped connection, not an error
             return self._send({"error": f"{type(exc).__name__}: {exc}"}, 500)
 
-        cache_cap(float(body.get("cap_gb", 4)))
+        if which == "clades":       # only what nothing reads: builds at another hash, older caches
+            layout.prune(STORE, True, [])
         ok, msg = JOBS.start(name, argv)
         return self._send({"started": ok, "msg": msg, "name": name},
                           200 if ok else 409)

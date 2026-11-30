@@ -5,6 +5,29 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.7 — 2026-11-30 — pietro gerletti
+
+The studio no longer deletes the warmed caches when a rebuild starts
+---------------------------------------------------------------------
+
+Figure 5 stopped loading on exp 2 after Figure 1 rebuilt itself. Every heavy
+POST (`/api/rebuild/clades`, `/transmissions`, `/fig1`) first ran
+`server.cache_cap(4)`, which deleted `exploration/cache/` directories, oldest
+first, until the cache was under 4 GB. With the HPC set unpacked the cache is
+5.4 GB, and the oldest directories were `_explore` and `_panels`: 5,286 run
+records, 35 Figure 5 panels, 10,500 daily records and 336 across memos, all
+warmed on the HPC. Figure 5 then measured all 250 simulations from scratch,
+minutes per load. `cache_cap` dated from v2.5.17, when the cache was a few
+builds.
+
+`cache_cap` is gone. A clade rebuild runs `layout.prune` instead, which deletes
+only builds at another code hash and caches older than the current builds;
+Figure 1 and transmission rebuilds touch no cache. Exp 2 was reinstalled from
+its archive with `layout.py unpack` (`fig1/` kept); `check_app.js` 158 passed,
+in 10 s.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.6 — 2026-11-30 — pietro gerletti
 
 A killed warm-up worker no longer hangs the job until its walltime
