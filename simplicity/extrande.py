@@ -25,6 +25,7 @@ import os
 import json
 import numpy as np
 import simplicity.population_model as SIDR
+import simplicity.settings_manager as sm
 import simplicity.evolution.mutations as evo
 import simplicity.evolution.reference as ref
 import simplicity.phenotype.consensus as c
@@ -146,6 +147,17 @@ def get_helpers(phenotype_model, parameters, rng1, rng2):
     
     tau_inf_long = parameters['tau_2'] + parameters['tau_3_long']
     beta_long = parameters['R_long']/ tau_inf_long
+
+    sm.check_switch_and_onset(parameters)
+    R2, R_sw = parameters.get('R_after_switch'), parameters.get('R_switch_infections')
+    Rl2, Rl_sw = parameters.get('R_long_after_switch'), parameters.get('R_long_switch_infections')
+    beta_standard_2 = beta_standard if R_sw is None else R2 / tau_inf_standard
+    beta_long_2 = beta_long if Rl_sw is None else Rl2 / tau_inf_long
+
+    def betas(population):
+        n = population.cumulative_infections
+        return (beta_standard if R_sw is None or n < R_sw else beta_standard_2,
+                beta_long if Rl_sw is None or n < Rl_sw else beta_long_2)
     
     # print(f'R: {R} Beta: {beta}')
     k_ds = dr.get_k_d_from_diagnosis_rate(
@@ -177,7 +189,7 @@ def get_helpers(phenotype_model, parameters, rng1, rng2):
                                if use_consensus else None)
     
     def compute_upperbound(population):
-        propensities, params = SIDR.SIDR_propensities(population, beta_standard, beta_long, k_ds, k_dl, k_v)
+        propensities, params = SIDR.SIDR_propensities(population, *betas(population), k_ds, k_dl, k_v)
         # a0 = sum(rate for rate, _ in propensities)
         B = np.sum(params) * population.infected
         # print(f"B = {B}")
@@ -243,7 +255,7 @@ def get_helpers(phenotype_model, parameters, rng1, rng2):
                 return reaction_id
     
     def reaction_step(population, B):
-        propensities, _ = SIDR.SIDR_propensities(population, beta_standard, beta_long, k_ds, k_dl, k_v)
+        propensities, _ = SIDR.SIDR_propensities(population, *betas(population), k_ds, k_dl, k_v)
         tau_2 = rng2.uniform(0, B)
         return fire_reaction(population, propensities, tau_2)
     
@@ -269,6 +281,7 @@ def get_helpers(phenotype_model, parameters, rng1, rng2):
     "update_fitness_step": update_fitness_step,
     "mutation_step": mutation_step,
     "reaction_step": reaction_step,
+    "betas": betas,
     }
 
 def extrande_core_loop(parameters, population, helpers, sim_id, progress_file_path=None):

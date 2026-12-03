@@ -250,12 +250,17 @@ def derive_scenario_params(scenario, sp):
     tau_3_long = derive_tau_3_long(scenario, sp)
     is_long = ratio > 0.0
 
+    r_long_2 = scenario.get("R_long_after_switch") if is_long else None
+    r_long_sw = scenario.get("R_long_switch_infections") if is_long else None
     return {
         "scenario_name": name,
         "long_shedders_ratio": float(ratio),
         "susceptibility_long": float(scenario["susceptibility_long"]),
         "tau_3_long": tau_3_long,
         "R_long": float(scenario["R_long"]) if is_long else 0.0,
+        "R_long_after_switch": None if r_long_2 is None else float(r_long_2),
+        "R_long_switch_infections": None if r_long_sw is None else int(r_long_sw),
+        "long_shedder_onset": float(scenario.get("long_shedder_onset") or 0.0) if is_long else 0.0,
         "sequence_long_shedders": False,
         "is_long": is_long,
     }
@@ -417,12 +422,17 @@ def build_cal1_settings(seeds, ranges, R=None, ih_virus_emergence_rate=None,
 # Fixed experiment overrides shared by cal_2 and exp (mirrors the population
 # context of the impact experiment). Single source of truth -- previously
 # duplicated verbatim in both scripts.
+# The standard R switch holds for cal_2 and every scenario, control included.
+# Stated only when set, so a run without it builds exactly what it did before.
+R_SWITCH_KEYS = ("R_after_switch", "R_switch_infections")
 USER_FIXED_PARAMS = {
     "population_size": POPULATION_SIZE,
     "infected_individuals_at_start": INFECTED_AT_START,
     "R": R_STANDARD,
     "final_time": SETTINGS["population"]["final_time"],
     "IH_virus_emergence_rate": SETTINGS["population"]["IH_virus_emergence_rate"],
+    **{k: SETTINGS["population"][k] for k in R_SWITCH_KEYS
+       if SETTINGS["population"][k] is not None},
 }
 
 # cal_2 calibrates over the SAME window the experiment phase runs on, by
@@ -680,6 +690,15 @@ def build_exp_scenario_settings(row, n_seeds, consensus=DEFAULT_CONSENSUS):
     is_control = float(row["long_shedders_ratio"]) == 0.0
 
     fixed = USER_FIXED_PARAMS.copy()
+    # Columns a table frozen before they existed does not have: the R switch
+    # then falls back to USER_FIXED_PARAMS, the per-scenario ones to off.
+    # An empty cell (NaN) means not set.
+    for key, cast in OPTIONAL_TABLE_COLUMNS.items():
+        if key not in row:
+            continue
+        fixed.pop(key, None)
+        if not pd.isna(row[key]) and (key != "long_shedder_onset" or float(row[key]) > 0):
+            fixed[key] = cast(row[key])
     fixed.update({
         "R": float(row["R"]),
         "IH_virus_emergence_rate": float(row["IH_virus_emergence_rate"]),
@@ -789,11 +808,19 @@ NSR_RANGES = {
     "cal_std": dict(SETTINGS["cal_2"]["nsr_std"]),
 }
 
+# Not required of a frozen table: those written before them still load.
+OPTIONAL_TABLE_COLUMNS = {
+    "R_after_switch": float, "R_switch_infections": int,
+    "R_long_after_switch": float, "R_long_switch_infections": int,
+    "long_shedder_onset": float,
+}
+
 TABLE_COLUMNS = [
     "scenario_name", "tau_3_long", "long_shedders_ratio", "susceptibility_long",
     "R", "IH_virus_emergence_rate", "R_long",
     "nucleotide_substitution_rate_long", "nucleotide_substitution_rate",
     "target_osr_long", "model_type", "long_calib_source", "std_calib_source",
+    *OPTIONAL_TABLE_COLUMNS,
 ]
 
 

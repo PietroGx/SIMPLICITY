@@ -54,6 +54,11 @@ KEYS = {
 SCENARIO_KEYS = ("name", "inf_duration_long", "long_shedders_ratio", "R_long",
                  "susceptibility_long")
 RANGE_KEYS = ("min", "max", "steps")
+# Keys a file may leave out, with the value an absent key means. Files written
+# before they existed load unchanged; with_defaults fills them in.
+OPTIONAL = {"population": {"R_after_switch": None, "R_switch_infections": None}}
+SCENARIO_OPTIONAL = {"long_shedder_onset": 0.0, "R_long_after_switch": None,
+                     "R_long_switch_infections": None}
 _NAME = re.compile(r"^[A-Za-z0-9]+(_[A-Za-z0-9]+)*$")
 _MEM = re.compile(r"^[1-9][0-9]*[KMGT]?$")
 _TIME = re.compile(r"^([0-9]+-)?[0-9]{1,2}(:[0-9]{2}){0,2}$")
@@ -75,7 +80,7 @@ def validate(s):
     """Every problem in one pass, as a list of messages; [] when valid."""
     errs = []
 
-    def obj(d, keys, where):
+    def obj(d, keys, where, optional=()):
         if not isinstance(d, dict):
             errs.append(f"{where}: expected an object")
             return False
@@ -83,7 +88,7 @@ def validate(s):
             if k not in d:
                 errs.append(f"{where}: missing '{k}'")
         for k in d:
-            if k not in keys:
+            if k not in keys and k not in optional:
                 errs.append(f"{where}: unknown key '{k}'")
         return all(k in d for k in keys)
 
@@ -98,6 +103,14 @@ def validate(s):
             errs.append(f"{where}: must be <= {hi}, got {v}")
             return False
         return True
+
+    def switch(d, value_key, threshold_key, where):
+        value, threshold = d.get(value_key), d.get(threshold_key)
+        if (value is None) != (threshold is None):
+            errs.append(f"{where}.{threshold_key}: set together with {value_key}, or both null")
+        elif value is not None:
+            num(value, f"{where}.{value_key}", 0, strict=False)
+            num(threshold, f"{where}.{threshold_key}", 1, integer=True, strict=False)
 
     def nsr_range(r, where):
         if obj(r, RANGE_KEYS, where):
@@ -115,7 +128,7 @@ def validate(s):
         errs.append("description: expected a string")
 
     p = s.get("population")
-    if obj(p, KEYS["population"], "population"):
+    if obj(p, KEYS["population"], "population", OPTIONAL["population"]):
         if num(p["population_size"], "population.population_size", 1, integer=True, strict=False) \
                 and num(p["infected_individuals_at_start"],
                         "population.infected_individuals_at_start", 1, integer=True,
@@ -125,6 +138,7 @@ def validate(s):
         num(p["R"], "population.R", 0)
         num(p["IH_virus_emergence_rate"], "population.IH_virus_emergence_rate", 0)
         num(p["final_time"], "population.final_time", 0, integer=True)
+        switch(p, "R_after_switch", "R_switch_infections", "population")
 
     sc = s.get("scenarios")
     if not isinstance(sc, list) or not sc:
@@ -133,7 +147,7 @@ def validate(s):
         names = []
         for i, x in enumerate(sc):
             where = f"scenarios[{i}]"
-            if not obj(x, SCENARIO_KEYS, where):
+            if not obj(x, SCENARIO_KEYS, where, SCENARIO_OPTIONAL):
                 continue
             name = x["name"]
             where = f"scenarios[{i}] '{name}'"
@@ -145,13 +159,19 @@ def validate(s):
                        strict=False):
                 continue
             num(x["susceptibility_long"], f"{where}.susceptibility_long", 0)
+            onset = x.get("long_shedder_onset", 0.0)
             if x["long_shedders_ratio"] == 0:
-                for k in ("inf_duration_long", "R_long"):
-                    if x[k] is not None:
+                for k in ("inf_duration_long", "R_long", "R_long_after_switch",
+                          "R_long_switch_infections"):
+                    if x.get(k) is not None:
                         errs.append(f"{where}: {k} must be null when long_shedders_ratio is 0")
+                if onset != 0:
+                    errs.append(f"{where}: long_shedder_onset must be 0 when long_shedders_ratio is 0")
             else:
                 num(x["inf_duration_long"], f"{where}.inf_duration_long", 0)
                 num(x["R_long"], f"{where}.R_long", 0)
+                num(onset, f"{where}.long_shedder_onset", 0, strict=False)
+                switch(x, "R_long_after_switch", "R_long_switch_infections", where)
         dup = sorted({n for n in names if names.count(n) > 1})
         if dup:
             errs.append(f"scenarios: duplicate names {dup}")
@@ -193,15 +213,39 @@ def validate(s):
 FLOATS = {"population": ("R", "IH_virus_emergence_rate"),
           "cal_1": ("R",), "targets": ("osr_std", "osr_long")}
 SCENARIO_FLOATS = ("inf_duration_long", "long_shedders_ratio", "R_long",
-                   "susceptibility_long")
+                   "susceptibility_long", "long_shedder_onset", "R_long_after_switch")
+NULLABLE_FLOATS = {"population": ("R_after_switch",)}
+
+
+def with_defaults(s):
+    """A deep copy of `s` with every OPTIONAL key it leaves out set to its
+    default. Leaves anything that is not the expected shape alone."""
+    s = json.loads(json.dumps(s))
+    if not isinstance(s, dict):
+        return s
+    for sec, defaults in OPTIONAL.items():
+        if isinstance(s.get(sec), dict):
+            for k, v in defaults.items():
+                s[sec].setdefault(k, v)
+    scenarios = s.get("scenarios")
+    for x in scenarios if isinstance(scenarios, list) else []:
+        if isinstance(x, dict):
+            for k, v in SCENARIO_OPTIONAL.items():
+                x.setdefault(k, v)
+    return s
 
 
 def normalize(s):
-    """A deep copy of a VALID settings dict with every real-valued field a float."""
-    s = json.loads(json.dumps(s))
+    """A deep copy of a VALID settings dict, OPTIONAL keys filled in, with
+    every real-valued field a float."""
+    s = with_defaults(s)
     for sec, keys in FLOATS.items():
         for k in keys:
             s[sec][k] = float(s[sec][k])
+    for sec, keys in NULLABLE_FLOATS.items():
+        for k in keys:
+            if s[sec][k] is not None:
+                s[sec][k] = float(s[sec][k])
     for x in s["scenarios"]:
         for k in SCENARIO_FLOATS:
             if x[k] is not None:

@@ -12,7 +12,9 @@ actually used:
                           infections equals a standard one's. R_long is set to
                           R_STANDARD and the per-day rate is R / infectious
                           duration, so a longer duration means a LOWER daily
-                          rate, not more infections
+                          rate, not more infections. With an R switch, in both
+                          regimes: R_long_after_switch equals R_after_switch
+                          and the two switch at the same cumulative infections
   equal susceptibility    susceptibility_long = 1.0, so a long shedder is no
                           more or less likely to be infected in the first place
 
@@ -20,10 +22,10 @@ Read from `Data/<exp>/setup_data/nsr_calibration_table.csv` -- the frozen table
 of a real run -- through `build_exp_scenario_settings`, the same builder the
 pipeline calls, rather than from a parameter dict rebuilt here.
 
-The daily rates are computed from the expressions at `simplicity/extrande.py`
-lines 145 and 148, which are locals of `get_helpers` and cannot be imported.
-Section C asserts those two lines still read as mirrored, so a change there
-fails this check instead of silently invalidating it.
+The daily rates are computed from the expressions in `simplicity/extrande.py`
+`get_helpers`, which are locals and cannot be imported. Section C asserts
+those lines still read as mirrored, so a change there fails this check
+instead of silently invalidating it.
 
 Read-only, runs no simulation. Run from the repo root:
 
@@ -39,6 +41,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "scripts", "experiments_pipeline"))
 
+import simplicity
+assert simplicity.__file__.startswith(os.path.join(ROOT, "simplicity")), simplicity.__file__
 import impact_long_shedders_config as C
 import simplicity.population_model as pm
 import simplicity.settings_manager as sm
@@ -62,6 +66,16 @@ MIRRORED = [
      "tau_inf_standard = parameters['tau_2'] + parameters['tau_3']"),
     ("simplicity/extrande.py",
      "tau_inf_long = parameters['tau_2'] + parameters['tau_3_long']"),
+    ("simplicity/extrande.py",
+     "beta_standard_2 = beta_standard if R_sw is None else R2 / tau_inf_standard"),
+    ("simplicity/extrande.py",
+     "beta_long_2 = beta_long if Rl_sw is None else Rl2 / tau_inf_long"),
+    ("simplicity/extrande.py",
+     "return (beta_standard if R_sw is None or n < R_sw else beta_standard_2,"),
+    ("simplicity/extrande.py",
+     "beta_long if Rl_sw is None or n < Rl_sw else beta_long_2)"),
+    ("simplicity/population.py",
+     "return self.infected + self.diagnosed + self.recovered"),
     ("simplicity/population_model.py",
      "s = population.susceptibility_long"),
 ]
@@ -85,13 +99,33 @@ def section_a(rows):
         ratio = float(fixed["long_shedders_ratio"])
         R, R_long = float(fixed["R"]), float(fixed["R_long"])
         s = float(fixed["susceptibility_long"])
+        regimes = _regimes(fixed)
         if ratio == 0.0:
             ck(True, f"{name:10} no long shedders (ratio 0), R={R}, "
                      f"R_long={R_long} unused")
-        else:
+        elif len(regimes) == 1:
             ck(R_long == R,
                f"{name:10} R_long == R ({R_long} vs {R})")
+        else:
+            for label, (r, r_long) in regimes.items():
+                ck(r_long == r, f"{name:10} {label}: R_long == R ({r_long} vs {r})")
         ck(s == 1.0, f"{name:10} susceptibility_long == 1.0 (got {s})")
+
+
+def _regimes(f):
+    """(R, R_long) in force over each stretch of cumulative infections, keyed
+    by a label naming it. One entry when neither type switches."""
+    sw = sorted({int(f[k]) for k in ("R_switch_infections", "R_long_switch_infections")
+                 if f.get(k) is not None})
+    out = {}
+    for lo, hi in zip([0] + sw, sw + [None]):
+        def at(value_key, threshold_key, base):
+            t = f.get(threshold_key)
+            return float(f[value_key]) if t is not None and lo >= int(t) else float(f[base])
+        label = f"cumulative infections [{lo}, {hi if hi is not None else 'end'})"
+        out[label] = (at("R_after_switch", "R_switch_infections", "R"),
+                      at("R_long_after_switch", "R_long_switch_infections", "R_long"))
+    return out
 
 
 def section_b(rows):
@@ -109,23 +143,23 @@ def section_b(rows):
         f = dict(sm._STANDARD_VALUES_DEFAULTS, **f)
         ti_s = float(f["tau_2"]) + float(f["tau_3"])
         ti_l = float(f["tau_2"]) + float(f["tau_3_long"])
-        b_s = float(f["R"]) / ti_s
-        b_l = float(f["R_long"]) / ti_l
-        print(f"  {name:10} {ti_s:12.2f} {ti_l:13.2f} {b_s:10.5f} "
-              f"{b_l:10.5f} {b_s * ti_s:13.3f} {b_l * ti_l:14.3f}")
-        ck(abs(b_s * ti_s - b_l * ti_l) < 1e-9,
-           f"{name:10} expected secondary infections equal "
-           f"({b_s * ti_s:.3f} vs {b_l * ti_l:.3f})")
-        ck(b_l < b_s,
-           f"{name:10} the long daily rate is LOWER "
-           f"({b_l:.5f} < {b_s:.5f}), i.e. spread over {ti_l / ti_s:.1f}x longer")
+        for label, (r, r_long) in _regimes(f).items():
+            b_s, b_l = r / ti_s, r_long / ti_l
+            print(f"  {name:10} {ti_s:12.2f} {ti_l:13.2f} {b_s:10.5f} "
+                  f"{b_l:10.5f} {b_s * ti_s:13.3f} {b_l * ti_l:14.3f}   {label}")
+            ck(abs(b_s * ti_s - b_l * ti_l) < 1e-9,
+               f"{name:10} expected secondary infections equal "
+               f"({b_s * ti_s:.3f} vs {b_l * ti_l:.3f})")
+            ck(b_l < b_s,
+               f"{name:10} the long daily rate is LOWER "
+               f"({b_l:.5f} < {b_s:.5f}), i.e. spread over {ti_l / ti_s:.1f}x longer")
 
-        # the real propensity function, with equal numbers of each type
-        props, _ = pm.SIDR_propensities(_Stub(100, 100), b_s, b_l, 0.0, 0.0, 0.0)
-        d = dict((p[0], p[1]) for p in props)
-        ck(abs(d["infection_long"] / d["infection_standard"] - b_l / b_s) < 1e-12,
-           f"{name:10} SIDR_propensities scales the two arms by their own beta "
-           f"({d['infection_long'] / d['infection_standard']:.3f})")
+            # the real propensity function, with equal numbers of each type
+            props, _ = pm.SIDR_propensities(_Stub(100, 100), b_s, b_l, 0.0, 0.0, 0.0)
+            d = dict((p[0], p[1]) for p in props)
+            ck(abs(d["infection_long"] / d["infection_standard"] - b_l / b_s) < 1e-12,
+               f"{name:10} SIDR_propensities scales the two arms by their own beta "
+               f"({d['infection_long'] / d['infection_standard']:.3f})")
 
 
 def section_c():

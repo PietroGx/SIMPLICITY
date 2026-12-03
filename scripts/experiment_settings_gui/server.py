@@ -56,21 +56,26 @@ def derive(s):
     """What the pipeline would build from `s`, through the config's own
     functions. Assumes validate(s) returned no errors."""
     sp = sm.read_standard_parameters_values()
+    s = es.with_defaults(s)
     pop, scen = s["population"], s["scenarios"]
-    n = pop["population_size"]
+    n, i0 = pop["population_size"], pop["infected_individuals_at_start"]
     warn = []
     rows = []
     for x in scen:
         tau = cfg.derive_tau_3_long(x, sp)
+        onset = x["long_shedder_onset"]
         rows.append(dict(name=x["name"], tau_3_long=round(tau, 3),
-                         initial_long=int(round(n * x["long_shedders_ratio"]))))
+                         initial_long=0 if onset > 0 else int(round(n * x["long_shedders_ratio"]))))
         if x["long_shedders_ratio"] > 0 and tau <= 0:
             warn.append(f"{x['name']}: inf_duration_long {x['inf_duration_long']} d leaves "
                         f"tau_3_long = {tau:.2f} d after the other phases "
                         f"({cfg.phase_offset(sp):.2f} d); it must be longer")
-        if x["long_shedders_ratio"] > 0 and rows[-1]["initial_long"] == 0:
+        if x["long_shedders_ratio"] > 0 and onset == 0 and rows[-1]["initial_long"] == 0:
             warn.append(f"{x['name']}: {n} x {x['long_shedders_ratio']} rounds to 0 long "
                         f"shedders in the initial population")
+        if onset >= pop["final_time"]:
+            warn.append(f"{x['name']}: long_shedder_onset {onset} d is not before the end of "
+                        f"the window ({pop['final_time']} d), so no host ever becomes a long shedder")
     c1 = s["cal_1"]
     cohorts = []
     if all(r["tau_3_long"] > 0 for r, x in zip(rows, scen) if x["long_shedders_ratio"] > 0):
@@ -96,9 +101,27 @@ def derive(s):
                     + ", ".join(f"{k}={ref['population'][k]}" for k in scale)
                     + "; with a different population they may not bracket the targets. "
                       "Re-choose them (tests/run_nsr_range_finder.sh) before trusting a run.")
+    if pop["R_switch_infections"] is not None and pop["R_switch_infections"] <= i0:
+        warn.append(f"population: R_switch_infections {pop['R_switch_infections']} is not above "
+                    f"the {i0} seeded infections, so R_after_switch applies from day 0")
     for x in scen:
         if x["R_long"] is not None and x["R_long"] != pop["R"]:
             warn.append(f"{x['name']}: R_long {x['R_long']} differs from population R {pop['R']}")
+        if x["R_long_switch_infections"] is not None and x["R_long_switch_infections"] <= i0:
+            warn.append(f"{x['name']}: R_long_switch_infections {x['R_long_switch_infections']} is "
+                        f"not above the {i0} seeded infections, so R_long_after_switch applies "
+                        f"from day 0")
+        if x["long_shedders_ratio"] > 0 and (pop["R_switch_infections"] is not None
+                                            or x["R_long_switch_infections"] is not None):
+            after = pop["R"] if pop["R_after_switch"] is None else pop["R_after_switch"]
+            after_long = x["R_long"] if x["R_long_after_switch"] is None else x["R_long_after_switch"]
+            at = lambda v: "never" if v is None else f"at {v} cumulative infections"
+            if x["R_long_switch_infections"] != pop["R_switch_infections"]:
+                warn.append(f"{x['name']}: R_long switches {at(x['R_long_switch_infections'])}, "
+                            f"R {at(pop['R_switch_infections'])}; the two switch thresholds differ")
+            if after_long != after:
+                warn.append(f"{x['name']}: after the switch R_long is {after_long} and R is "
+                            f"{after}; they are no longer equal")
     return dict(reservoir=es.reservoir(n),
                 infected_at_start_pct=100 * pop["infected_individuals_at_start"] / n,
                 phase_offset=cfg.phase_offset(sp), scenarios=rows, cohorts=cohorts,
@@ -156,7 +179,7 @@ class H(SimpleHTTPRequestHandler):
                 return self._send(dict(error=f"no such file: {name}"), 404)
             with open(target) as fh:
                 try:
-                    return self._send(dict(name=name, settings=json.load(fh)))
+                    return self._send(dict(name=name, settings=es.with_defaults(json.load(fh))))
                 except json.JSONDecodeError as exc:
                     return self._send(dict(error=f"{name}: not valid JSON ({exc})"), 422)
         return super().do_GET()

@@ -59,12 +59,20 @@ def load_calibration_table(path):
     return df
 
 
+def _set(row, key):
+    """A frozen-table value, or None when the column is absent or empty."""
+    return None if key not in row or pd.isna(row[key]) else row[key]
+
+
 def describe(row):
     """What this scenario will run with, before anything is submitted."""
     name = row["scenario_name"]
     print(f"\n{'='*60}")
     print(f"[Group] {exp_group(name)}")
     print(f"   R            : {float(row['R'])}")
+    if _set(row, "R_after_switch") is not None:
+        print(f"   R switch     : R -> {float(row['R_after_switch'])} at "
+              f"{int(row['R_switch_infections'])} cumulative infections")
     print(f"   k_v          : {float(row['IH_virus_emergence_rate'])}")
     print(f"   standard NSR : {float(row['nucleotide_substitution_rate']):.8f}")
     if float(row["long_shedders_ratio"]) > 0.0:
@@ -72,6 +80,12 @@ def describe(row):
         print(f"   tau_3_long   : {float(row['tau_3_long'])}")
         print(f"   R_long       : {float(row['R_long']):.4f}")
         print(f"   LS ratio     : {float(row['long_shedders_ratio'])}")
+        if _set(row, "R_long_after_switch") is not None:
+            print(f"   R_long switch: R_long -> {float(row['R_long_after_switch'])} at "
+                  f"{int(row['R_long_switch_infections'])} cumulative infections")
+        if (_set(row, "long_shedder_onset") or 0.0) > 0:
+            print(f"   LS onset     : day {float(row['long_shedder_onset'])} "
+                  f"(all hosts standard before)")
     else:
         print(f"   (control: no long shedders)")
     print(f"{'='*60}")

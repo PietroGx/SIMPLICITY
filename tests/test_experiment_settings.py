@@ -22,6 +22,8 @@ REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 PIPE = os.path.join(REPO, 'scripts', 'experiments_pipeline')
 sys.path[:0] = [REPO, PIPE]
 
+import simplicity                                                 # noqa: E402
+assert simplicity.__file__.startswith(os.path.join(REPO, 'simplicity')), simplicity.__file__
 import simplicity.dir_manager as dm                               # noqa: E402
 import simplicity.population as pop                               # noqa: E402
 import simplicity.settings_manager as sm                          # noqa: E402
@@ -276,6 +278,165 @@ def test_reservoir_scales_with_population():
           pop.RESERVOIR_PER_CAPITA * 3000)
 
 
+def test_optional_keys():
+    """The R switch and long_shedder_onset are optional: every file written
+    before them loads, and a missing key means the feature is off."""
+    for f in sorted(os.listdir(es.SETTINGS_DIR)):
+        if f.endswith('.json'):
+            s = es.load(os.path.join(es.SETTINGS_DIR, f))
+            check(f'{f} loads, with the defaults filled in',
+                  (s['population']['R_after_switch'], s['population']['R_switch_infections'],
+                   {(x['long_shedder_onset'], x['R_long_after_switch'],
+                     x['R_long_switch_infections']) for x in s['scenarios']}),
+                  (None, None, {(0.0, None, None)}))
+    raw = default()
+    for k in es.OPTIONAL['population']:
+        raw['population'].pop(k, None)
+    for x in raw['scenarios']:
+        for k in es.SCENARIO_OPTIONAL:
+            x.pop(k, None)
+    check('a file without the optional keys is valid', es.validate(raw), [])
+    check('with_defaults adds them and leaves the rest alone',
+          {k: v for k, v in es.with_defaults(raw)['population'].items()
+           if k not in es.OPTIONAL['population']}, raw['population'])
+    check('with_defaults leaves a malformed file for validate to name',
+          es.with_defaults({'population': 3, 'scenarios': 'x'}), {'population': 3, 'scenarios': 'x'})
+
+    def sw(s):
+        s['population'].update(R_after_switch=2, R_switch_infections=300)
+        s['scenarios'][1].update(R_long_after_switch=2, R_long_switch_infections=300,
+                                 long_shedder_onset=30)
+    s = default()
+    sw(s)
+    check('the switch and an onset are accepted', es.validate(s), [])
+    n = es.check(s)
+    check('R_after_switch, R_long_after_switch and long_shedder_onset are stored as floats',
+          (type(n['population']['R_after_switch']), type(n['scenarios'][1]['R_long_after_switch']),
+           type(n['scenarios'][1]['long_shedder_onset']), type(n['population']['R_switch_infections'])),
+          (float, float, float, int))
+    cases = {
+        'R_after_switch without its threshold': (
+            lambda s: s['population'].update(R_after_switch=2.0), 'population.R_switch_infections'),
+        'a threshold without R_after_switch': (
+            lambda s: s['population'].update(R_switch_infections=300), 'population.R_switch_infections'),
+        'a threshold of 0': (
+            lambda s: s['population'].update(R_after_switch=2.0, R_switch_infections=0),
+            'population.R_switch_infections'),
+        'a fractional threshold': (
+            lambda s: s['population'].update(R_after_switch=2.0, R_switch_infections=300.5),
+            'population.R_switch_infections'),
+        'a negative R_after_switch': (
+            lambda s: s['population'].update(R_after_switch=-1.0, R_switch_infections=300),
+            'population.R_after_switch'),
+        'half an R_long switch': (
+            lambda s: s['scenarios'][1].update(R_long_after_switch=2.0), 'R_long_switch_infections'),
+        'a control with an R_long switch': (
+            lambda s: s['scenarios'][0].update(R_long_after_switch=2.0, R_long_switch_infections=5),
+            'must be null'),
+        'a control with an onset': (
+            lambda s: s['scenarios'][0].update(long_shedder_onset=30.0), 'long_shedder_onset must be 0'),
+        'a negative onset': (
+            lambda s: s['scenarios'][1].update(long_shedder_onset=-1.0), 'long_shedder_onset'),
+        'a misspelt optional key': (
+            lambda s: s['scenarios'][1].update(long_shedder_onst=3.0), "unknown key 'long_shedder_onst'"),
+    }
+    for label, (mutate, needle) in cases.items():
+        s = default()
+        mutate(s)
+        errs = es.validate(s)
+        check(f'refused: {label}', any(needle in e for e in errs), True)
+
+
+_BUILD = r"""
+import sys, os, json, argparse; sys.path[:0] = %r
+import pandas as pd
+import simplicity.dir_manager as dm
+dm.set_data_dir(%r)
+import impact_long_shedders_config as c
+import impact_long_shedders_cal_2 as cal2
+sp = __import__('simplicity.settings_manager', fromlist=['x']).read_standard_parameters_values()
+pairs = {p: 1e-3 for p in c.unique_long_tau_r_long_pairs(sp)}
+args = argparse.Namespace(consensus='distribution', R=c.USER_FIXED_PARAMS['R'],
+                          ih_virus_emergence_rate=0.1, target_osr_long=0.002, model='exp')
+path = cal2.write_frozen_table('test1', 1e-4, pairs, args, 'x', 'x')
+table = pd.read_csv(path)
+old = table.drop(columns=list(c.OPTIONAL_TABLE_COLUMNS))
+build = lambda t: {r['scenario_name']: c.build_exp_scenario_settings(r, 1)()[1] for _, r in t.iterrows()}
+cal1 = c.build_cal1_settings(1, c.NSR_RANGES['cal_long'])()
+cal2f = c.build_cal2_settings(1, c.NSR_RANGES['cal_std'])()[1]
+phase = c.build_exp_phase_settings([r for _, r in table.iterrows()], 1)()
+print(json.dumps(dict(columns=list(table.columns), new=build(table), old=build(old),
+                      cal1=[cal1[1]] + cal1[0]['_scenario_groups'], cal2=cal2f,
+                      phase=phase[0]['_scenario_groups'])))
+"""
+
+
+def _builds(settings_file, tag):
+    data = os.path.join(SCRATCH, f'test_experiment_settings_{tag}_Data')
+    os.makedirs(data, exist_ok=True)
+    r = subprocess.run([sys.executable, '-c', _BUILD % ([REPO, PIPE], data)],
+                       capture_output=True, text=True, cwd=REPO,
+                       env=dict(os.environ, **{es.SETTINGS_ENV: settings_file}))
+    if r.returncode:
+        print(r.stderr[-2000:])
+        return None
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+NEW_KEYS = set(es.OPTIONAL['population']) | set(es.SCENARIO_OPTIONAL)
+
+
+def test_switch_and_onset_reach_the_builders():
+    """From the settings file through cal_2's frozen table to the experiment
+    phase's parameters; a table frozen before the new columns still builds."""
+    off = _builds(scratch_file('off', default()), 'off')
+    check('default file: the builders ran', off is not None, True)
+    if off is None:
+        return
+    check('the frozen table carries the new columns',
+          set(es.OPTIONAL['population']) | set(es.SCENARIO_OPTIONAL) <= set(off['columns']), True)
+    check('default file: no new key reaches any scenario',
+          {k for f in off['new'].values() for k in f} & NEW_KEYS, set())
+    check('default file: the new table builds what a table without the columns builds',
+          off['new'], off['old'])
+    check('default file: nor cal_1 or cal_2', {k for f in off['cal1'] + [off['cal2']] for k in f}
+          & NEW_KEYS, set())
+
+    s = default()
+    s['population'].update(R_after_switch=2.0, R_switch_infections=300)
+    s['scenarios'][1].update(R_long_after_switch=2.0, R_long_switch_infections=300,
+                             long_shedder_onset=30.0)
+    on = _builds(scratch_file('on', s), 'on')
+    check('switch file: the builders ran', on is not None, True)
+    if on is None:
+        return
+    sw = {'R_after_switch': 2.0, 'R_switch_infections': 300}
+    check('control runs the standard R switch, no R_long switch, no onset',
+          {k: on['new']['control'].get(k) for k in NEW_KEYS},
+          {**sw, 'R_long_after_switch': None, 'R_long_switch_infections': None,
+           'long_shedder_onset': None})
+    check('SOT runs both switches and its onset',
+          {k: on['new']['SOT'].get(k) for k in NEW_KEYS},
+          {**sw, 'R_long_after_switch': 2.0, 'R_long_switch_infections': 300,
+           'long_shedder_onset': 30.0})
+    check('HIV_low runs the standard switch only',
+          {k: on['new']['HIV_low'].get(k) for k in NEW_KEYS},
+          {**sw, 'R_long_after_switch': None, 'R_long_switch_infections': None,
+           'long_shedder_onset': None})
+    check('thresholds stay integers through the csv',
+          type(on['new']['SOT']['R_long_switch_infections']), int)
+    check('cal_2 runs with the R switch', {k: on['cal2'].get(k) for k in sw}, sw)
+    check('cal_1 runs with neither feature',
+          {k for f in on['cal1'] for k in f} & NEW_KEYS, set())
+    check('the experiment phase groups carry the same values',
+          {g['name']: {k: g.get(k) for k in NEW_KEYS} for g in on['phase']},
+          {f'exp__{n}': {k: f.get(k) for k in NEW_KEYS} for n, f in on['new'].items()})
+    check('a table frozen without the columns falls back to the settings\' R switch only',
+          {n: {k: f.get(k) for k in NEW_KEYS} for n, f in on['old'].items()},
+          {n: {**sw, 'R_long_after_switch': None, 'R_long_switch_infections': None,
+               'long_shedder_onset': None} for n in on['old']})
+
+
 if __name__ == '__main__':
     print('-- the config reads the file --');      test_config_reads_the_file()
     print('-- validation --');                     test_validation()
@@ -284,5 +445,7 @@ if __name__ == '__main__':
     print('-- stamps --');                         test_stamps()
     print('-- the run records its settings --');   test_the_run_records_what_it_ran_with()
     print('-- reservoir --');                      test_reservoir_scales_with_population()
+    print('-- optional keys --');                  test_optional_keys()
+    print('-- switch and onset to the builders --'); test_switch_and_onset_reach_the_builders()
     print('\nEXPERIMENT SETTINGS PASSED' if not fails else f'\nFAILED: {fails}')
     raise SystemExit(1 if fails else 0)

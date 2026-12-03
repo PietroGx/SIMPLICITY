@@ -35,6 +35,8 @@ const SECTIONS = [
     ["population.R", "R", "num", "Reproduction number of standard hosts."],
     ["population.IH_virus_emergence_rate", "IH_virus_emergence_rate", "num", "Intra-host virus emergence rate (kv in output directory names)."],
     ["population.final_time", "Simulated window (days)", "int", "The experiment phase's window. cal_2 calibrates over the same one."],
+    ["population.R_after_switch", "R after the switch", "num?", "R_after_switch: standard hosts' R once cumulative infections reach the threshold below. Empty: no switch. Applies to cal_2 and every scenario, control included."],
+    ["population.R_switch_infections", "R switch threshold", "int?", "R_switch_infections: cumulative infections (hosts ever infected, seeds included) at which R becomes R_after_switch. Set together with it."],
   ], derived: "population"},
   {title: "Scenarios", custom: "scenarios"},
   {title: "cal_1", note: "long shedders alone: 100% long-shedder population, NSR_long swept", fields: [
@@ -71,7 +73,11 @@ const SCEN_COLS = [
   ["inf_duration_long", "Shedding duration (d)", "num?", "inf_duration_long. Null for a control."],
   ["R_long", "R_long", "num?", "Long shedders' reproduction number. Null for a control."],
   ["susceptibility_long", "susceptibility_long", "num", "How much more or less likely a long shedder is to catch an infection."],
+  ["long_shedder_onset", "Long-shedder onset (d)", "num", "long_shedder_onset: 0 assigns long shedders at creation. Above 0, every host is standard until that day, when hosts not yet infected get the type at the prevalence. 0 for a control."],
+  ["R_long_after_switch", "R_long after the switch", "num?", "R_long_after_switch: long shedders' R once cumulative infections reach the threshold. Empty: no switch. Null for a control."],
+  ["R_long_switch_infections", "R_long switch threshold", "int?", "R_long_switch_infections: cumulative infections at which R_long becomes R_long_after_switch. Null for a control."],
 ];
+const LONG_ONLY = ["inf_duration_long", "R_long", "long_shedder_onset", "R_long_after_switch", "R_long_switch_infections"];
 
 const get = (o, path) => path.split(".").reduce((a, k) => a == null ? a : a[k], o);
 const set = (o, path, v) => {
@@ -136,7 +142,7 @@ function scenarioTable() {
   const wrap = el("div", {id: "scen"});
   const head = el("tr", {}, SCEN_COLS.map(([, label, , hint]) => el("th", {title: hint}, label)),
                   el("th", {title: "tau_3_long: shedding duration minus the other infection phases"}, "tau_3_long (d)"),
-                  el("th", {title: "round(N × prevalence)"}, "Long shedders at start"), el("th"));
+                  el("th", {title: "round(N × prevalence); 0 when long_shedder_onset > 0, the type being assigned at the onset"}, "Long shedders at start"), el("th"));
   const body = el("tbody");
   S.scenarios.forEach((x, i) => {
     const ctrl = x.long_shedders_ratio === 0;
@@ -145,14 +151,17 @@ function scenarioTable() {
       const n = input(`scenarios.${i}.${k}`, kind, hint, S, () => {
         const wasCtrl = ctrl, isCtrl = x.long_shedders_ratio === 0;
         if (k === "long_shedders_ratio" && wasCtrl !== isCtrl) {
-          if (isCtrl) { x.inf_duration_long = null; x.R_long = null; }
+          if (isCtrl) { x.inf_duration_long = null; x.R_long = null; x.long_shedder_onset = 0.0;
+                        x.R_long_after_switch = null; x.R_long_switch_infections = null; }
           else { x.inf_duration_long = x.inf_duration_long ?? 63.0;
-                 x.R_long = x.R_long ?? S.population.R; }
+                 x.R_long = x.R_long ?? S.population.R;
+                 x.R_long_after_switch = x.R_long_after_switch ?? S.population.R_after_switch ?? null;
+                 x.R_long_switch_infections = x.R_long_switch_infections ?? S.population.R_switch_infections ?? null; }
           rerenderScenarios(`scenarios.${i}.long_shedders_ratio`);
         }
         changed();
       });
-      if (ctrl && (k === "inf_duration_long" || k === "R_long")) n.disabled = true;
+      if (ctrl && LONG_ONLY.includes(k)) n.disabled = true;
       tr.append(el("td", {}, n));
     }
     tr.append(el("td", {class: "num", id: `d_tau_${i}`}), el("td", {class: "num", id: `d_long_${i}`}),
@@ -163,7 +172,9 @@ function scenarioTable() {
   wrap.append(el("div", {class: "tablewrap"}, el("table", {}, el("thead", {}, head), body)),
     el("button", {type: "button", onclick: () => {
       S.scenarios.push({name: `scenario_${S.scenarios.length + 1}`, inf_duration_long: 63.0,
-                        long_shedders_ratio: 0.01, R_long: S.population.R, susceptibility_long: 1.0});
+                        long_shedders_ratio: 0.01, R_long: S.population.R, susceptibility_long: 1.0,
+                        long_shedder_onset: 0.0, R_long_after_switch: S.population.R_after_switch ?? null,
+                        R_long_switch_infections: S.population.R_switch_infections ?? null});
       rerenderScenarios(); changed();
     }}, "+ Add scenario"),
     el("small", {class: "block"}, "Scenarios sharing a shedding duration and R_long share one cal_1 cohort."));
@@ -253,7 +264,8 @@ function renderDerived(d) {
     if (t) { t.textContent = S.scenarios[i].long_shedders_ratio > 0 ? fmt(r.tau_3_long) : "—";
              t.classList.toggle("badtxt", S.scenarios[i].long_shedders_ratio > 0 && r.tau_3_long <= 0); }
     if (l) { l.textContent = fmt(r.initial_long);
-             l.classList.toggle("badtxt", S.scenarios[i].long_shedders_ratio > 0 && r.initial_long === 0); }
+             l.classList.toggle("badtxt", S.scenarios[i].long_shedders_ratio > 0 && !(S.scenarios[i].long_shedder_onset > 0)
+                                          && r.initial_long === 0); }
   });
   c1.append(
     el("h3", {}, `${d.cohorts.length} cohort${d.cohorts.length === 1 ? "" : "s"}`),

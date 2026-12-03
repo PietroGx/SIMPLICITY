@@ -5,6 +5,93 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.9 — 2026-12-03 — pietro gerletti
+
+Two new simulation features: the R switch and the long-shedder onset
+---------------------------------------------------------------------
+
+Both are off by default, and off they leave every output byte-identical (see
+verification). Terms: GLOSSARY.md, cumulative infections, R switch,
+long-shedder onset; the prevalence entry now says what `long_shedders_ratio`
+means when the onset is above 0.
+
+**R switch.** Four parameters, null by default: `R_after_switch` and
+`R_switch_infections` (folder abbreviations `R2`, `Rsw`), `R_long_after_switch`
+and `R_long_switch_infections` (`Rl2`, `Rlsw`). R holds until cumulative
+infections reach `R_switch_infections`, then `R_after_switch`; R_long has its
+own threshold on the same count. Cumulative infections is the new
+`Population.cumulative_infections`, infected + diagnosed + recovered, seeds
+included. `simplicity/extrande.py` computed beta once at run start; a new
+`betas(population)` helper now gives (beta_standard, beta_long) for the current
+count, used both in the upper bound B (`compute_upperbound`) and in the
+propensities (`reaction_step`). The count changes only on an infection
+reaction, B is recomputed every pass and nothing between B and the reaction
+infects anyone, so both see the same beta and Extrande stays exact. A switch
+given half its pair, a threshold that is not an integer >= 1 or an R outside
+[0, 20] is refused by `settings_manager.check_switch_and_onset`, called by
+`write_experiment_settings` and again at run start in `get_helpers`.
+
+**Long-shedder onset.** `long_shedder_onset` (days, default 0.0, `LSon`). Above
+0 every host is created standard, seeds and reservoir included, with
+`IH_lineages_max` from the standard 1-4. The first time `Population.update_time`
+reaches the onset, `_assign_long_shedders` applies the creation rule to hosts
+not yet infected: exactly round(n x `long_shedders_ratio`) of the susceptibles
+without replacement, i.i.d. draws at the ratio over the reservoir, each new long
+shedder a fresh `IH_lineages_max` in 5-15, all from rng3. Hosts infected before
+the onset stay standard. It runs before that pass's event; no long shedder is
+infected at that moment, so no rate changes (`susceptibility_long` only weights
+who is picked, and is moot before the onset because every host is standard).
+After it the code runs as before. At 0 nothing changes and rng3 is consumed
+exactly as before. A run that ends before the onset never takes the step.
+
+**Settings and pipeline.** `simplicity/settings_manager.py`: defaults, specs
+(now `_PARAMETER_SPECS_DEFAULTS`, merged under the machine-local
+`parameter_specs.json` the way standard values already were), abbreviations.
+`experiment_settings.py`: the new keys are OPTIONAL (`population`: the R switch;
+each scenario: `long_shedder_onset` and the R_long switch), validated
+(both-or-neither, integer thresholds, control must have onset 0 and no R_long
+switch), and filled by `with_defaults` on load, so every existing settings file
+loads unchanged. `impact_long_shedders_config.py`: `USER_FIXED_PARAMS` carries
+the R switch when set, so cal_2 and every scenario including control run it;
+`derive_scenario_params` carries the per-scenario values; `TABLE_COLUMNS` gains
+five `OPTIONAL_TABLE_COLUMNS`, and `build_exp_scenario_settings` reads them
+NaN-safe, falling back to `USER_FIXED_PARAMS` for a table frozen before them.
+Keys are written only when set, so a run without the features builds the same
+parameter dicts as before. cal_1 gets neither feature. `impact_long_shedders_cal_2.py`
+writes the new columns; `impact_long_shedders_exp.py` `describe` prints them
+when set. `scripts/experiment_settings_gui`: the new fields in Population and
+the scenario table (disabled for control); the server fills defaults on load,
+shows 0 long shedders at start under an onset, and warns when a threshold is
+not above the seeded infections, when an onset is not before the end of the
+window, and when the two R regimes stop being equal (different thresholds, or
+different R after the switch).
+
+**Verification.** Identity: four simulations (N=1000, I0=20, 150 days, seeds
+1-2, `long_shedders_ratio` 0 and 0.1) run with `git archive HEAD` and with this
+branch under PYTHONHASHSEED=0: all seven output files byte-identical in each
+(lineage_frequency compared decompressed). `tests/test_r_switch_onset.py` (new):
+measured transmission events per infectious host-day against R / tau_inf, with
+tau_inf = tau_2 + tau_3 (tau_3_long for long shedders), in N=1000 runs over 120
+days, R 1.5 -> 2.5 at 300 and R_long 1.5 -> 4.5 at 600, long_shedders_ratio
+0.3, tau_3_long 60:
+
+    standard     before 0.1322/d (242 events, CI 0.1161-0.1499)   R/tau 0.1315
+                 after  0.2159/d (825 events, CI 0.2014-0.2311)   R/tau 0.2191
+    long shedder before 0.0210/d  (73 events, CI 0.0165-0.0265)   R/tau 0.0235
+                 after  0.0702/d (169 events, CI 0.0600-0.0816)   R/tau 0.0704
+
+The same seed with both thresholds at 1e9, split at the same counts, shows no
+jump (standard 0.1322 -> 0.1346, long 0.0214 -> 0.0230). a0/B never exceeded
+0.74 over 12,366 reactions. Onset at day 40, ratio 0.2: 182/909 susceptibles
+long right after the step (round(909 x 0.2) = 182); none of the 150 hosts
+infected by then is a long shedder; 220/1126 = 0.195 of infections after it
+(95% CI 0.173-0.220). `tests/test_experiment_settings.py` extended (optional
+keys, validation, settings file to frozen table to experiment-phase parameters,
+an old table still building); `tests/check_manipulation.py` checks equal R in
+each regime of cumulative infections.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.8 — 2026-11-30 — pietro gerletti
 
 Cryptic outbreaks: hidden until N infected hosts carry the clade, not until f

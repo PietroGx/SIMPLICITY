@@ -105,7 +105,8 @@ class Population:
                  susceptibility_long=1.0,
                  write_fasta=False,
                  reservoir=None,
-                 output_directory=None):
+                 output_directory=None,
+                 long_shedder_onset=0.0):
 
         # random number generator
         self.rng3 = rng3 # for intra-host model states update
@@ -114,11 +115,16 @@ class Population:
         
         self.size = size
         # Share of the POPULATION that sheds long, fixed per individual at
-        # creation (see _init_individuals) -- not a per-infection draw.
+        # creation (see _init_individuals), or at long_shedder_onset when that is
+        # > 0 -- never a per-infection draw.
         self.long_shedders_ratio = long_shedders_ratio
         # Relative weight on who RECEIVES an infection; 1.0 = long shedders
         # are infected in proportion to their share of the susceptible pool.
         self.susceptibility_long = susceptibility_long
+        # long_shedder_onset > 0: every host is created standard and the type is
+        # assigned once, at that time, to hosts not yet infected (_assign_long_shedders)
+        self.long_shedder_onset = long_shedder_onset
+        self._onset_pending = long_shedder_onset > 0
 
         # compartments and population groups ---------------------------------
         
@@ -331,7 +337,8 @@ class Population:
         # sheds long, independent of infection status. Exact count over the
         # initial `size`; i.i.d. over the reservoir, which tops up the
         # susceptible pool on every diagnosis and would otherwise dilute it.
-        n_initial_long = int(round(size * self.long_shedders_ratio))
+        ratio = 0 if self._onset_pending else self.long_shedders_ratio
+        n_initial_long = int(round(size * ratio))
         initial_long = set(self.rng3.choice(size, size=n_initial_long,
                                             replace=False).tolist()) \
                        if n_initial_long else set()
@@ -339,7 +346,7 @@ class Population:
         # total individuals in the population (reservoir))
         for i in range(self.reservoir):
             is_long = ((i in initial_long) if i < size
-                       else self.rng3.uniform() < self.long_shedders_ratio)
+                       else self.rng3.uniform() < ratio)
 
             dic[i] = {
                      't_infection' : None,
@@ -433,9 +440,31 @@ class Population:
         self.active_lineages_n += n - ind['IH_unique_lineages_number']
         ind['IH_unique_lineages_number'] = n
 
+    @property
+    def cumulative_infections(self):
+        # hosts ever infected, seeds included: no host is infected twice
+        return self.infected + self.diagnosed + self.recovered
+
     def update_time(self,time):
         # update the time 
         self.time = time
+        if self._onset_pending and time >= self.long_shedder_onset:
+            self._onset_pending = False
+            self._assign_long_shedders()
+
+    def _assign_long_shedders(self):
+        '''The long-shedder onset: the creation rule applied to hosts not yet
+        infected. Exact share of the susceptibles, i.i.d. over the reservoir.'''
+        susceptibles = sorted(self.susceptibles_i)
+        n_long = int(round(len(susceptibles) * self.long_shedders_ratio))
+        chosen = (self.rng3.choice(susceptibles, size=n_long, replace=False).tolist()
+                  if n_long else [])
+        reservoir = sorted(self.reservoir_i)
+        draws = self.rng3.uniform(size=len(reservoir))
+        chosen += [i for i, u in zip(reservoir, draws) if u < self.long_shedders_ratio]
+        for i in chosen:
+            self.individuals[i]['type'] = 'long_shedder'
+            self.individuals[i]['IH_lineages_max'] = self.rng3.integers(5, 16)
         
     def _update_states_matrix(self, delta_t, individual_type):
         """
@@ -716,6 +745,7 @@ def create_population(parameters, output_directory=None):
     long_shedders_ratio = parameters['long_shedders_ratio']
     sequence_long_shedders = parameters['sequence_long_shedders']
     susceptibility_long = parameters['susceptibility_long']
+    long_shedder_onset = parameters.get('long_shedder_onset', 0.0)
     write_fasta = parameters['write_fasta']
     
     NSR_long = parameters['nucleotide_substitution_rate_long']
@@ -739,7 +769,8 @@ def create_population(parameters, output_directory=None):
     pop = Population(pop_size, I_0, ih_model_parameters, rng3,rng4,rng5, NSR_long,
                      long_shedders_ratio, sequence_long_shedders,
                      susceptibility_long, write_fasta,
-                     output_directory=output_directory)
+                     output_directory=output_directory,
+                     long_shedder_onset=long_shedder_onset)
     return pop
         
 

@@ -64,20 +64,15 @@ _STANDARD_VALUES_DEFAULTS = {
         "sequence_long_shedders": False,
         "susceptibility_long": 1.0,
         "write_fasta": False,
+        "R_after_switch": None,
+        "R_switch_infections": None,
+        "R_long_after_switch": None,
+        "R_long_switch_infections": None,
+        "long_shedder_onset": 0.0,
         "seed": None
     }
 
-
-def write_standard_parameters_values():
-    filename= get_standard_parameters_values_file_path()
-    standard_values = copy.deepcopy(_STANDARD_VALUES_DEFAULTS)
-    with open(filename, "w") as file:
-        json.dump(standard_values, file, indent=4)
-    print(f"Standard values written to {filename}")
-
-def write_parameter_specs():
-    filename= get_parameter_specs_file_path()
-    parameter_specs = {
+_PARAMETER_SPECS_DEFAULTS = {
         "population_size":               {"type": "int", "min": 0, "max": 10000},
         'long_shedders_ratio':           {"type": "float", "min": 0, "max": 1},
         "tau_1":                         {"type": "float", "min": 0, "max": 10},
@@ -93,15 +88,61 @@ def write_parameter_specs():
         "diagnosis_rate_long":           {"type": "float", "min": 0, "max": 1},
         "IH_virus_emergence_rate":       {"type": "float", "min": 0},
         "nucleotide_substitution_rate":  {"type": "float", "min": 0, "max": 1},
-        "final_time":                    {"type": "int", "min": 0},    
+        "final_time":                    {"type": "int", "min": 0},
         "max_runtime":                   {"type": "int", "min": 0},
         "phenotype_model":               {"type": "str"},
         "consensus":                     {"type": "str"},
         "sequence_long_shedders":        {"type": "bool"},
         "susceptibility_long":           {"type": "float", "min": 0},
-        "write_fasta":                   {"type": "bool"}
+        "write_fasta":                   {"type": "bool"},
+        "R_after_switch":                {"type": "float", "min": 0, "max": 20, "nullable": True},
+        "R_switch_infections":           {"type": "int", "min": 1, "nullable": True},
+        "R_long_after_switch":           {"type": "float", "min": 0, "max": 20, "nullable": True},
+        "R_long_switch_infections":      {"type": "int", "min": 1, "nullable": True},
+        "long_shedder_onset":            {"type": "float", "min": 0},
         }
 
+# (value, threshold) pairs: each R switch needs both or neither
+SWITCH_PAIRS = (("R_after_switch", "R_switch_infections"),
+                ("R_long_after_switch", "R_long_switch_infections"))
+
+
+def check_switch_and_onset(params):
+    """Refuse an R switch given half its pair, or an out-of-spec switch or
+    onset value. Missing keys are the defaults: no switch, onset 0."""
+    errs = []
+    for value_key, threshold_key in SWITCH_PAIRS:
+        value, threshold = params.get(value_key), params.get(threshold_key)
+        if (value is None) != (threshold is None):
+            errs.append(f"{value_key} and {threshold_key} are set together or not at all "
+                        f"(got {value!r}, {threshold!r})")
+            continue
+        if value is None:
+            continue
+        spec = _PARAMETER_SPECS_DEFAULTS[value_key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not spec["min"] <= value <= spec["max"]:
+            errs.append(f"{value_key}: a number in [{spec['min']}, {spec['max']}], got {value!r}")
+        if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) \
+                or threshold != int(threshold) or threshold < 1:
+            errs.append(f"{threshold_key}: an integer >= 1, got {threshold!r}")
+    onset = params.get("long_shedder_onset", 0.0)
+    if isinstance(onset, bool) or not isinstance(onset, (int, float)) or onset < 0:
+        errs.append(f"long_shedder_onset: a number of days >= 0, got {onset!r}")
+    if errs:
+        raise ValueError("; ".join(errs))
+
+
+def write_standard_parameters_values():
+    filename= get_standard_parameters_values_file_path()
+    standard_values = copy.deepcopy(_STANDARD_VALUES_DEFAULTS)
+    with open(filename, "w") as file:
+        json.dump(standard_values, file, indent=4)
+    print(f"Standard values written to {filename}")
+
+def write_parameter_specs():
+    filename= get_parameter_specs_file_path()
+    parameter_specs = copy.deepcopy(_PARAMETER_SPECS_DEFAULTS)
     with open(filename, "w") as file:
         json.dump(parameter_specs, file, indent=4)
     print(f"Parameter specifications written to {filename}")
@@ -125,11 +166,12 @@ def read_parameter_specs():
     filename= get_parameter_specs_file_path()
     try:
         with open(filename, "r") as file:
-            return json.load(file)
+            from_file = json.load(file)
     except FileNotFoundError:
         print(f"Error: {filename} not found. Writing default parameter specifications.")
         write_parameter_specs()
         return read_parameter_specs()
+    return {**_PARAMETER_SPECS_DEFAULTS, **from_file}
     
 def write_user_set_parameters_file(user_set_parameters, filename):
     file_path = os.path.join(dm.get_reference_parameters_dir(),filename)
@@ -322,6 +364,7 @@ def write_experiment_settings(experiment_name: str, experiment_settings: list,
     # check parameter names validity
     for record in experiment_settings:
         check_parameters_names(record['parameters'])
+        check_switch_and_onset(record['parameters'])
 
     # One group record per distinct group, in first-seen order. n_seeds is per
     # group: the pipeline drivers already carry --cal-seeds and --exp-seeds as
@@ -388,7 +431,12 @@ def generate_filename_from_params(params: dict):
     "nucleotide_substitution_rate": "NSR",
     "final_time": "T",
     "phenotype_model": "pheno",
-    "consensus": "cdist"
+    "consensus": "cdist",
+    "R_after_switch": "R2",
+    "R_switch_infections": "Rsw",
+    "R_long_after_switch": "Rl2",
+    "R_long_switch_infections": "Rlsw",
+    "long_shedder_onset": "LSon"
     # excluded: max_runtime, seed, F
 }
     exclude  = {"max_runtime", "seed"}
