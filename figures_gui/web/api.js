@@ -126,6 +126,8 @@ const API_LABELS = {
   "/api/explore_panel": "measuring every simulation under these rules",
   "/api/rebuild": "starting the pass",
   "/api/presets": "reading the saved settings",
+  "/api/studio_sets": "reading the saved studio settings",
+  "/api/storyline": "reading the storyline", "/api/storyline_img": "reading a figure drawing",
   "/api/count_tests": "testing the scenarios",
 };
 function apiGetSlot(url, opts) {

@@ -170,10 +170,10 @@ function scatterCI(cv, {groups, xlab, ylab, fmtX, fmtY, height,
    the build grid. `ribbon` fills each series' interval; `mark` rules one
    level, for the operating point. */
 function linesOverLevels(cv, {levels, series, xlab, ylab, fmtY, height,
-                              ribbon, mark, zero, pct}) {
+                              ribbon, mark, zero, pct, ylim}) {
   const {g, w, h} = fit(cv, height || CHART_H);
   const pad = {l: 46, r: 12, t: 10, b: 30};
-  const [y0, y1] = yWindow(series, {zero, pct});
+  const [y0, y1] = ylim || yWindow(series, {zero, pct});      // ylim: one window shared by sibling charts
   axes(g, w, h, pad, xlab, ylab, y0, y1, fmtY);
   const n = Math.max(levels.length, 1);
   const slot = (w - pad.l - pad.r) / n;

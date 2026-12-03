@@ -114,8 +114,8 @@ def read_params(q):
         gate=choice("gate", GATES, FIG5["gate"]),
         dip=choice("dip", DIPS, FIG5["dip"]),
         promref=choice("promref", PROMREFS, FIG5["promref"]),
-        # the cryptic ceiling f: hidden time ends when the curve first exceeds it
-        under=num("under", 0.01, 0.0, 1.0),
+        # the cryptic threshold N: hidden time ends when N infected hosts carry the clade
+        nmin=num("nmin", 5.0, 0.0, 100000.0),
         mf=panels.read_mf(q),
         burnin=str(q.get("burnin", "1")) not in ("0", "", "false", "False"))
 
@@ -263,14 +263,56 @@ def _xmemo(store, tag, parts, deps, build):
     return out
 
 
+def _hosts_of(ind, c2l, cols, t):
+    """Per clade, how many infected hosts carry any of its lineages at each
+    sample time of `t`, each host once: from every host's
+    IH_lineages_trajectory, a lineage present over [ih_birth, ih_death), a
+    host's spans in one clade merged. Per lineage this reproduces
+    lineage_frequency's Individuals_infected_at_t exactly."""
+    lin2c = {m: c for c in cols for m in c2l.get(c, [])}
+    spans = {}
+    for h, dic in zip(ind.index, ind["IH_lineages_trajectory"]):
+        if not isinstance(dic, dict):
+            continue
+        for lin, v in dic.items():
+            c, b = lin2c.get(lin), v.get("ih_birth")
+            if c is None or b is None:
+                continue
+            e = v.get("ih_death")
+            spans.setdefault((c, h), []).append((float(b), np.inf if e is None else float(e)))
+    cnt = {c: np.zeros(len(t) + 1, np.int64) for c in cols}
+    for (c, _h), iv in spans.items():
+        iv.sort()
+        merged = [list(iv[0])]
+        for b, e in iv[1:]:
+            if b <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], e)
+            else:
+                merged.append([b, e])
+        for b, e in merged:
+            cnt[c][np.searchsorted(t, b, "left")] += 1
+            cnt[c][np.searchsorted(t, e, "left")] -= 1
+    return {c: np.cumsum(v[:-1]) for c, v in cnt.items()}
+
+
+def _hosts_arr(m, n):
+    """run_meta's packed host counts, [first index, [counts...]], as n days."""
+    out = np.zeros(n)
+    if m and len(m) > 5 and m[5]:
+        i0, v = m[5]
+        out[i0:i0 + len(v)] = v[:max(0, n - i0)]
+    return out
+
+
 def _run_meta_build(scen, seed, k, mt):
-    """Per clade name: [t_emerge, t_tx1, nlong, ndef, founding].
+    """Per clade name: [t_emerge, t_tx1, nlong, ndef, founding, hosts].
 
     t_emerge is intra-host emergence, its root lineage's Time_emergence (the
     build's `tem`); t_tx1 the earliest infection inheriting any of its
     lineages, None if none did; nlong how many of its defining mutations arose
     in a long shedder, as compute._one counts them. From the run's raw output,
-    clustered as the build clusters it."""
+    clustered as the build clusters it. hosts is _hosts_of on the run's daily
+    sample times, packed as [first nonzero index, [counts to the last nonzero]]."""
     ssod = compute.ssod_for(scen, seed, panels.EXP_NUM, panels.EXP_NAME)
     if ssod is None:
         raise FileNotFoundError(f"no simulation output for {scen}/{seed}: the "
@@ -282,16 +324,19 @@ def _run_meta_build(scen, seed, k, mt):
     lin = cl.transmitted_lineages(ind)
     first = (ind.loc[lin.index, "t_infection"].astype(float)
              .groupby(lin.astype(str)).min().to_dict())
+    hosts = _hosts_of(ind, ctx["c2l"], ctx["cols"], ctx["t_all"])
     out = {}
     for c in ctx["cols"]:
         tx = [first[m] for m in ctx["c2l"].get(c, []) if m in first]
+        nz = np.nonzero(hosts[c])[0]
+        packed = [int(nz[0]), [int(v) for v in hosts[c][nz[0]:nz[-1] + 1]]] if len(nz) else None
         d = ctx["pcm"].get(c)
         nlong = int((d["host_type"].astype(str).str.lower()
                      .str.startswith("long")).sum()) if d is not None and len(d) else 0
         out[str(c)] = [float(ctx["tem_of"].get(c, 0) or 0),
                        float(min(tx)) if tx else None, nlong,
                        int(ctx["ndef_of"].get(c, 0) or 0),
-                       not isinstance(ctx["par_of"].get(c), str)]
+                       not isinstance(ctx["par_of"].get(c), str), packed]
     return out
 
 
@@ -303,7 +348,7 @@ def run_meta(store, scen, seed, k, mt):
     if key not in _META:
         if len(_META) > 2000:
             _META.clear()
-        _META[key] = _xmemo(store, "meta", [k, scen, seed, mt], ("_run_meta_build",),
+        _META[key] = _xmemo(store, "meta", [k, scen, seed, mt], ("_run_meta_build", "_hosts_of"),
                             lambda: _run_meta_build(scen, seed, k, mt))
     return _META[key]
 
@@ -343,6 +388,7 @@ def pool(store, scen, seed, k, mt):
             if m is None or c["founding"] or int(c["ndef"]) <= 0:
                 continue
             cl.append(dict(name=str(c["name"]), y=np.asarray(c["y"], float),
+                           n=_hosts_arr(m, len(ser["t"])),
                            t_em=m[0], t_tx=m[1], nlong=m[2], ndef=int(c["ndef"])))
         _POOL[key] = dict(t=np.asarray(ser["t"], float), phi=ser.get("phi"),
                           end=ser.get("end"), clades=cl)
@@ -360,14 +406,21 @@ def detect(y, t, r):
     return ys, h, rs
 
 
-def _cross(ys, t, tem, f):
-    """The first day, from the anchor on, that the smoothed curve is above f:
-    where cryptic hidden time ends. None when it never is."""
+def _cross(hosts, t, tem, n, hold=7):
+    """The first day, from the anchor on, that at least `n` infected hosts
+    carry the clade (`hosts`, _hosts_of's daily count) and keep doing so for
+    `hold` days (or to the record's end): where hidden time ends. None when it
+    never does. A count, not a frequency, so a clade in one host is not visible
+    because few others are infected; the daily record, not a smoothed curve."""
     if tem is None:
         return None
     ja = int(np.searchsorted(t, float(tem)))
-    k = np.nonzero(np.asarray(ys[ja:]) > f)[0]
-    return round(float(t[ja + k[0]]), 2) if len(k) else None
+    hosts, t = np.asarray(hosts, float)[ja:], np.asarray(t, float)[ja:]
+    d = np.diff(np.r_[0, (hosts >= n).astype(np.int8), 0])
+    for s, e in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
+        if e == len(hosts) or t[e] - t[s] >= hold:
+            return round(float(t[s]), 2)
+    return None
 
 
 def _pre(ys, t, tem, a):
@@ -445,7 +498,9 @@ def explore(store, q):
             # the smoothed series the peaks were found on, so the tab draws
             # what was measured rather than re-smoothing with a box
             rec["ys"] = [round(float(v), 7) for v in ys]
-            rec["t_cross"] = _cross(ys, t, tem, r["under"])
+            n_all = _hosts_arr(m, len(t_all))
+            rec["hosts"] = [int(v) for v in n_all]
+            rec["t_cross"] = _cross(n_all[j0:], t, tem, r["nmin"])
             rec["wid"] = widths(ys, t, r)
         out.append(rec)
 
@@ -481,7 +536,7 @@ def _panel_build(store, r, seeds):
                 eps, cross = [], None
                 if len(t) >= 3 and not empty:
                     ys, _, rs = detect(y, t, r)
-                    cross = _cross(ys, t, tem, r["under"])
+                    cross = _cross(c["n"][j0:], t, tem, r["nmin"])
                     eps = sorted([round(float(t[e["a"]]), 2), round(float(e["top"]), 5),
                                   round(float(e["amp"]), 5), round(float(e["days"]), 2),
                                   _pre(ys, t, tem, int(e["a"])), round(float(t[e["b"]]), 2)]
@@ -498,7 +553,7 @@ def explore_panel(store, q):
     """Figure 5 under the rules in `q`: /api/panel?n=3b's shape -- per
     scenario, per run, each candidate clade as [nlong, ndef, anchor, [[a_day,
     top, amp, days, pre, b_day], ...], name, t_emerge, t_tx1, t_cross] -- so the Figure 5 tab plots it unchanged and
-    applies F, H, f and m_F itself. Cached on disk per rule set; the first
+    applies F, H and m_F itself (N, the cryptic threshold, sets t_cross here). Cached on disk per rule set; the first
     answer for new rules re-measures every run (seconds once the runs' daily
     records and anchors are on disk, see warm_explore.py)."""
     r = read_params(q)
@@ -506,6 +561,6 @@ def explore_panel(store, q):
     rules = {k: v for k, v in r.items() if k != "mf"}
     scen = _xmemo(store, "panel", [rules, seeds],
                   ("_panel_build", "detect", "smooth", "episodes", "_peaks", "_slice", "_trunc", "_pre",
-                   "_cross", "pool", "_run_meta_build"),
+                   "_cross", "pool", "_hosts_arr", "_run_meta_build", "_hosts_of"),
                   lambda: _panel_build(store, r, seeds))
     return dict(kind="explore_panel", rules=r, seeds=seeds, scenarios=scen)

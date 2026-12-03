@@ -5,6 +5,340 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.8 — 2026-11-30 — pietro gerletti
+
+Cryptic outbreaks: hidden until N infected hosts carry the clade, not until f
+------------------------------------------------------------------------------
+
+Hidden time ended the first day a clade's raw daily frequency was above f
+(1%) for 7 days. A frequency says nothing about how many hosts that is: after
+day 100 the infected hosts of a run fall as low as 1-3 (exp 2, 20 runs per
+scenario; the median run's lowest is 150-190, its typical day 300-600), and
+there 1% is under one host, so a clade in a single host counted as visible.
+
+* Hidden now means carried by fewer than N infected hosts, N = 5 by default:
+  hidden time ends the first day at least N hosts carry the clade and keep
+  doing so for 7 days. Hosts carrying it on a day are the distinct infected
+  hosts with any of its lineages, each counted once whatever else it carries
+  (`explore._hosts_of`): from every host's `IH_lineages_trajectory`, a lineage
+  present over [ih_birth, ih_death), a host's spans within one clade merged.
+  Checked on one run each of control, HIV high and edge case: per lineage the
+  count reproduces lineage_frequency's `Individuals_infected_at_t` on 12,000
+  of 12,000 sampled (lineage, day) rows; per clade it is never below its
+  largest lineage's count nor above their sum. A first version used frequency
+  x infected hosts, which counts a host also carrying other clades by its
+  share; it differed from the distinct count by up to 1.3 hosts on those runs.
+* The counts are computed with the anchors, in `_run_meta_build`'s single
+  clustering pass, and packed into its memo (`_hosts_arr` unpacks them).
+* `explore._cross(hosts, t, tem, n)`; the query sends `nmin` in place of
+  `under`; the setting is `brkN` in place of `brkLo`, with the Cryptic
+  outbreaks slider at 2, 3, 5, 10, 20, 50 hosts and S8's levels the same
+  (`sa_levels.json`). `/api/explore` also returns each clade's daily host
+  count (`hosts`). The dotted f line in the Sweep cells and the S9 popup is
+  gone: N is a host count, not a level on the frequency axis.
+* The saved rule sets (`detection_presets.json`) had f = 1%; each now has N = 5.
+* Under N > 1 no clade is visible before its first transmission, since it is
+  in one host until then: intra-host hidden time is always first appearance to
+  first transmission, and between-host hidden time is never clamped to 0.
+  `check_app.js` now asserts that, and recomputes the crossing from
+  `/api/explore`'s `hosts` at N = 10.
+* Exp 2, k = 7, m_T = 1%, 2,423 outbreaks (unchanged). Cryptic outbreaks,
+  control / SOT / HIV low / HIV high / edge case:
+    defaults, f = 1%:      38 / 55 / 134 / 260 / 206 = 693
+    defaults, N = 5:        3 / 16 / 102 / 283 / 193 = 597
+    N = 2, 3, 10, 20 totals: 282, 407, 983, 1,450
+    "Paper - proposed", f = 1%:  0 / 2 / 10 / 0 / 89 = 101
+    "Paper - proposed", N = 5:   0 / 0 / 7 / 1 / 89 = 97
+  Control drops from 38 to 3: most of its cryptic outbreaks ended their
+  hidden time only because few hosts were infected. N = 1 gives none at all:
+  the host a clade arises in carries it from its first appearance, so the
+  slider starts at 2.
+* Every Figure 5 panel memo, every warmed panel and every run's anchor memo
+  (`run_meta`, which now carries the host counts) is orphaned: rerun
+  `warm_explore.py` on the HPC. Locally, the first panel at a (k, m_T) pair
+  rebuilt 250 runs' anchors in about 11 minutes (about 2.6 s a run).
+
+Supplementary rearranged: S1-S5 trees, S6 clustering, S7-S8 outbreaks, S9 hidden times
+------------------------------------------------------------------------------------
+
+One figure per tab, panel letters only (no titles inside the figure), and the
+key on the right.
+
+* S1-S5 (`tab_trees.js`): one trees tab per scenario, control to edge case,
+  replacing S1's scenario switch (`trScen` gone). The colour key and the
+  burn-in rule sit on the right.
+* S6 (`saclust`): Figure 2's clades per simulation (A, B) and median clade
+  size (C, D), over k at the m_T in force (A, C) and over m_T at the k in
+  force (B, D), each panel on its own y axis: at m_T = 0 there are orders of
+  magnitude more clades, which flattened the k panel on a shared axis. The
+  Figure 4 and Figure 5 metrics are gone from it, and so is the `saVary`
+  switch; `saFig4` is removed and `saFig5` counts only outbreaks and cryptic
+  outbreaks.
+* S7 (`saout`) outbreaks per simulation and S8 (`sacry`) cryptic outbreaks per
+  simulation: the former S3's two metrics as two tabs (`osMetric` gone), one
+  panel per rule, A-G, on one y axis.
+* S9 (`s9ctl`): Figure 5's former B-F, the hidden-time scatter of every
+  scenario, drawn by Figure 5's own code (`p3RenderBreakout` with `bars` off),
+  lettered A-E with the letters named in the key; "Hide empty panels" and the
+  axis scale moved to its rail. Figure 5 is now panel A alone, and its
+  "Titles" switch, which only titled the scatter panels, is gone.
+* Method tab sections and `test_sa_tabs.js` follow the new numbering (23
+  checks; S9 one panel per scenario, Figure 5 without scatter panels, no
+  titles, key on the right).
+
+Tools → Storyline: the main message of each figure, beside the figure
+---------------------------------------------------------------------
+
+A new tab (`web/tab_story.js`) lists Figures 1-5 and, unless switched off,
+S1-S9. Each row is a text box for the figure's main message, written by hand,
+next to the figure as last drawn.
+
+* A message saves as it is typed (0.7 s after the last key, on leaving the
+  box, and on closing the page) through `POST /api/storyline`, loopback-only
+  like the presets. "Copy the storyline as text" puts every heading and
+  message on the clipboard.
+* "Draw figure" / "Draw every figure" redraw the figure tab through Export's
+  `exCapture` (183 mm layout, 1.5 px per screen pixel) as its settings stand,
+  and save the PNG with the time and the settings line it was drawn under.
+* Both live in `Data/figures/storyline/` (`messages.json`, `images.json`,
+  `<tab id>.png`): under `Data/`, so never in git (the repo is public), and
+  outside every experiment's store, so `pack_cache.sh` never packs them.
+
+The HPC precomputes Figure 5 under every saved preset
+------------------------------------------------------
+
+The saved rule sets ("Paper - proposed", Preset 1-3, preset 4) lived in
+`Data/figures/detection_presets.json`, which is not in git, so the HPC never
+saw them and warmed Figure 5 only under the default rules (moving average,
+15-day window, prominence 0.1). Loading a preset made Figure 5 measure every
+simulation on demand -- 1.7 s per panel on exp 2 with the runs' records on
+disk, but on a store unpacked without the raw run output it cannot be computed
+at all (`explore._seed_names` reads the raw folder).
+
+* The file is now `figures_gui/detection_presets.json`, in git. `server.py`
+  reads and writes it there and moves the old file on first start. A preset
+  saved in the studio reaches the HPC once it is committed and pulled.
+* `warm_explore.panels_to_warm` warms, for the defaults and for every saved
+  set, the panel at the set's own (k, m_T), at each grid pair (S2), and at
+  S3's server-side levels around the set's (k, m_T): 131 panels, 34 before.
+  `preset_query` builds the query the page sends (`presets.js` `presetOf`,
+  then `episodes.js` `exploreQuery`), including the legacy `sdPromRef =
+  clade` of a set saved without it; brkF, brkH, sdPick and originRule act in
+  the browser and ask nothing new of the server.
+* `figures_gui/test_preset_queries.py` loads the page's scripts in node,
+  applies each set as the page does, and checks that `explore.read_params`
+  reads the page's query and `preset_query`'s as the same rules: the saved
+  sets, a test set moving every key off its default, one without
+  `sdPromRef`, one empty; 15 checks. Dropping one key from the mapping fails
+  it.
+
+Hidden time ends on the raw daily frequency, not the smoothed curve
+-------------------------------------------------------------------
+
+`explore._cross`, the day hidden time and between-host hidden time end, read
+the curve smoothed with the rail's kernel and window. A centred smoother
+averages the days after each day, so a steep rise lifts the days before it
+over f. On exp 2 (k = 7, m_T = 0.01, f = 1%), edge_case seed_0015's
+Clade_0.2.0 was first transmitted on day 759.8 and its raw frequency first
+passes 1% on day 770; the presets' 30-day Gaussian crossed on day 754, a
+between-host hidden time of -5.8 d (+10.2 d raw). Of about 3,035 clades with
+an episode, a first transmission and a crossing, 141 crossed before their
+first transmission under the default 15-day box and 538 under "Paper -
+proposed"; 52 of them also do on the raw frequency (above 1% of all virus
+while still in one host), the rest were the smoother.
+
+* `_cross` now takes the raw daily frequency: the first day from the anchor
+  above f from which it stays above f 7 days (or to the record's end).
+  Measured on the 15-day box defaults, a bare first raw day would end hidden
+  time on a blip for about 109 clades (above f once, then under it most of the
+  next 30 days). Both callers, `run` (/api/explore, the Sweep tab) and
+  `_panel_build` (/api/explore_panel, Figure 5), pass `y`. Episodes, peaks,
+  outbreak start, launch and time to peak stay on the smoothed curve, so the
+  smoothing settings move hidden time only through which episode is the
+  outbreak. `hold` is a literal default so the panel memo key (which hashes
+  `_cross`'s source) changes with it; every Figure 5 panel re-measures.
+* What remains are clades above f inside the host where they arose, before any
+  transmission: never hidden between hosts. Their between-host hidden time
+  was negative and their intra-host hidden time ran past the day they became
+  visible. Now x = min(t_tx, t_cross) - t_em and y = max(0, t_cross - t_tx)
+  (`tab_panel3.js` `p3Breakouts`); x + y is still the hidden time, and every
+  clade transmitted before its crossing is unchanged. Browser only, no
+  re-warm. `check_app.js` checks it on every outbreak (at f = 2%: 4 of 2,423).
+* The popup draws the raw frequency under the smoothed curve. Its frequency axis is
+  log, whole orders of magnitude from the lowest value in view (at most five
+  below the top), so the climb through f is visible; on a linear axis 1% sat
+  on the floor.
+* Effect on the cryptic call, exp 2 (k = 7, m_T = 0.01), the page's own
+  `p3Breakouts` on both panels: defaults (F 5%, H 60 d, f 1%) 672 -> 693
+  cryptic of 2,423 outbreaks (7 lost, 28 gained; hidden time median +1 d);
+  "Paper - proposed" (F 40%, H 120 d, f 1%) 92 -> 101 of 1,089 (1 lost, 10
+  gained; median +6 d, 90th percentile +13 d).
+* Prose: `GLOSSARY.md` (hidden time, between-host hidden time, cryptic
+  outbreak), the axis tooltip (`draw.js`), the Method tab, Figure 5's caption,
+  the Sweep tab's cards and `cryHiddenText`.
+* `figures_gui/test_raw_cross.py`: step, 2-, 6- and 7-day runs, already above
+  at the anchor, never, censored at the end, a steep rise the 30-day Gaussian
+  crosses 20 days early, and both callers passing the raw series; 11 checks.
+  `check_app.js` recomputes between-host hidden time from /api/explore's raw
+  `y` with the 7-day rule.
+
+S3 is read by metric: every parameter that moves it, side by side
+-----------------------------------------------------------------
+
+S3 walked one rule at a time and drew all six Figure 5 metrics for it, so
+comparing which rule moves a number meant flipping between five views, and
+k and m_T were only in S2.
+
+* The rail picks the metric (`osMetric`, replacing `osAxis`): outbreaks per
+  simulation, or cryptic outbreaks per simulation. The tab draws one chart per
+  parameter that enters it, each walking its own levels with every other as
+  set: F, smoothing window, prominence, k and m_T for outbreaks; those plus
+  H and f for cryptic outbreaks (H and f decide which outbreaks are cryptic,
+  not how many there are). Detection levels are `sa_levels.json`'s, k and m_T
+  the build grid's, the setting in force added to each.
+* One y window for all charts (`linesOverLevels` takes `ylim`), so a steeper
+  line is a parameter that moves the metric more. Each distinct
+  /api/explore_panel answer is fetched once (F and H share the base answer)
+  and charts redraw as answers arrive; `saFig5` bootstraps only the metric
+  drawn.
+* Exp 2, headless Chrome, fresh page, every level: outbreaks 2.5 s (17
+  answers), cryptic outbreaks 1.5 s (22).
+* `test_sa_tabs.js`: each metric draws exactly its parameters' charts and
+  measures every level.
+
+Figure 2 fits the page on laptop screens
+----------------------------------------
+
+Each grid row was clamped to at least 80 px of tree and 50 px of frequency
+whatever room the window had (`tab_clades4.js`, `clampH`), so a short window
+(about 620-650 px tall) pushed the bottom row below the fold. Below 1100 px
+wide the legend sits under the grid, but it was filled after the heights were
+measured, so its ~300 px was never counted (960×1000: plot bottom at 1,244).
+
+* The legend is built before the heights are measured, and counts against
+  them when it sits under the grid; there it runs across the width (~100 px,
+  not ~275; `studio.css`, `#viewC4`, below 1100 px).
+* On screen the floors are 40 / 25 px; export (`EXPORT_DPR`) keeps 80 / 50,
+  so exported figures are unchanged.
+* Headless Chrome: 1280×620, 1366×650 and 960×1000 now fit; 1366×768,
+  1440×900, 1536×864 and 1920×1080 are unchanged (they already fit). Still
+  over: Colour by Origin at about 650 px tall, where the side legend alone is
+  393 px.
+
+S1 loads its trees in parallel, compressed, and keeps them across reloads
+-------------------------------------------------------------------------
+
+S1 fetched a scenario's 50 runs one after another, 28 MB of uncompressed JSON
+(HIV high), every answer `no-store`, so a page reload fetched all 28 MB again;
+the in-page cache did not outlive the page.
+
+* `server.py` gzips any answer over 16 KB the client accepts gzip for (a run:
+  369 KB -> 108 KB; S1's HIV high: 7.8 MB on the wire).
+* /api/run carries an ETag (store, scenario, seed, runs/index.json's mtime
+  and size) and `private, no-cache`: the browser keeps it and revalidates; an
+  unchanged run is a 304 with no body.
+* The server speaks HTTP/1.1 (keep-alive). Chrome never stored or revalidated
+  anything from the HTTP/1.0 server, static files included. Every answer sets
+  its Content-Length; `disable_nagle_algorithm`, because a kept-alive answer
+  otherwise stalled 40 ms on the delayed ACK (measured: 41 ms per request on a
+  reused connection, under 1 ms after).
+* `tab_trees.js` fetches six runs at a time outside the "run" slot (one url per
+  slot would abort the other five); a newer render or another tab stops it.
+  `rundata.js` `runUrl` is the one spelling of the url, so the drawing pass
+  hits the same cache entries.
+* Measured in headless Chrome at 20 Mbit/s and 30 ms latency: first visit 4.0
+  s, 7.8 MB; page reload 1.1 s, 0.01 MB (all 50 runs 304).
+* `check_app.js`: "revisiting fetched nothing" waits until the first visit has
+  nothing in flight. S2 draws Figures 2 and 4, then fills Figure 5 level by
+  level; the check revisited 60 ms after the first draw and raced the last
+  level (2.9 s under the check's load), which keep-alive's timing made it lose.
+
+Figure 5's outbreak popup shows what Figure 5 plots
+---------------------------------------------------
+
+The popup drew ten marks for two numbers: first appearance, first
+transmission, first day above f, sweep start, launch dot, peak dot, F, f, the
+hidden band and two text labels, with a two-column legend under the plot and
+the stats under that.
+
+* The plot now draws the clade's smoothed frequency, the intra-host hidden
+  time (emergence in host to first transmission, Figure 5's x) as a darker
+  band, the between-host hidden time (first transmission to first day above
+  f, its y) as a lighter band, f across both, and the peak. Sweep start, the
+  launch dot, F and the text labels are gone; their numbers stay in the stats.
+* Stats on top, in two columns; legend to the right of the plot. The popup is
+  600 px wide, 420 before.
+* The intra-host band starts at the clade's emergence (`tEm`, now kept on the
+  record), the same day `ih` is measured from, not first appearance.
+* `breakoutKey` (`paint.js`) was used only here; replaced by
+  `tab_panel3.js` `p3PeekKey`. `drawBreakout` now serves only the Sweep time
+  cells.
+
+Burn-in line back on Clustering and Figure 2; infected hosts over the frequency plot
+-------------------------------------------------------------------------------------
+
+The burn-in line had not drawn on either tab in any pack: `panels.run_index`
+read `phi` from `runs/index.json`, and `export_clade_explorer.py` never wrote
+it, so every run arrived with `phi = null`.
+
+* `export_clade_explorer.py` writes `phi` (`burnin.phi_day`) and `end` per seed
+  into `runs/index.json`, and `ninf` into each run: the trajectory's
+  `infected` column at the run's own frequency samples (`infected_at`, last
+  trajectory row on or before each sample).
+* `panels.run_index`: an index without them takes `phi`/`end` from the
+  transmission table, which got them from the same `burnin.phi_day`. 228 of
+  250 runs of exp 20261127-1353 have one, 245 of 250 of exp 2; the rest never
+  reach it.
+* `paint.js` `overlayInfected`: infected hosts as a black line over the
+  frequency plot on Clustering and in each Figure 2 cell, on a right-hand axis
+  numbered 0 to the run's peak rounded up, hover for day and count. The tree
+  and the frequency plot take the same right gutter (`Y2_GUTTER`), so their
+  day axes still line up; Figure 2's "days" moves under that axis. Legend:
+  "infected hosts (right axis)". Absent for a run exported without `ninf`.
+* The two packs on disk were patched in place with the exporter's own
+  `sample_index`/`infected_at`; each run's rebuilt sample times matched its
+  stored `times` exactly. On the HPC, rerun the `runs` step of `prepare.py`.
+
+S9's outbreak popup on Cryptic outbreaks; colouring per tab; Studio settings
+---------------------------------------------------------------------------
+
+Cryptic outbreaks showed a cell's hidden time but not how it splits into
+intra-host and between-host hidden time, which only S9's popup draws. Changing
+the colouring on Clustering also recoloured Figure 2, the S1-S5 trees and the
+detection tabs, since `colourBy` and `cladePal` were one pair for the whole
+studio. And there was no way to keep a whole studio state, only the data rules.
+
+* Cryptic outbreaks: hovering an outbreak's launch or peak dot in a cell (one
+  simulation's cells, the Overlay's selected clade, and Whole scenario's
+  cells) opens S9's popup; a click on the dot pins it and no longer selects or
+  opens the cell. `tab_panel3.js`: `p3Peek`, `p3PeekShow`, `p3DailyFor` and
+  `p3DrawPeek` take the record's source (`src`, Figure 5's `p3Source` by
+  default); the outbreak fields and the popup's numbers are `p3OutbreakOf`
+  and `p3PeekMath`, shared by `p3Breakouts` and the new `tab_sweep.js`
+  `swPeek`. `sweepBreakout` returns its two dots; `prepareEpisodes` rows carry
+  the clade's `name` and `tCross`. The popup reads the same `/api/explore`
+  answer the cells were drawn from. `check_app.js`: on a cryptic outbreak the
+  cell's record equals Figure 5's to `/api/explore_panel`'s rounding (days to
+  0.01, so an intra-host hidden time of 0.0044 d reads 0.01 d on S9).
+* Colouring is per tab: `clusteringColourBy`/`clusteringCladePal`, and the
+  same for `clades4`, `trees` (the five S1-S5 tabs share one), `sweep` and
+  `cryptic` (`settings.js` `COLOUR_SCOPES`, `colourKey`, `colourOpt`). The
+  global `colourBy` and `cladePal` are gone; a stored pair seeds every tab's
+  own once (`migrateSettings`), so nothing changes on reload. `colourMapFor`,
+  `colourFor`, `cladeColour`, `prepareEpisodes` and `paletteControl` take the
+  tab. Outbreak detection and Cryptic outbreaks gain a Palette switch, shown
+  under colour by clade. Shared still: `originRule`, `k`, `mt`, `burnin` (the
+  clade definition the presets hold) and `treeAxis`.
+* Studio settings (header, top right, `web/studiosets.js`): saves every
+  setting of every tab as a named set and loads one back through
+  `setSettings`, the clade last, build parameters snapped to this studio's
+  grid as at boot, every rail rebuilt. A key the set lacks takes its default.
+  `server.py` `/api/studio_sets`, stored in `figures_gui/studio_settings.json`
+  (untracked, like `detection_presets.json`; removed when its last set is
+  deleted), loopback-only for saving.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.7 — 2026-11-30 — pietro gerletti
 
 The studio no longer deletes the warmed caches when a rebuild starts

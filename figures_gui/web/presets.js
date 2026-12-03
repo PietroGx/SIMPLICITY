@@ -1,11 +1,12 @@
 /* Saved data settings: one named set of every rule the exploration tabs decide
    (clade definition, burn-in, outbreak detection), stored by server.py in
-   Data/figures/detection_presets.json so it outlives the browser. Every
+   figures_gui/detection_presets.json -- in git, so it outlives the browser
+   and the HPC precomputes Figure 5 under every set (warm_explore.py). Every
    exploration tab loads and saves the same sets; the figure tabs only read them. */
 
 const DATA_PRESET_KEYS = ["k", "mt", "originRule", "burnin",
   "sdKernel", "sdWin", "sdProm", "sdPromRef", "sdWidth", "sdCens", "sdStart",
-  "sdTrough", "sdFrac", "sdPick", "sdGate", "brkF", "brkH", "brkLo"];
+  "sdTrough", "sdFrac", "sdPick", "sdGate", "brkF", "brkH", "brkN"];
 const DATA_TABS = ["clustering", "across", "sweep", "cryptic", "crystats"];
 const presetEsc = v => String(v).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 

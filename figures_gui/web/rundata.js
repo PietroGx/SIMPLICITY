@@ -33,13 +33,16 @@ function decodeRun(o) {
     times: dec(o.times, Uint16Array), f_start: dec(o.f_start, Int32Array),
     f_len: dec(o.f_len, Uint16Array), f_vals: dec(o.f_vals, Uint16Array),
     phi: o.phi === undefined ? null : o.phi,
+    ninf: o.ninf ? dec(o.ninf, Uint32Array) : null,   // infected hosts at each of `times`
   };
 }
+
+const runUrl = (scenario, seedIndex) => `/api/run?scenario=${encodeURIComponent(scenario)}&seed=${seedIndex}`;
 
 async function loadRun(scenario, seedIndex) {
   const key = `${scenario}/${seedIndex}`;
   if (runCache.has(key)) return runCache.get(key);
-  const raw = await apiGet(`/api/run?scenario=${encodeURIComponent(scenario)}&seed=${seedIndex}`,
+  const raw = await apiGet(runUrl(scenario, seedIndex),
                            {slot: "run", label: `loading ${scenario} seed ${seedIndex}`});
   const D = decodeRun(raw);
   if (runCache.size >= RUN_CACHE_MAX) runCache.delete(runCache.keys().next().value);

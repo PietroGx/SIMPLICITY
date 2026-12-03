@@ -736,6 +736,21 @@ ACROSS_METRICS = ["clades", "singleton_frac", "median_size", "max_div",
                   "never_tx_frac"]
 
 
+_TX_RUNS = {}
+
+
+def _tx_runs(store, sc):
+    """{seed: (phi, end)} from the transmission table, memoised on its mtime."""
+    f = os.path.join(store, "tx", f"tx_{sc}.json")
+    if not os.path.exists(f):
+        return {}
+    key = (f, os.stat(f).st_mtime_ns)
+    if key not in _TX_RUNS:
+        _TX_RUNS[key] = {r["seed"]: (r.get("phi"), r.get("end"))
+                         for r in json.load(open(f))["runs"]}
+    return _TX_RUNS[key]
+
+
 def run_index(store):
     """Which runs the per-seed export holds, and each one's burn-in day.
 
@@ -752,6 +767,14 @@ def run_index(store):
     for s in idx.get("seeds", []):
         by_scen.setdefault(s["scenario"], []).append(
             dict(seed=s["seed"], phi=s.get("phi"), end=s.get("end")))
+    # exports before v2.6.8 wrote no burn-in: the transmission table has it,
+    # from the same burnin.phi_day
+    for sc, v in by_scen.items():
+        if all("end" in s for s in idx["seeds"] if s["scenario"] == sc):
+            continue
+        tx = _tx_runs(store, sc)
+        for r in v:
+            r["phi"], r["end"] = tx.get(r["seed"], (None, None))
     for v in by_scen.values():
         v.sort(key=lambda r: r["seed"])
     return dict(scenarios=by_scen,

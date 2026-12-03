@@ -167,7 +167,7 @@ async function main() {
       const jsRows = await run(
         `runView("${scen}", ${seedIdx}, ${p.k}, ${S.mt}).then(async v => {
            const d = await apiGet("/api/run_daily?${qs}");
-           const prep = prepareEpisodes(v, d);
+           const prep = prepareEpisodes(v, d, "sweep");
            return {daily: prep.daily, unserved: prep.unserved,
                    rows: prep.rows.map(r => ({id: r.id, neps: r.eps.length,
                                               days: r.main ? r.main.days : null}))};
@@ -236,7 +236,7 @@ async function checkBreakouts(run, S) {
     const qs = new URLSearchParams(Object.assign({}, S, patch, {scenario: scen, seed: i})).toString();
     return run(`runView("${scen}", ${i}, ${S.k}, ${S.mt}).then(async v => {
         const d = await apiGet("/api/run_daily?${qs}");
-        const prep = prepareEpisodes(v, d);
+        const prep = prepareEpisodes(v, d, "sweep");
         const nameOf = new Map(d.clades.map(c => [c.root, c.name]));
         return {asFig5: prep.asFig5, off: prep.fig5Off, rows: prep.rows.map(r =>
           ({name: nameOf.get(r.id), brk: r.brk && {start: r.brk.start, peak: r.brk.peak}}))};

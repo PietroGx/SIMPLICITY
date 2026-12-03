@@ -72,6 +72,7 @@ function buildNav() {
     if (b) showTab(b.dataset.tab);
   });
   document.body.prepend(nav);
+  studioSetsMount(nav);
 }
 
 function paintStateLine() {

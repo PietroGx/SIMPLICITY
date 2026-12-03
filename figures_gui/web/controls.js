@@ -171,22 +171,23 @@ function card(title, children) {
   return el;
 }
 
-/* The clade palette, with a strip of its first twelve colours. */
-function paletteControl() {
+/* The clade palette of one tab's colouring (COLOUR_SCOPES), with a strip of its first twelve colours. */
+function paletteControl(scope) {
+  const key = colourKey(scope, "cladePal");
   const el = document.createElement("div");
   el.className = "ctl";
   const strip = () => Array.from({length: 12}, (_, i) =>
-    `<i style="background:${cladeColour(null, i, 12)}"></i>`).join("");
+    `<i style="background:${cladeColour(null, i, 12, settings[key])}"></i>`).join("");
   el.innerHTML = `<label>Clade palette</label>
     <select>${CLADE_PALETTES.map(([v, t]) =>
-      `<option value="${v}"${settings.cladePal === v ? " selected" : ""}>${t}</option>`).join("")}</select>
+      `<option value="${v}"${settings[key] === v ? " selected" : ""}>${t}</option>`).join("")}</select>
     <div class="palstrip" data-role="strip">${strip()}</div>
-    <div class="hint">For colour by clade, here and in Figure 2. A cycled palette
+    <div class="hint">For colour by clade, on this tab only. A cycled palette
       repeats lighter, then darker; a ramp runs down the tree, so nearby clades
       get nearby colours.</div>`;
   const box = el.querySelector("[data-role=strip]");
   el.querySelector("select").addEventListener("change", ev => {
-    setSetting("cladePal", ev.target.value);
+    setSetting(key, ev.target.value);
     box.innerHTML = strip();
   });
   return el;

@@ -16,7 +16,7 @@ and this box also serves production vhosts:
 Every path the browser uses is origin-relative, so putting nginx in front needs
 no code change.
 """
-import argparse, json, os, subprocess, sys, threading, time
+import argparse, base64, gzip, hashlib, json, os, re, subprocess, sys, threading, time
 import numpy as np
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -149,11 +149,15 @@ JOBS = Jobs()
 
 # ------------------------------------------------------------------ presets
 # Named sets of the data rules, saved from the exploration tabs (presets.js).
-# One file for every experiment: a rule set is not tied to a run.
-PRESETS = os.path.join(BASE_STORE, "detection_presets.json")
+# One file for every experiment: a rule set is not tied to a run. It is in git
+# so the HPC precomputes every set (warm_explore.py): commit it after a save.
+PRESETS = os.path.join(HERE, "detection_presets.json")
+_OLD_PRESETS = os.path.join(BASE_STORE, "detection_presets.json")
+if os.path.isfile(_OLD_PRESETS) and not os.path.exists(PRESETS):
+    os.replace(_OLD_PRESETS, PRESETS)
 PRESET_KEYS = {"k", "mt", "originRule", "sdKernel", "sdWin", "sdProm", "sdPromRef", "sdWidth", "sdCens", "sdStart",
                "sdTrough", "sdFrac", "sdPick", "sdGate", "burnin",
-               "brkF", "brkH", "brkLo"}
+               "brkF", "brkH", "brkN"}
 
 
 def presets_read():
@@ -185,6 +189,110 @@ def presets_write(name, values):
         json.dump(d, fh, indent=1, sort_keys=True)
     os.replace(tmp, PRESETS)
     return d
+
+
+# ------------------------------------------------------------------ studio sets
+# Named sets of EVERY studio setting, saved and loaded from the header's Studio
+# settings menu (web/studiosets.js). Not the presets: a set holds the views too,
+# and nothing on the HPC reads it. One file for both running studios.
+STUDIO_SETS = os.path.join(HERE, "studio_settings.json")
+STUDIO_KEY = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+
+
+def studio_sets_read():
+    try:
+        with open(STUDIO_SETS) as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def studio_sets_write(name, values):
+    name = str(name or "").strip()
+    if not name or len(name) > 60:
+        raise ValueError("a studio set needs a name of 1 to 60 characters")
+    d = studio_sets_read()
+    if values is None:
+        d.pop(name, None)
+    else:
+        if not isinstance(values, dict) or len(values) > 500:
+            raise ValueError("a studio set's settings must be an object")
+        bad = sorted(k for k, v in values.items() if not STUDIO_KEY.match(str(k))
+                     or not (v is None or isinstance(v, (int, float, str, bool))))
+        if bad or any(isinstance(v, str) and len(v) > 200 for v in values.values()):
+            raise ValueError(f"not a studio setting: {bad[:5] or 'a value over 200 characters'}")
+        d[name] = values
+    if not d:
+        if os.path.exists(STUDIO_SETS):
+            os.remove(STUDIO_SETS)
+        return d
+    tmp = f"{STUDIO_SETS}.{os.getpid()}.tmp"
+    with open(tmp, "w") as fh:
+        json.dump(d, fh, indent=1, sort_keys=True)
+    os.replace(tmp, STUDIO_SETS)
+    return d
+
+
+# ------------------------------------------------------------------ storyline
+# The Storyline tab's main message per figure and its last drawing of each
+# figure. Under Data/ (not in git: the repo is public) and outside every
+# experiment's store, so pack_cache.sh never packs it.
+STORY = os.path.join(BASE_STORE, "storyline")
+STORY_ID = re.compile(r"^[a-z0-9_]{1,40}$")
+
+
+def _story_json(name, d=None):
+    path = os.path.join(STORY, name)
+    if d is None:
+        try:
+            with open(path) as fh:
+                v = json.load(fh)
+            return v if isinstance(v, dict) else {}
+        except (OSError, ValueError):
+            return {}
+    os.makedirs(STORY, exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w") as fh:
+        json.dump(d, fh, indent=1, sort_keys=True)
+    os.replace(tmp, path)
+    return d
+
+
+def story_read():
+    return {"messages": _story_json("messages.json"), "images": _story_json("images.json")}
+
+
+def story_write(body):
+    fid = str(body.get("id") or "")
+    if not STORY_ID.match(fid):
+        raise ValueError("not a figure id")
+    if "text" in body:
+        text = str(body["text"])
+        if len(text) > 20000:
+            raise ValueError("a message is at most 20,000 characters")
+        m = _story_json("messages.json")
+        if text.strip():
+            m[fid] = text
+        else:
+            m.pop(fid, None)
+        _story_json("messages.json", m)
+    if "png" in body:
+        head, _, b64 = str(body["png"]).partition(",")
+        if head != "data:image/png;base64":
+            raise ValueError("the drawing must be a PNG data url")
+        raw = base64.b64decode(b64, validate=True)
+        if len(raw) > 30 * 2**20:
+            raise ValueError("the drawing is over 30 MB")
+        os.makedirs(STORY, exist_ok=True)
+        tmp = os.path.join(STORY, f"{fid}.png.{os.getpid()}.tmp")
+        with open(tmp, "wb") as fh:
+            fh.write(raw)
+        os.replace(tmp, os.path.join(STORY, f"{fid}.png"))
+        im = _story_json("images.json")
+        im[fid] = {"at": time.strftime("%Y-%m-%d %H:%M"), "rules": str(body.get("rules") or "")[:400]}
+        _story_json("images.json", im)
+    return story_read()
 
 
 def count_tests(groups):
@@ -223,6 +331,11 @@ def count_tests(groups):
 # ------------------------------------------------------------------ handler
 
 class H(SimpleHTTPRequestHandler):
+    # keep-alive, and a browser HTTP cache that revalidates /api/run with If-None-Match;
+    # every answer below carries its Content-Length, as 1.1 requires
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True     # else a kept-alive answer waits 40 ms on the delayed ACK
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=WEB, **kw)
 
@@ -235,14 +348,28 @@ class H(SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
-    def _send(self, obj, code=200):
+    def _send(self, obj, code=200, etag=None):
         body = json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        # a run's arrays are 0.3-0.6 MB of base64, about a third gzipped: S1 asks for 50 at once
+        if len(body) > 16384 and "gzip" in self.headers.get("Accept-Encoding", ""):
+            body = gzip.compress(body, 5)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        # an etag'd answer may be kept by the browser across reloads, asked again each time (a 304)
+        self.send_header("Cache-Control", "private, no-cache" if etag else "no-store")
+        if etag:
+            self.send_header("ETag", etag)
         self.end_headers()
         self.wfile.write(body)
+
+    def _run_etag(self, q):
+        """/api/run's answer changes only with the store and its runs/ export."""
+        st = os.stat(os.path.join(STORE, panels.RUNS_DIR, "index.json"))
+        key = [STORE, q.get("scenario"), q.get("seed"), st.st_mtime_ns, st.st_size]
+        return '"' + hashlib.sha1(json.dumps(key).encode()).hexdigest()[:20] + '"'
 
     def _local(self):
         return self.client_address[0] in ("127.0.0.1", "::1")
@@ -270,7 +397,15 @@ class H(SimpleHTTPRequestHandler):
             if u.path == "/api/runs":
                 return self._send(panels.run_index(STORE))
             if u.path == "/api/run":
-                return self._send(panels.run_file(STORE, q))
+                tag = self._run_etag(q)
+                if self.headers.get("If-None-Match") == tag:
+                    self.send_response(304)
+                    self.send_header("ETag", tag)
+                    self.send_header("Cache-Control", "private, no-cache")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                return self._send(panels.run_file(STORE, q), etag=tag)
             if u.path == "/api/build_run":
                 return self._send(panels.build_run(STORE, q))
             if u.path == "/api/run_daily":
@@ -283,6 +418,24 @@ class H(SimpleHTTPRequestHandler):
                 return self._send(fig1.load(layout.root_of(STORE)))
             if u.path == "/api/presets":
                 return self._send(presets_read())
+            if u.path == "/api/studio_sets":
+                return self._send(studio_sets_read())
+            if u.path == "/api/storyline":
+                return self._send(story_read())
+            if u.path == "/api/storyline_img":
+                fid = q.get("id", "")
+                path = os.path.join(STORY, f"{fid}.png")
+                if not STORY_ID.match(fid) or not os.path.isfile(path):
+                    return self._send({"error": "no drawing"}, 404)
+                with open(path, "rb") as fh:
+                    raw = fh.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
         except FileNotFoundError as exc:
             return self._send({"error": f"not computed yet: {exc}"}, 404)
         except Exception as exc:
@@ -310,6 +463,22 @@ class H(SimpleHTTPRequestHandler):
                 return self._send({"error": "saving presets is loopback-only"}, 403)
             try:
                 return self._send(presets_write(body.get("name"), body.get("settings")))
+            except Exception as exc:                                 # noqa: BLE001
+                return self._send({"error": f"{type(exc).__name__}: {exc}"}, 400)
+
+        if u.path == "/api/studio_sets":
+            if not self._local():
+                return self._send({"error": "saving studio settings is loopback-only"}, 403)
+            try:
+                return self._send(studio_sets_write(body.get("name"), body.get("settings")))
+            except Exception as exc:                                 # noqa: BLE001
+                return self._send({"error": f"{type(exc).__name__}: {exc}"}, 400)
+
+        if u.path == "/api/storyline":
+            if not self._local():
+                return self._send({"error": "saving the storyline is loopback-only"}, 403)
+            try:
+                return self._send(story_write(body))
             except Exception as exc:                                 # noqa: BLE001
                 return self._send({"error": f"{type(exc).__name__}: {exc}"}, 400)
 

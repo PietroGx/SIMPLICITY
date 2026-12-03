@@ -20,8 +20,9 @@ not precomputed: it costs milliseconds and its rules are what you explore.
 k and m_T default to the studio's operating point (web/settings.js).
 --pairs all does every (k, m_T) of the build grid instead, which S2 (the
 clustering sensitivity tab) measures Figure 5 at: 21 pairs, 21 times the work.
-After the runs, the Figure 5 panel is warmed at each pair, and at the operating
-point once per server-side level of S3 (sa_levels.json: smoothing window,
+After the runs, the Figure 5 panel is warmed under the default rules and under
+every saved set (detection_presets.json): at each pair, and at the set's own
+(k, m_T) once per server-side level of S3 (sa_levels.json: smoothing window,
 prominence, ceiling f); S3's other rules are applied in the browser.
 
 --shard I/N takes every N-th job from I; figures_gui/slurm_explore.sh runs the
@@ -50,9 +51,18 @@ FIG5_Q = dict(  # the detection tabs' defaults, which Figure 5 measures with
               kernel="box", space="lin", prom_abs="0", sep="0", width="0", cens="1",
               start="trough", trough=str(explore.FIG5["trough"]), anchor="emergence",
               gate="start", dip="low")
-# S3's levels whose answer is a different /api/explore_panel request, and the
+# S7/S8's levels whose answer is a different /api/explore_panel request, and the
 # query parameter each one sets (web/episodes.js exploreQuery)
-SA_SERVER = {"sdWin": "win", "sdProm": "prom", "brkLo": "under"}
+SA_SERVER = {"sdWin": "win", "sdProm": "prom", "brkN": "nmin"}
+# The saved rule sets (server.py writes them, web/presets.js loads them), and
+# what web/episodes.js exploreQuery sends for each of their keys. brkF, brkH,
+# sdPick and originRule act in the browser: they ask nothing new of the server.
+PRESETS = os.path.join(HERE, "detection_presets.json")
+PRESET_LEGACY = {"sdPromRef": "clade"}      # web/presets.js: a set saved before the key existed
+PRESET_Q = {"k": "k", "mt": "mt", "burnin": "burnin", "sdKernel": "kernel", "sdWin": "win",
+            "sdProm": "prom", "sdPromRef": "promref", "sdWidth": "width", "sdCens": "cens",
+            "sdStart": "start", "sdTrough": "trough", "sdFrac": "frac", "sdGate": "gate",
+            "brkN": "nmin"}
 
 
 def sa_levels():
@@ -64,14 +74,39 @@ def grid_pairs():
     return [(k, float(m)) for k in sweep.K for m in compute.MT_VALUES]
 
 
-def panels_to_warm(pairs, k0, mt0):
-    """Every Figure 5 panel query the sensitivity tabs and Figure 5 ask for at
-    the default rules: each pair at Figure 5's rules, then S3's server-side
-    levels at the operating point."""
-    qs = [dict(FIG5_Q, k=str(k), mt=str(mt)) for k, mt in pairs]
-    for name, param in SA_SERVER.items():
-        qs += [dict(FIG5_Q, k=str(k0), mt=str(mt0), **{param: str(v)})
-               for v in sa_levels()[name]]
+def preset_query(p):
+    """The /api/explore_panel query the page sends with a saved set loaded:
+    exploreQuery over the defaults, the set's keys in place of theirs."""
+    q = dict(FIG5_Q)
+    for key, v in dict(PRESET_LEGACY, **p).items():
+        if key in PRESET_Q:
+            q[PRESET_Q[key]] = ("1" if v else "0") if key in ("burnin", "sdCens") else str(v)
+    return q
+
+
+def rule_sets(path=PRESETS):
+    """(name, query) for the default rules and every saved set."""
+    try:
+        with open(path) as fh:
+            saved = json.load(fh)
+    except (OSError, ValueError):
+        saved = {}
+    return [("defaults", dict(FIG5_Q))] + [(n, preset_query(p)) for n, p in sorted(saved.items())
+                                           if isinstance(p, dict)]
+
+
+def panels_to_warm(pairs, k0, mt0, sets=None):
+    """Every Figure 5 panel query Figure 5 and the sensitivity tabs ask for,
+    under the default rules and under every saved set: each pair at the set's
+    rules (Figure 5, S2), then S3's server-side levels around the set's own
+    (k, m_T), the operating point when the set names none."""
+    qs = []
+    for _, base in (sets if sets is not None else rule_sets()):
+        k1 = base["k"] if base.get("k") is not None else str(k0)
+        mt1 = base["mt"] if base.get("mt") is not None else str(mt0)
+        qs += [dict(base, k=k1, mt=mt1)] + [dict(base, k=str(k), mt=str(mt)) for k, mt in pairs]
+        for name, param in SA_SERVER.items():
+            qs += [dict(base, k=k1, mt=mt1, **{param: str(v)}) for v in sa_levels()[name]]
     seen, out = set(), []
     for q in qs:
         key = json.dumps(explore.read_params(q), sort_keys=True)
@@ -144,7 +179,7 @@ def main():
                 err = f"  FAILED {type(exc).__name__}: {exc}"
                 bad.append(f"panel k={q['k']} m_T={q['mt']}: {exc}")
             print(f"[warm_explore] Figure 5 panel {i}/{len(qs)} k={q['k']} m_T={q['mt']} "
-                  f"win={q['win']} prom={q['prom']} f={q.get('under', 'default')}: "
+                  f"win={q['win']} prom={q['prom']} N={q.get('nmin', 'default')}: "
                   f"{time.time() - t1:.1f} s{err}", flush=True)
     print(f"[warm_explore] {len(jobs) - len(bad)}/{len(jobs)} runs in "
           f"{time.time() - t0:.0f} s{'; FAILED: ' + '; '.join(bad[:5]) if bad else ''}",

@@ -13,8 +13,8 @@ const mthEsc = s => String(s).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;"
    Shared definitions, then one section per figure, each a list of panels. */
 const MTH_SECTIONS = [
 {id: "mth-shared", title: "Used by every figure", panels: [
-  {h: "Bootstrap interval, Figures 3, 4, S2 and S3", items: [
-    ["Every 95% interval in Figures 3, 4, S2 and S3: a percentile bootstrap of the mean over simulations, never over clades or events.",
+  {h: "Bootstrap interval, Figures 3, 4 and S6-S8", items: [
+    ["Every 95% interval in Figures 3, 4 and S6-S8: a percentile bootstrap of the mean over simulations, never over clades or events.",
      [mthT`\bar v = \frac{1}{S}\sum_{s=1}^{S} v_s`,
       mthT`\bar v^{*}_b = \frac{1}{S}\sum_{i=1}^{S} v_{s_{bi}},\qquad s_{bi}\sim\mathcal U\{1,\dots,S\},\quad b = 1,\dots,2000`,
       mthT`[\,\text{lo},\ \text{hi}\,] = \big[\,P_{2.5}(\bar v^{*}),\ P_{97.5}(\bar v^{*})\,\big]`],
@@ -27,7 +27,7 @@ const MTH_SECTIONS = [
      [mthT`\text{lo} = \bar v^{*}_{(r_1)},\quad r_1 = \max\!\big(1,\operatorname{round}(0.025B)\big),\qquad \text{hi} = \bar v^{*}_{(r_2)},\quad r_2 = \operatorname{round}(0.975B)`],
      [[mthT`\bar v^{*}_{(r)}`, "the r-th smallest of the B bootstrap means over simulations"],
       [mthT`B`, "1,000 draws, Park–Miller generator seeded 12345"]],
-     "figures_gui/web/tab_panel3.js:115-132, 277, 317"]]},
+     "figures_gui/web/tab_panel3.js:116-133, 282, 322"]]},
   {h: "Burn-in day", items: [
     ["The burn-in day φ, read per simulation from its own trajectory. A simulation that never reaches it has none.",
      [mthT`\varphi = \min\Big\{\,t \;:\; \frac{D(t) + R(t)}{N} \ge 1\,\Big\},\qquad N = S(0) + I(0)`],
@@ -153,7 +153,11 @@ const MTH_SECTIONS = [
     ["The burn-in day: a dashed line at φ (see above), on the frequency plot always and on the tree only on the Time axis.",
      [mthT`x = \varphi`],
      [],
-     "figures_gui/web/tab_clades4.js:132-136 · figures_gui/web/paint.js:372-382"]]},
+     "figures_gui/web/tab_clades4.js:132-136 · figures_gui/web/paint.js:372-382"],
+    ["Infected hosts: a black line over the frequency plot, at the same time points, on the right-hand axis from 0 to the simulation's own peak rounded up.",
+     [mthT`I(t_j) = \text{infected}\big(\max\{\,t \le t_j\,\}\big)`],
+     [[mthT`\text{infected}(t)`, "the infected column of simulation_trajectory.csv, the hosts infected at time t"]],
+     "figures_gui/export_clade_explorer.py (infected_at) · figures_gui/web/paint.js (overlayInfected)"]]},
 ]},
 
 {id: "mth-f3", title: "Figure 3 · Transmission", note: "From the transmission table (<code>/api/panel?n=2</code>). With the burn-in box ticked, only days from ⌊φ⌋ count and simulations with no φ are left out.", panels: [
@@ -275,35 +279,36 @@ const MTH_SECTIONS = [
      [mthT`t_{\text{start}} = \max\big(t_{a^*},\ t_{\text{em}}\big),\qquad \text{launch} = \max\big(0,\ \text{top}^{*} - \text{amp}^{*}\big)`],
      [[mthT`t_{\text{em}}`, "first appearance (emergence in host), the root lineage's Time_emergence; hidden time always starts here (exploreQuery sends anchor=emergence)"]],
      "figures_gui/web/episodes.js:274-279 · figures_gui/explore.py:266-295, 478"],
-    ["Cryptic: hidden means never above f. Hidden time ends the first day the smoothed curve is above f, and the outbreak is cryptic if that is at least H days.",
-     [mthT`t_{\text{cross}} = \min\{\,t_i \ge t_{\text{em}} : \tilde y_i > f\,\},\qquad \text{hidden} = t_{\text{cross}} - t_{\text{em}},\qquad \text{cryptic} \iff \text{hidden} \ge H`],
+    ["Cryptic: hidden means carried by fewer than N infected hosts. Hidden time ends the first day at least N infected hosts carry the clade, counted as distinct hosts with any of its lineages on that day, each host once, from every host's <code>IH_lineages_trajectory</code> (a lineage is present from its ih_birth to its ih_death), and keep doing so for 7 days; a shorter blip does not end it. Per lineage this count reproduces lineage_frequency's <code>Individuals_infected_at_t</code> exactly. A count rather than a frequency, so a clade in one host is not visible because few others are infected. The outbreak is cryptic if hidden time is at least H days.",
+     [mthT`n_i = \#\{\,h : \exists\, l \in c,\ b_{hl} \le t_i < d_{hl}\,\},\qquad t_{\text{cross}} = \min\{\,t_i \ge t_{\text{em}} : n_j \ge N \text{ for 7 d from } t_i\,\},\qquad \text{hidden} = t_{\text{cross}} - t_{\text{em}},\qquad \text{cryptic} \iff \text{hidden} \ge H`],
      [[mthT`H`, "60 d"],
-      [mthT`f`, "the ceiling, set on Cryptic outbreaks (brkLo)"],
-      [mthT`t_{\text{cross}}`, "the outbreak's start when the curve never exceeds f"]],
-     "figures_gui/web/episodes.js:281-283 · figures_gui/explore.py:363-370"],
+      [mthT`N`, "infected hosts, 5 by default, set on Cryptic outbreaks (brkN)"],
+      [mthT`b_{hl},\ d_{hl}`, "lineage l's ih_birth and ih_death in host h; a host carrying other clades too still counts 1"],
+      [mthT`t_{\text{cross}}`, "the outbreak's start when N hosts never carry it"]],
+     "figures_gui/web/episodes.js:269-284 · figures_gui/explore.py:266-304, 409-423"],
     ["The burn-in rule (“start”, the default): measured on the whole record; a simulation with no φ is left out, and a clade only counts if its outbreak starts after φ.",
      [mthT`\text{counted} \iff \varphi \text{ exists}\ \wedge\ t_{\text{start}} > \varphi`],
      [[mthT`\text{trunc}`, "the alternative: measure from φ and leave out clades with t_em < φ and frequency above 10⁻⁴ at φ"]],
-     "figures_gui/web/episodes.js:267-268, 278 · figures_gui/web/tab_panel3.js:89-99 · figures_gui/explore.py:383-392"]]},
+     "figures_gui/web/episodes.js:267-268, 278 · figures_gui/web/tab_panel3.js:90-100 · figures_gui/explore.py:383-392"]]},
   {h: "Colour", items: [
     ["Fixed: Figure 4's origin groups in its colour-blind colours (<code>P1_CVD</code>), from the clade's long-born share of its defining mutations. Every candidate has n_c > 0, so the founding group does not occur.",
      [mthT`x_c = \frac{j_c}{n_c},\qquad \text{class}(c) = \begin{cases}\text{standard only} & x_c = 0\\ \text{mostly standard} & 0 < x_c \le \tfrac12\\ \text{mostly long} & \tfrac12 < x_c < 1\\ \text{only long} & x_c = 1\end{cases}`],
      [[mthT`n_c`, "n_defining"], [mthT`j_c`, "defining mutations that arose in a long shedder"]],
-     "figures_gui/web/tab_panel3.js:55-67"]]},
+     "figures_gui/web/tab_panel3.js:56-68"]]},
   {h: "Plots", items: [
     ["A: average cryptic outbreaks per simulation in every scenario, control included, stacked by origin group. Each group's segment is its own mean, so the segments add up to the column. No whisker and no total are drawn; the column's bootstrap interval is only in its hover.",
      [mthT`\text{bar} = \frac{1}{S}\sum_{s} \#\{\,c \in s : \text{cryptic}\,\} = \sum_g \text{seg}_g,\qquad \text{seg}_g = \frac{1}{S}\sum_{s} \#\{\,c \in s \cap g : \text{cryptic}\,\}`],
      [[mthT`S`, "simulations kept"], [mthT`g`, "an origin group, as under Colour"]],
-     "figures_gui/web/tab_panel3.js:141-142, 274-323"],
+     "figures_gui/web/tab_panel3.js:142-143, 279-328"],
     ["A's stars: each scenario against control, the Mann–Whitney tests below, Holm-adjusted over the comparisons with control only.",
      [mthT`p^{\text{Holm}}_{(i)} = \max_{l \le i} \min\big(1,\ (m - l + 1)\, p_{(l)}\big),\qquad {*}\ p < 0.05,\ {**}\ p < 0.01,\ {***}\ p < 0.001`],
      [[mthT`m`, "comparisons with control, 4"]],
-     "figures_gui/web/tab_panel3.js:188-201"],
-    ["B–F: one point per cryptic outbreak. x, intra-host hidden time: first appearance to first transmission, inside the host where the clade arose; y, between-host hidden time: first transmission to the first day the smoothed frequency rises above f (<code>t_cross</code>, with each clade from <code>/api/explore_panel</code>). y shared by all five panels, x scaled to each.",
-     [mthT`x = t_{\text{tx}} - t_{\text{em}},\qquad y = t_{>f} - t_{\text{tx}},\qquad x + y = \text{hidden}`],
+     "figures_gui/web/tab_panel3.js:192-205"],
+    ["S9 (the hidden times of A's outbreaks): one point per cryptic outbreak, one panel per scenario. x, intra-host hidden time: first appearance to first transmission, inside the host where the clade arose (to the day it became visible instead, if that came first); y, between-host hidden time: first transmission to the first day N infected hosts carry it for 7 days (<code>t_cross</code>, with each clade from <code>/api/explore_panel</code>), 0 if it was visible before it was transmitted. y shared by all five panels, x scaled to each.",
+     [mthT`x = \min(t_{\text{tx}}, t_{\text{cross}}) - t_{\text{em}},\qquad y = \max(0,\, t_{\text{cross}} - t_{\text{tx}}),\qquad x + y = \text{hidden}`],
      [[mthT`t_{\text{tx}}`, "first transmission, the earliest infection with a transmitter that inherited any of the clade's lineages"],
-      [mthT`t_{>f}`, "the first day from first appearance on that the smoothed frequency is above f"]],
-     "figures_gui/web/tab_panel3.js:104, 150-152, 333-351 · figures_gui/explore.py:282-292, 484"]]},
+      [mthT`t_{\text{cross}}`, "the first day from first appearance on that at least N infected hosts carry the clade, for 7 days"]],
+     "figures_gui/web/tab_panel3.js:105, 151-153, 338-356 · figures_gui/explore.py:282-292, 484"]]},
   {h: "Tests (Cryptic by scenario, the same counts)", items: [
     ["Do scenarios differ? Kruskal–Wallis across scenarios, then every pair by two-sided Mann–Whitney U, Holm-adjusted; one count per simulation.",
      [mthT`H_{\text{KW}} \text{ on } \{\text{counts}_s\}_{\text{scenarios}},\qquad p^{\text{Holm}}_{(r)} = \max_{r' \le r}\ \min\big(1,\ (m - r' + 1)\,p_{(r')}\big),\qquad \text{significant} \iff p^{\text{Holm}} < 0.05`],
@@ -313,27 +318,24 @@ const MTH_SECTIONS = [
      "figures_gui/server.py count_tests · figures_gui/web/tab_sweep.js:504-527, 542-557, 602, 606-607"]]},
 ]},
 
-{id: "mth-s1", title: "Supplementary S1 · All trees", note: "Every simulation of one scenario from the per-seed export (<code>/api/run</code>), each phylogeny coloured by the clade partition recomputed in the browser, as on Clustering and in Figure 2.", panels: [
+{id: "mth-s1", title: "Supplementary S1-S5 · Trees", note: "One tab per scenario: every simulation from the per-seed export (<code>/api/run</code>), each phylogeny coloured by the clade partition recomputed in the browser, as on Clustering and in Figure 2.", panels: [
   {h: "Cells", items: [
     ["One cell per simulation, seeds in index order; each cell has its own x range, so branch lengths compare within a cell only.",
-     [], [], "figures_gui/web/tab_trees.js:44-91 · figures_gui/web/paint.js:77"]]},
+     [], [], "figures_gui/web/tab_trees.js:40-93 · figures_gui/web/paint.js:77"]]},
 ]},
-{id: "mth-s2", title: "Supplementary S2 · Sensitivity to clustering", note: "One clustering parameter moved over the build grid's values, the other as set on Clustering; each point is its figure's own measurement at that clade definition. Figure 3 does not enter: the transmission table carries no clade definition.", panels: [
-  {h: "Figure 2: clades per simulation, median clade size", items: [
+{id: "mth-s6", title: "Supplementary S6 · Sensitivity to clustering", note: "Figure 2's clade counts with k moved over the build grid at the m<sub>T</sub> in force (A, C), and m<sub>T</sub> moved at the k in force (B, D).", panels: [
+  {h: "Clades per simulation, median clade size", items: [
     ["From the clade build at each level (<code>/api/across</code>), the mean over simulations of the per-simulation value.",
-     [mthT`y = \frac{1}{S}\sum_s x_s`], [], "figures_gui/web/tab_sa.js:79-87 · figures_gui/panels.py:974-1038"]]},
-  {h: "Figure 4: frequency AUC and infections, clades with long-born mutations", items: [
-    ["Figure 4's panel at each level (<code>/api/panel?n=1h</code>): the any-long share is mostly standard + mostly long + only long.",
-     [], [], "figures_gui/web/tab_sa.js:67-76 · figures_gui/panels.py:344-400"]]},
-  {h: "Figure 5: outbreaks, cryptic outbreaks, hidden times", items: [
-    ["Figure 5's per-clade pass (<code>p3Breakouts</code>) on <code>/api/explore_panel</code> at each level, under the detection rules in force. Counts are means per simulation; the share is pooled over the resampled simulations; hidden times are the median over cryptic outbreaks with both times defined.",
-     [mthT`\text{share} = 100\,\frac{\sum_s \text{cry}_s}{\sum_s \text{brk}_s}`],
-     [], "figures_gui/web/tab_sa.js:41-64 · figures_gui/web/tab_panel3.js:81-113"]]},
+     [mthT`y = \frac{1}{S}\sum_s x_s`], [], "figures_gui/web/tab_sa.js:48-56, 69-102 · figures_gui/panels.py:974-1038"]]},
 ]},
-{id: "mth-s3", title: "Supplementary S3 · Sensitivity to outbreak detection", note: "Figure 5's metrics as in S2, with one outbreak or cryptic rule moved and every other as set on the exploration tabs. The levels are <code>figures_gui/sa_levels.json</code>, plus the value in force.", panels: [
+{id: "mth-s7", title: "Supplementary S7, S8 · Outbreaks and cryptic outbreaks over the rules", note: "Figure 5's per-clade pass (<code>p3Breakouts</code>) on <code>/api/explore_panel</code>, with one rule moved per panel and every other as set on the exploration tabs: outbreaks per simulation (S7) over F, the smoothing window, the prominence, k and m<sub>T</sub>; cryptic outbreaks per simulation (S8) over those and H and N. The levels are <code>figures_gui/sa_levels.json</code>, plus the value in force.", panels: [
   {h: "Rules", items: [
-    ["F, H and the cryptic rule are applied in the browser to one measurement; the smoothing window, prominence and f each need their own (<code>exploreQuery</code>).",
-     [], [], "figures_gui/web/tab_sa.js:191-249 · figures_gui/web/episodes.js:274-284"]]},
+    ["F, H and the cryptic rule are applied in the browser to one measurement; the smoothing window, prominence, N, k and m<sub>T</sub> each need their own (<code>exploreQuery</code>).",
+     [], [], "figures_gui/web/tab_sa.js:34-45, 137-174 · figures_gui/web/episodes.js:274-284"]]},
+]},
+{id: "mth-s9", title: "Supplementary S9 · Hidden times", note: "The hidden times of Figure 5's cryptic outbreaks, drawn by Figure 5's code (<code>p3RenderBreakout</code> without A), under the same rules.", panels: [
+  {h: "Points", items: [
+    ["One panel per scenario, as described under Figure 5.", [], [], "figures_gui/web/tab_panel3.js:136, 539-543"]]},
 ]},
 ];
 
@@ -341,7 +343,7 @@ const MTH_SECTIONS = [
 const MTH_STORES = `<div class="def"><h3>Where the numbers come from</h3>
   <p><b>transmission table</b> · <code>figures_gui/export_transmissions.py</code> → <code>tx/</code>: Figure 3, the hosts bar of Figure 4.</p>
   <p><b>per-seed export</b> · <code>figures_gui/export_clade_explorer.py</code> → <code>runs/</code>: Figure 2's phylogeny and frequency plot.</p>
-  <p><b>clade build</b> · <code>figures_gui/compute.py</code> → <code>cache/&lt;parameters&gt;__&lt;hash&gt;/clades_&lt;scenario&gt;.json</code>: Figures 4 and S2, named for k, m<sub>T</sub>, window, prominence, rise band, burn-in window and the code hash.</p>
+  <p><b>clade build</b> · <code>figures_gui/compute.py</code> → <code>cache/&lt;parameters&gt;__&lt;hash&gt;/clades_&lt;scenario&gt;.json</code>: Figures 4 and S6, named for k, m<sub>T</sub>, window, prominence, rise band, burn-in window and the code hash.</p>
   <p><b>daily record</b> · the simulation's own <code>lineage_frequency</code>, read on first request and memoised: Figure 5 and the exploration tabs.</p>
   <p><b>panel cache</b> · <code>figures_gui/panels.py</code> → <code>cache/_panels/</code>: each panel's answer, keyed by the request and the code.</p></div>`;
 

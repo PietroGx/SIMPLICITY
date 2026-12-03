@@ -142,9 +142,6 @@ async function main() {
   ck(JSON.stringify(axes) === JSON.stringify(upAxes),
      "the rail's axes are the server's, not a second copy");
 
-  /* S2 over m_T measures Figure 5 at seven (k, m_T) pairs, minutes each where
-     the runs are not warmed (the cluster warms all 21); over k it is three */
-  peek(`settings.saVary = "k"`);
   peek("startStudio()");
 
   /* Nav groups: the shell's order is the contract, every tab names one of
@@ -211,10 +208,13 @@ async function main() {
     /* A second visit must be free -- unless the first ERRORED, in which case
        retrying is the wanted behaviour and refetching is correct. */
     if (!errs) {
+      /* a tab that draws, then fills in (S2's Figure 5 levels), is revisited
+         only once its first visit has nothing left in flight */
+      for (let i = 0; i < 1200 && peek("apiInflight.size"); i++) await wait(25);
       fetchLog = [];
       peek(`showTab(${JSON.stringify(tab.id)})`);
       await wait(60);
-      ck(fetchLog.length === 0, `${label}: revisiting fetched nothing`);
+      ck(fetchLog.length === 0, `${label}: revisiting fetched nothing${fetchLog.length ? " -- fetched " + fetchLog.slice(0, 3).join(", ") : ""}`);
     }
   }
 
@@ -321,8 +321,8 @@ async function main() {
         ["panel1", "p1Pal", "normal", null],
         ["panel3", "f5Brackets", 0, null],
         ["panel3", "f5Brackets", 1, null],
-        ["panel3", "f5Scale", "linear", null],
-        ["panel3", "f5Scale", "loglog", null]]) {
+        ["s9ctl", "f5Scale", "linear", null],
+        ["s9ctl", "f5Scale", "loglog", null]]) {
     peek(`setSetting(${JSON.stringify(setting)}, ${JSON.stringify(form)})`);
     peek(`showTab(${JSON.stringify(tabId)})`);
     await wait(400);
@@ -361,13 +361,13 @@ async function main() {
        + cmp.map(r => `${r[0]} ${r[1]}/${r[2]}/${r[3]} vs ${r[4]}/${r[5]}/${r[6]}`).join("; "));
   }
 
-  /* B-F's between-host hidden time runs from first transmission to the first day the
-     smoothed curve is above f. f once stayed off the request, so the server
-     measured at its own default (0.01) whatever the rail said: set f away from
-     that default, and recompute the crossing from the daily series /api/explore
-     sends, for every cryptic outbreak of one simulation per scenario */
+  /* S9's between-host hidden time runs from first transmission to the first day
+     N infected hosts carry the clade (/api/explore's per-clade `hosts`) for 7 days. A rule once stayed off the request, so the server measured
+     at its own default whatever the rail said: set N away from that default, and
+     recompute the crossing from the daily series /api/explore sends, for every
+     cryptic outbreak of one simulation per scenario */
   {
-    peek(`setSettings({brkLo: 0.02})`);
+    peek(`setSettings({brkN: 10})`);
     ctx.__p3d2 = await peek(`apiGet(p3Url())`);
     const sel = peek(`(() => { const B = p3Breakouts(__p3d2), out = [];
       SCENARIOS.forEach(sc => { const c = B[sc].cl.filter(c => c.cry && isNum(c.bh));
@@ -378,17 +378,129 @@ async function main() {
     for (const [sc, run, name, tem, tTx, bh, t, ih] of sel) {
       const d = await peek(`apiGet("/api/explore?" + exploreQuery({scenario: ${JSON.stringify(sc)}, seed: ${run}, mf: 0}))`);
       const c = d.clades.find(x => x.name === name), T = d.t.slice(d.j0 || 0);
-      const k = T.findIndex((v, i) => v >= tem - 1e-9 && c.ys[i] > 0.02);
-      const want = k < 0 ? null : T[k] - tTx;
+      /* on the host counts: the first run of >= N hosts from first appearance on that lasts 7 days or to the end */
+      const Hn = c.hosts.slice(d.j0 || 0);
+      const up = i => T[i] >= tem - 1e-9 && Hn[i] >= 10;
+      let want = null;
+      for (let i = 0; i < T.length && want === null; i++) {
+        if (!up(i) || (i > 0 && up(i - 1))) continue;
+        let e = i; while (e < T.length && up(e)) e++;
+        if (e === T.length || T[e] - T[i] >= 7) want = Math.max(0, T[i] - tTx);
+      }
       n++;
       if (want === null || Math.abs(bh - want) > 0.02) bad.push(`${sc} ${name}: ${bh} vs ${want}`);
       if (Math.abs(ih + bh - t) > 0.02) sum++;
     }
-    ck(n > 0 && !bad.length, `f=2%: between-host hidden time = first transmission to first day above f, `
+    ck(n > 0 && !bad.length, `N=10: between-host hidden time = first transmission to first day 10 infected hosts carry it for 7 days, `
        + `recomputed from /api/explore: ${bad.length} of ${n} off ${bad.slice(0, 3).join("; ")}`);
     ck(!sum, `intra-host + between-host hidden time = hidden time: ${sum} of ${n} off`);
+    /* every outbreak: visible inside its first host before any transmission means
+       0 between hosts and intra-host hidden time ending at the crossing */
+    const [nAll, nPre, offs] = peek(`(() => { const B = p3Breakouts(__p3d2); let n = 0, pre = 0; const off = [];
+      SCENARIOS.forEach(sc => B[sc].cl.filter(c => c.ev && isNum(c.bh)).forEach(c => { n++;
+        const early = c.tCross < c.tTx; pre += early;
+        const ih = (early ? c.tCross : c.tTx) - c.tEm, bh = early ? 0 : c.tCross - c.tTx;
+        if (c.bh < 0 || Math.abs(c.ih - ih) > 0.02 || Math.abs(c.bh - bh) > 0.02) off.push(sc + " " + c.name + ": " + c.ih + "/" + c.bh); }));
+      return [n, pre, off]; })()`);
+    /* before its first transmission a clade is in one host: under N > 1 it cannot be visible then */
+    ck(nPre === 0 && !offs.length, `N = 10: no outbreak visible before its first transmission (one host is under N); intra-host = first transmission - first appearance; `
+       + `${nPre} visible earlier of ${nAll} outbreaks, ${offs.length} off ${offs.slice(0, 3).join("; ")}`);
   }
-  peek(`setSettings({brkLo: SETTING_DEFAULTS.brkLo})`);
+  peek(`setSettings({brkN: SETTING_DEFAULTS.brkN})`);
+
+  /* A Cryptic outbreaks cell's dots open S9's popup on the same record: the
+     fields swPeek builds from the cell's row must equal Figure 5's record of that
+     clade (p3Breakouts), and p3DrawPeek must find the clade in the cell's
+     /api/explore answer and draw it. */
+  {
+    const pick = peek(`(() => { const B = p3Breakouts(__p3d);
+      for (const sc of SCENARIOS) { const c = B[sc].cl.find(c => c.cry && isNum(c.bh)); if (c) return [sc, c.run, c.name]; }
+      return null; })()`);
+    if (!pick) ck(false, "a cryptic outbreak to open the popup on");
+    else {
+      const [sc, run, name] = pick;
+      ctx.__pk = await peek(`(async () => {
+        const v = await runView(${JSON.stringify(sc)}, ${run}, settings.k, settings.mt);
+        const d = await apiGet("/api/explore?" + exploreQuery({scenario: ${JSON.stringify(sc)}, seed: ${run}, mf: 0}));
+        const r = prepareEpisodes(v, d, "cryptic").rows.find(r => r.name === ${JSON.stringify(name)});
+        const cv = document.createElement("canvas"); cv.parentElement = {clientWidth: 240};
+        if (r && r.brk) swPeek(cv, [[10, 10], [50, 20]], r, ${JSON.stringify(sc)}, ${run}, d.seed);
+        const want = p3Breakouts(__p3d)[${JSON.stringify(sc)}].cl.find(c => c.run === ${run} && c.name === ${JSON.stringify(name)});
+        const pc = document.createElement("canvas"); pc.parentElement = {clientWidth: 400};
+        const g = pc.getContext("2d"), ops0 = g.ops, n0 = g.texts.length;
+        const rec = cv._ptHit && cv._ptHit[0].text.rec;
+        if (rec) p3DrawPeek(pc, d, rec, "sweep");
+        return {cv, rec, want, drew: g.ops - ops0, msg: g.texts.slice(n0).join("|")};
+      })()`);
+      const {cv, rec, want, drew, msg} = ctx.__pk;
+      const keys = ["t", "ih", "bh", "tp", "launch", "top", "rise", "cry", "tCross", "tEm", "tTx"];
+      /* /api/explore_panel rounds days to 0.01 and frequencies to 1e-5; /api/explore does not */
+      const near = (x, y, k) => typeof x !== "number" || typeof y !== "number" ? String(x) === String(y)
+        : Math.abs(x - y) <= (["launch", "top"].includes(k) ? 1.1e-5 : 0.011);
+      const off = rec && want ? keys.filter(k => !near(rec[k], want[k], k)) : keys;
+      ck(!!rec && off.length === 0, `Cryptic outbreaks popup: ${sc} ${name}, the cell's record equals Figure 5's to its rounding`
+         + (off.length ? ` -- off: ${off.map(k => `${k} ${rec && rec[k]} vs ${want && want[k]}`).join(", ")}` : ""));
+      ck(!!(cv.handlers && cv.handlers.mousemove && cv.handlers.click && cv._ptHit.length === 2),
+         "Cryptic outbreaks popup: the cell's canvas answers hover and click on its two dots");
+      ck(drew > 20 && !/not among|unavailable|too short/.test(msg),
+         `Cryptic outbreaks popup: p3DrawPeek draws the clade from the cell's /api/explore answer (${drew} ops${msg ? ", " + msg : ""})`);
+    }
+  }
+
+  /* Colouring is per tab: changing Clustering's leaves Figure 2's, and no
+     source still reads the one global pair it used to be. */
+  {
+    const src = SCRIPTS.map(s => fs.readFileSync(path.join(WEB, s), "utf8")).join("\n");
+    const stale = src.match(/settings\.(colourBy|cladePal)\b|setting: "(colourBy|cladePal)"|paletteControl\(\)|colourMapFor\([^,()]+,[^,()]+\)/g);
+    ck(!stale && !("colourBy" in peek("settings")) && !("cladePal" in peek("settings")),
+       `no global colourBy/cladePal left${stale ? " -- " + stale.slice(0, 3).join(", ") : ""}`);
+    peek(`setSettings({clusteringColourBy: "origin", clades4CladePal: "viridis"})`);
+    const [c4, cl, clPal, inf] = peek(`(() => { const inf = {isRoot: false, p: 0.5};
+      return [colourFor(1, inf, 0, 5, "clades4"), colourFor(1, inf, 0, 5, "clustering"),
+              colourFor(1, inf, 0, 5, "trees"), originColour(inf)]; })()`);
+    ck(peek("settings.clades4ColourBy") === "clade" && c4 === peek(`cladeColour(1, 0, 5, "viridis")`)
+       && cl === inf && clPal === peek(`cladeColour(1, 0, 5, "okabe")`),
+       "Clustering's colour by origin leaves Figure 2 by clade; Figure 2's Viridis leaves the trees on Okabe–Ito");
+    peek(`resetSettings(["clusteringColourBy", "clades4CladePal"])`);
+    const keep = store.studio;
+    store.studio = JSON.stringify({v: peek("SETTINGS_VERSION"), s: {colourBy: "origin", cladePal: "viridis", clades4ColourBy: "clade"}});
+    const ld = peek("loadSettings()");
+    store.studio = keep;
+    ck(!("colourBy" in ld) && ld.clustering0 === undefined && ld.clusteringColourBy === "origin" && ld.treesCladePal === "viridis"
+       && ld.crypticColourBy === "origin" && ld.clades4ColourBy === "clade",
+       "a stored pre-v2.6.8 colourBy/cladePal seeds every tab's own once, a tab's own key wins");
+  }
+
+  /* Studio settings: every setting round-trips through the server's store and
+     back through setSettings, rails rebuilt. Saved under a test name, then deleted. */
+  {
+    const NAME = "test_check_app_#1";
+    const post = body => new Promise((res, rej) => {
+      const u = new URL(BASE + "/api/studio_sets"), data = JSON.stringify(body);
+      const rq = http.request({hostname: u.hostname, port: u.port, path: u.pathname, method: "POST",
+        headers: {"Content-Type": "application/json", "Content-Length": Buffer.byteLength(data)}},
+        r => { let b = ""; r.on("data", d => b += d); r.on("end", () => res({status: r.statusCode, body: JSON.parse(b)})); });
+      rq.on("error", rej); rq.end(data); });
+    const saved = JSON.parse(JSON.stringify(peek("settings")));
+    const w = await post({name: NAME, settings: saved});
+    const back = JSON.parse((await httpGet(BASE + "/api/studio_sets")).body)[NAME];
+    ck(w.status === 200 && back && Object.keys(saved).every(k => String(back[k]) === String(saved[k])),
+       `studio set saved and read back: ${back ? Object.keys(back).length : 0} settings`);
+    peek(`setSettings({trCols: 5, crypticColourBy: "origin", sdWin: 30, brkH: 90})`);
+    peek(`tabs.forEach(t => { t.railBuilt = true; })`);
+    ctx.__back = back;
+    peek(`studioSetApply(__back)`);
+    const diff = Object.keys(saved).filter(k => String(peek("settings")[k]) !== String(saved[k]));
+    ck(diff.length === 0 && peek("tabs.every(t => !t.railBuilt || t.id === activeTabId)"),
+       `loading it restores every setting and rebuilds every rail${diff.length ? " -- off: " + diff.slice(0, 4).join(", ") : ""}`);
+    ck(peek(`studioSetPatch({colourBy: "origin"}).cryptic` + `ColourBy`) === "origin"
+       && peek(`studioSetPatch({}).sdWin`) === peek("SETTING_DEFAULTS.sdWin"),
+       "an older set's global colourBy seeds every tab; a key it lacks takes its default");
+    const del = await post({name: NAME, settings: null});
+    ck(del.status === 200 && !(NAME in del.body), "the test set is deleted again");
+    const bad = await post({name: "test_check_app_#2", settings: {sdWin: [1, 2]}});
+    ck(bad.status === 400, `the store refuses a non-scalar setting (${bad.status})`);
+  }
 
   /* Every share the server sends is a fraction now. A tab that forgot to
      convert shows 0.36 where 36% belongs, which no other check would catch:

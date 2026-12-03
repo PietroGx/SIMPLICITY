@@ -27,7 +27,11 @@ const SETTING_DEFAULTS = {
   // read parameters -- applied over a build when a panel is computed
   burnin: 1,
   // view parameters -- never leave the browser
-  scenario: "control", seed: 0, originRule: "frac", colourBy: "clade", cladePal: "okabe",
+  scenario: "control", seed: 0, originRule: "frac",
+  // colouring, each tab its own (colourKey): colour by clade or origin, and the clade palette
+  clusteringColourBy: "clade", clusteringCladePal: "okabe", clades4ColourBy: "clade", clades4CladePal: "okabe",
+  treesColourBy: "clade", treesCladePal: "okabe", sweepColourBy: "clade", sweepCladePal: "okabe",
+  crypticColourBy: "clade", crypticCladePal: "okabe",
   // the clade the Muller plot has selected, or null: see wireCladeSelection
   clade: null,
   treeAxis: "time", episodeView: "grid", episodeCols: 3, showRaw: 1,
@@ -39,11 +43,14 @@ const SETTING_DEFAULTS = {
   p1Pal: "normal",
   // the Export tab: which figure, file format, printed width (mm) and resolution (dpi)
   exFig: "fig1", exFmt: "png", exWidth: 183, exDpi: 300,
+  // the Storyline tab: list the supplementary figures too
+  stSupp: 1,
   // what Figure 5 measures with: the detection tabs' rules (/api/explore_panel) or
   // the clade build's (/api/panel?n=3b)
   p3Source: "sweep",
-  // Figure 5 outbreaks: peak that makes a sweep big, hidden days, the ceiling f
-  brkF: 0.05, brkH: 60, brkLo: 0.01,
+  // Figure 5 outbreaks: peak that makes a sweep big, hidden days, and N, the
+  // infected hosts that must carry a clade for it to be visible
+  brkF: 0.05, brkH: 60, brkN: 5,
   // the detection tabs' rules, their own so exploring cannot move a build
   // parameter; tab_sweep.js SD_FIG5 says which values are Figure 5's
   sdKernel: "box", sdWin: 15, sdProm: 0.10, sdPromRef: "peak",
@@ -55,14 +62,12 @@ const SETTING_DEFAULTS = {
   // scenario compares against once the settings move off it (presets.js)
   presetRef: "",
   // Figure 1's Display switches (tab_fig1.js)
-  f5Titles: 1, f5TextCol: 0, f5ShowN: 1, f5HideEmpty: 1, f5Scale: "loglog", f5Brackets: 1,
+  f5TextCol: 0, f5ShowN: 1, f5HideEmpty: 1, f5Scale: "loglog", f5Brackets: 1,
   f4Titles: 1, f4Dots: 1, f4LegLetters: 1, f4TextCol: 0,
   f3Titles: 1, f3ShowN: 1, f3Sub: 1, f3Dots: 1, f3LegLetters: 1, f3TextCol: 0,
   f2Seeds: "", f2Titles: 1, f2Dots: 1, f2DotsLeg: 1, f2TextCol: 0,
-  // S2 all trees: the scenario drawn, cells per row, seed tags, burn-in rule
-  trScen: "HIV_high", trCols: 10, trTags: 1, trBurnin: 1,
-  // S3 clustering sensitivity: the axis walked; S4 outbreak sensitivity: the rule walked
-  saVary: "mt", osAxis: "brkF",
+  // S1-S5 trees: cells per row, seed tags, burn-in rule
+  trCols: 10, trTags: 1, trBurnin: 1,
   f1Titles: 1, f1ShowN: 1, f1Hist: 1, f1DotsData: 0, f1DotsModel: 0, f1Cloud: 0,
 };
 
@@ -87,6 +92,26 @@ const SETTINGS_STORAGE_KEY = "studio";
    for 100%, which has no build. */
 const SETTINGS_VERSION = 2;
 
+/* Colouring is per tab: Clustering, Figure 2, the S1-S5 trees (one for the
+   five), Outbreak detection, Cryptic outbreaks. The clade definition it colours
+   (k, m_T, originRule, burnin) and treeAxis stay shared. */
+const COLOUR_SCOPES = ["clustering", "clades4", "trees", "sweep", "cryptic"];
+const colourKey = (scope, name) => {
+  if (!COLOUR_SCOPES.includes(scope)) throw new Error(`no colour scope ${scope}`);
+  return scope + name[0].toUpperCase() + name.slice(1);
+};
+const colourOpt = (scope, name) => settings[colourKey(scope, name)];
+
+/* A stored blob from before v2.6.8 held one colourBy and cladePal for every
+   tab: each tab starts from them, so nobody's look changes on reload. */
+function migrateSettings(saved) {
+  for (const n of ["colourBy", "cladePal"]) if (n in saved) {
+    COLOUR_SCOPES.forEach(sc => { if (!(colourKey(sc, n) in saved)) saved[colourKey(sc, n)] = saved[n]; });
+    delete saved[n];
+  }
+  return saved;
+}
+
 function loadSettings() {
   let saved = {};
   try {
@@ -94,7 +119,7 @@ function loadSettings() {
     if (raw && raw.v === SETTINGS_VERSION) saved = raw.s || {};
   }
   catch (e) { saved = {}; }          // private window, blocked storage: defaults
-  return Object.assign({}, SETTING_DEFAULTS, saved);
+  return Object.assign({}, SETTING_DEFAULTS, migrateSettings(saved));
 }
 
 const settings = loadSettings();

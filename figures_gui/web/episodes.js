@@ -118,9 +118,10 @@ const EPISODE_PICK = "largest";   // superseded below: see the pick in
    settings come from the `settings` object and the pick rule is the constant
    above.
 */
-function prepareEpisodes(view, daily) {
+/* `scope`: whose colouring the rows carry (COLOUR_SCOPES) */
+function prepareEpisodes(view, daily, scope) {
   const {D, T, C} = view;
-  const {ordered, colMap} = colourMapFor(T, C);
+  const {ordered, colMap} = colourMapFor(T, C, scope);
   /* fig2's pool: non-root clades carrying at least one defining mutation.
 
      Whose count of defining mutations, though. The browser derives `ndef` from
@@ -228,7 +229,8 @@ function prepareEpisodes(view, daily) {
                yAll, y, ys, times, h, peak, peakAll, eps: rs, nFound, main, value, ampShare,
                tem, trunc, brk, preBurn, wid: rec && rec.wid ? rec.wid : [],
                tEm: rec && isNum(rec.t_emerge) ? rec.t_emerge : null,
-               tTx: rec && isNum(rec.t_tx1) ? rec.t_tx1 : null});
+               tTx: rec && isNum(rec.t_tx1) ? rec.t_tx1 : null,
+               name: rec ? rec.name : null, tCross: rec && isNum(rec.t_cross) ? rec.t_cross : null});
   }
   rows.sort((a, b) => b.peak - a.peak);
   let top = 0;
@@ -268,9 +270,12 @@ const sdGateDay = (burnin, phi) =>
   burnin && settings.sdGate === "start" && isNum(phi) ? phi : null;
 
 /* The cryptic rule: hidden time runs from the anchor to tCross, the first day
-   the smoothed curve is above f (brkLo) -- staying under f is what hidden
-   means -- and the outbreak is cryptic if that lasts at least H. Without a
-   tCross (the clade build's source, /api/panel?n=3b) it runs to the start. */
+   at least N (brkN) infected hosts carry the clade -- distinct hosts with any
+   of its lineages, from each host's lineage record (explore._hosts_of) -- and
+   keep doing so 7 days (explore._cross);
+   fewer than N is what hidden means, and the outbreak is cryptic if that lasts
+   at least H. Without a tCross (the clade build's source, /api/panel?n=3b) it
+   runs to the start. */
 function breakoutOf(eps, tem, pick = "first", gate = null, tCross = null) {
   const H = +settings.brkH;
   const e = breakoutPick(eps, pick);
@@ -280,12 +285,11 @@ function breakoutOf(eps, tem, pick = "first", gate = null, tCross = null) {
   const peakDay = isNum(e.bDay) ? e.bDay : null;
   const hEnd = Math.max(tem, isNum(tCross) ? tCross : start), hidden = hEnd - tem;
   return {tem, start, clamped: e.aDay < tem, hidden, hEnd, launch, peak: e.top, pre: e.pre,
-          peakDay, rise: e.days, ceil: +settings.brkLo, cry: hidden >= H};
+          peakDay, rise: e.days, cry: hidden >= H};
 }
 
-/* the cryptic rule in prose: what "hidden" means, and the dotted ceiling's key */
-const cryHiddenText = () => `never above f = ${brkPct(+settings.brkLo)} while hidden`;
-const cryCeilText = () => `f = ${brkPct(+settings.brkLo)}: hidden ends when the curve rises above it`;
+/* the cryptic rule in prose: what "hidden" means */
+const cryHiddenText = () => `hidden until ${settings.brkN} infected hosts carry it for 7 days`;
 
 /* what the prominence bar is a fraction of, in prose */
 const promRefText = () => settings.sdPromRef === "clade" ? "the clade's highest frequency" : "the peak's own height";
@@ -301,8 +305,8 @@ function exploreQuery(extra) {
        the build's: measured on 50 runs they moved no outbreak at the useful
        stops (#2, k = 7, m_T = 1%, 2026-11-22), so they left the rail */
     prom: settings.sdProm, promref: settings.sdPromRef, prom_abs: 0, sep: 0,
-    /* f: the cryptic ceiling, where hidden time and Figure 5's between-host hidden time end */
-    under: settings.brkLo,
+    /* N: the infected hosts that end hidden time and Figure 5's between-host hidden time */
+    nmin: settings.brkN,
     width: settings.sdWidth, cens: settings.sdCens ? 1 : 0, start: settings.sdStart,
     trough: settings.sdTrough, frac: settings.sdFrac, lo: settings.lo,
     anchor: "emergence", gate: settings.sdGate,

@@ -218,8 +218,8 @@ const AXIS_HELP = {
   "m_T": "The minimum share of the simulation's transmissions a lineage's subtree must carry to found a clade. Each value is its own clade build.",
   "smoothing window": "The width of the centred moving average the daily frequency is read through before episodes are found.",
   "average cryptic outbreaks per simulation": "Per scenario: the mean, over its simulations, of how many cryptic outbreaks each one has. Each segment is one origin group's own mean, so the segments add up to the column.",
-  "intra-host hidden time (days)": "Per outbreak: days from the clade's first appearance (its root lineage's emergence inside a host) to its first transmission, the earliest infection that inherited any of its lineages. How long the clade stayed inside the host where it arose.",
-  "between-host hidden time (days)": "Per outbreak: days from the clade's first transmission to the first day its smoothed frequency rises above f. How long it spread from host to host before it became visible. The two hidden times add up to the hidden time; negative when the clade rose above f before its first transmission.",
+  "intra-host hidden time (days)": "Per outbreak: days from the clade's first appearance (its root lineage's emergence inside a host) to its first transmission, the earliest infection that inherited any of its lineages, or to the day it became visible, if that came before it was transmitted. How long the clade stayed hidden inside the host where it arose.",
+  "between-host hidden time (days)": "Per outbreak: days from the clade's first transmission to the first day at least N infected hosts carry it (distinct hosts with any of its lineages, each once) and keep doing so for 7 days. How long it spread from host to host before it became visible. The two hidden times add up to the hidden time; 0 when the clade was visible before its first transmission.",
   "prominence": "How far a peak must stand above its neighbouring dip, as a fraction of the clade's own peak height, to count as an episode.",
 };
 /* The same axes as formulas. s is one simulation (S of them), c a clade, f_c(t)
@@ -249,8 +249,8 @@ const AXIS_MATH = {
   "k": [String.raw`\ell \text{ founds a clade if } d(\ell,\ \text{clade root}) \ge k`, String.raw`\text{and } \frac{T(\text{subtree } \ell)}{T(\text{simulation})} \ge m_T`],
   "m_T": [String.raw`\ell \text{ founds a clade if } \frac{T(\text{subtree } \ell)}{T(\text{simulation})} \ge m_T`, String.raw`\text{and } d(\ell,\ \text{clade root}) \ge k`],
   "smoothing window": [String.raw`\tilde y(t) = \operatorname{mean}\{\, f(\tau) : |\tau - t| \le w/2 \,\}`, String.raw`\text{(w in samples, forced odd; edges shrink)}`],
-  "intra-host hidden time (days)": [String.raw`x_c = t_{\text{tx}}(c) - t_{\text{first}}(c)`],
-  "between-host hidden time (days)": [String.raw`y_c = \min\{t \ge t_{\text{first}}(c) : \tilde y_c(t) > f\} - t_{\text{tx}}(c)`, String.raw`\text{rule 2: } x_c + y_c = \text{hidden time}`],
+  "intra-host hidden time (days)": [String.raw`x_c = \min(t_{\text{tx}}(c),\, t_{\text{cross}}(c)) - t_{\text{first}}(c)`],
+  "between-host hidden time (days)": [String.raw`y_c = \max(0,\, t_{\text{cross}}(c) - t_{\text{tx}}(c)),\quad t_{\text{cross}}(c) = \min\{t \ge t_{\text{first}}(c) : y_c I \ge N \text{ for 7 d from } t\}`, String.raw`\text{rule 2: } x_c + y_c = \text{hidden time}`],
   "prominence": [String.raw`\text{peak } p \text{ counts if } \operatorname{prom}(p) \ge \text{prom}\times \max_t \tilde y(t)`],
 };
 

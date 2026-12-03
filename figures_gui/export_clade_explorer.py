@@ -9,6 +9,8 @@ what gets shipped is the clustering's own decisions, not an approximation:
   starts[ct]                            the nodes that START a clade at that
                                         shared-mutation threshold, taken from
                                         cluster_lin_into_clades_with_meta
+  ninf                                  infected hosts at each kept sample,
+                                        from simulation_trajectory.csv
 
 From those the page rebuilds clade membership, definer sets, the majority vote
 (with or without the parent-root leak), size-merging and colours -- all exact.
@@ -37,6 +39,7 @@ sys.path.insert(0, os.path.join(ROOT, 'figures_gui', 'prep'))
 import simplicity.dir_manager as dm
 import simplicity.output_manager as om
 import simplicity.clustering as cl
+import burnin as pre
 from _scenarios import EXP_NAME, resolve_scenarios, one_sod, scenario_meta
 
 SCEN_ORDER = ["control", "SOT", "HIV_low", "HIV_high", "edge_case"]
@@ -48,6 +51,19 @@ def _b64(a):
     return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode("ascii")
 
 
+def sample_index(n):
+    """Which of a run's n frequency samples the export keeps."""
+    return np.unique(np.linspace(0, n - 1, min(N_TIMES, n)).astype(int))
+
+
+def infected_at(traj, t):
+    """Infected hosts at each time in t: the trajectory's `infected` column at
+    its last row on or before t."""
+    tt = traj["time"].to_numpy(float)
+    j = np.searchsorted(tt, np.asarray(t, float), side="right") - 1
+    return traj["infected"].to_numpy()[np.clip(j, 0, None)].astype(np.uint32)
+
+
 def _export_seed(job):
     scenario, ssod, outdir = job
     sys.setrecursionlimit(200000)
@@ -56,7 +72,7 @@ def _export_seed(job):
     try:
         ph = om.read_phylogenetic_data(ssod)
     except Exception as exc:
-        return tag, 0, f"read failed: {exc}"
+        return tag, 0, f"read failed: {exc}", None
 
     # ---- lineage table, ordered parents-before-children -------------------
     ph = ph.sort_values("Time_emergence", kind="mergesort").reset_index(drop=True)
@@ -64,7 +80,7 @@ def _export_seed(job):
     idx = {n: i for i, n in enumerate(names)}
     n = len(names)
     if n < 2:
-        return tag, 0, "fewer than 2 lineages"
+        return tag, 0, "fewer than 2 lineages", None
 
     par = np.full(n, -1, np.int32)
     for i, p in enumerate(ph["Lineage_parent"]):
@@ -103,7 +119,7 @@ def _export_seed(job):
         per = cl.transmitted_lineages(ind).value_counts()
         hosts = np.array([int(per.get(m, 0)) for m in names], np.uint32)
     except Exception as exc:
-        return tag, 0, f"individuals_data failed: {exc}"
+        return tag, 0, f"individuals_data failed: {exc}", None
 
     # ---- frequency, downsampled and quantised -----------------------------
     try:
@@ -111,8 +127,7 @@ def _export_seed(job):
         F = lf.pivot(index="Time_sampling", columns="Lineage_name",
                      values="Frequency_at_t").sort_index()
         all_t = F.index.to_numpy(float)
-        pick = np.unique(np.linspace(0, len(all_t) - 1,
-                                     min(N_TIMES, len(all_t))).astype(int))
+        pick = sample_index(len(all_t))
         F = F.iloc[pick]
         times = np.clip(all_t[pick], 0, 65535).astype(np.uint16)
         F = F.reindex(columns=names).fillna(0.0)
@@ -128,7 +143,15 @@ def _export_seed(job):
                                for i in range(n) if f_len[i] > 0]) \
             if (f_len > 0).any() else np.zeros(0, np.uint16)
     except Exception as exc:
-        return tag, 0, f"frequency failed: {exc}"
+        return tag, 0, f"frequency failed: {exc}", None
+
+    # ---- infected hosts at the same samples, and the burn-in day ----------
+    try:
+        ninf = infected_at(om.read_simulation_trajectory(ssod), all_t[pick])
+        phi = pre.phi_day(ssod)
+        end = float(om.read_final_time(ssod))
+    except Exception as exc:
+        return tag, 0, f"trajectory failed: {exc}", None
 
     obj = {
         "scenario": scenario, "seed": seed, "n": int(n),
@@ -139,12 +162,14 @@ def _export_seed(job):
         "times": _b64(times),
         "f_start": _b64(f_start), "f_len": _b64(f_len),
         "f_vals": _b64(vals.astype(np.uint16)),
+        "ninf": _b64(ninf),
         "order_ok": bad == 0,
     }
     path = os.path.join(outdir, f"{tag}.json")
     with open(path, "w") as f:
         json.dump(obj, f, separators=(",", ":"))
-    return tag, os.path.getsize(path), None
+    return tag, os.path.getsize(path), None, dict(
+        phi=None if phi is None else round(phi, 2), end=round(end, 2))
 
 
 if __name__ == "__main__":
@@ -168,14 +193,14 @@ if __name__ == "__main__":
 
     total, failed = 0, []
     with Pool(a.procs) as pool:
-        for i, (tag, size, err) in enumerate(
+        for i, (tag, size, err, run) in enumerate(
                 pool.imap_unordered(_export_seed, jobs, chunksize=1), 1):
             if err:
                 failed.append((tag, err))
             else:
                 total += size
                 index.append({"tag": tag, "scenario": tag.split("__")[0],
-                              "seed": tag.split("__")[1], "bytes": size})
+                              "seed": tag.split("__")[1], "bytes": size, **run})
             if i % 25 == 0 or i == len(jobs):
                 print(f"[export]   {i}/{len(jobs)}  {total/1e6:.1f} MB", flush=True)
 

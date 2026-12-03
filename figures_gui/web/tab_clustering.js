@@ -18,7 +18,7 @@ function clusteringRail(rail) {
   rail.append(presetCard("cl"));
   rail.append(railClade({origin: true}));
   rail.append(card("Display", [
-    segmentControl({setting: "colourBy", label: "Colour by",
+    segmentControl({setting: "clusteringColourBy", label: "Colour by",
       options: [["clade", "Clade"], ["origin", "Origin"]],
       hint: "Colour by <em>Origin</em> to compare against the panels — clade "
           + "colours are per-simulation and mean nothing across simulations."}),
@@ -26,11 +26,11 @@ function clusteringRail(rail) {
       options: [["time", "Time"], ["div", "Divergence"]],
       hint: "Divergence is the lineage's mutation count, so a long flat branch "
           + "in time can be a short one here."}),
-    paletteControl(),
+    paletteControl("clustering"),
     checkControl({setting: "overview", label: "Overview: all 50 simulations",
       hint: "All 50 simulations of this scenario, drawn with the settings above."}),
     buttonControl({label: "Reset to defaults", onClick: () =>
-      resetSettings(["k", "mt", "originRule", "colourBy", "cladePal", "treeAxis", "burnin"])}),
+      resetSettings(["k", "mt", "originRule", "clusteringColourBy", "clusteringCladePal", "treeAxis", "burnin"])}),
   ]));
 }
 
@@ -51,7 +51,7 @@ function clusteringStats(view) {
 }
 
 function cladeKeyRow(view) {
-  if (settings.colourBy === "clade")
+  if (settings.clusteringColourBy === "clade")
     return `<div class="cap">One colour per clade, ordered down the tree. Clade
       colours are per-simulation: the same hue in two simulations is not the same clade.</div>`;
   if (settings.originRule === "frac")
@@ -67,7 +67,7 @@ function cladeKeyRow(view) {
 async function renderClustering(main) {
   const view = await runView(settings.scenario, settings.seed, settings.k, settings.mt);
   const {D, T, C} = view;
-  const {ordered, colMap} = colourMapFor(T, C);
+  const {ordered, colMap} = colourMapFor(T, C, "clustering");
   main.classList.add("fit");
 
   if (settings.overview) {
@@ -83,26 +83,28 @@ async function renderClustering(main) {
 
   main.innerHTML = clusteringStats(view) + `
     <div class="plot"><div class="ph">
-      <h3>Phylogeny, coloured by ${settings.colourBy === "origin" ? "origin" : "clade"}</h3>
+      <h3>Phylogeny, coloured by ${settings.clusteringColourBy === "origin" ? "origin" : "clade"}</h3>
       <span class="sub" id="cl_treeSub"></span></div>
       <canvas id="cl_tree"></canvas>
       <div class="axis"><span id="cl_treeX0"></span><span id="cl_treeX1"></span></div></div>
     <div class="plot"><div class="ph"><h3>Lineage frequency by clade</h3>
       <span class="sub" id="cl_mullerSub"></span></div>
       <canvas id="cl_muller"></canvas>
-      <div class="axis"><span id="cl_mX0"></span><span id="cl_mX1"></span></div>
+      <div class="axis" id="cl_mAxis"><span id="cl_mX0"></span><span id="cl_mX1"></span></div>
       ${cladeKeyRow(view)}</div>`;
 
   /* the tree and the frequency plot share what the window has left */
   const treeCv = document.getElementById("cl_tree");
   const mcv = document.getElementById("cl_muller");
+  const gut = hasInfected(D) ? Y2_GUTTER : 2;
   const free = fitFree(main, [treeCv, mcv]);
   const treeH = clampH(free * 0.62, 150, 520), mulH = clampH(free * 0.38, 90, 320);
   const {g, w, h} = fit(treeCv, treeH);
-  const {xmax, sx, nSel} = paintTree(g, w, h, D, T, C, colMap, null, settings.clade);
+  const {xmax, sx, nSel} = paintTree(g, w, h, D, T, C, colMap, null, settings.clade, gut);
   const day = burninDayOf(D);
   if (day !== null && settings.treeAxis === "time" && day <= xmax)
-    drawBurnin(g, sx(day), w, h, day, false);
+    drawBurnin(g, sx(day), w - gut + 2, h, day, false);
+  ["cl_treeX1", "cl_mX1"].forEach(id => document.getElementById(id).style.paddingRight = `${gut - 2}px`);
 
   document.getElementById("cl_treeSub").textContent =
     `${D.n.toLocaleString()} lineages · ${T.nTips.toLocaleString()} tips`
@@ -114,7 +116,7 @@ async function renderClustering(main) {
 
   const m = paintMuller(mcv,
     {D, C, ordered, colMap, height: mulH, washBurnin: false,
-     selected: settings.clade});
+     selected: settings.clade, infected: true});
   /* The same selection as the detection tabs: one run, one partition, so the id
      means the same thing on both. */
   mcv.style.cursor = "pointer";
@@ -146,7 +148,7 @@ async function paintOverviewGrid(host) {
     if (!cell || !document.body.contains(cell)) return;   // tab changed under us
     try {
       const v = await runView(settings.scenario, i, settings.k, settings.mt);
-      const {colMap} = colourMapFor(v.T, v.C);
+      const {colMap} = colourMapFor(v.T, v.C, "clustering");
       const cv = cell.querySelector("canvas");
       const {g, w, h} = fit(cv, OVERVIEW_CELL_H);
       paintTree(g, w, h, v.D, v.T, v.C, colMap, 0.4);

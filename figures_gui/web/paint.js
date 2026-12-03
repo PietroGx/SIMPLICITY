@@ -13,8 +13,8 @@
    washed out -- so those three are arguments now.
 
    Colours: a clade's colour is either its index on a golden-angle hue wheel, or
-   its origin. Which, and how origin is decided, are the `colourBy` and
-   `originRule` settings -- the Ratio / Majority / Root choice restored from the
+   its origin. Which is each tab's own (colourKey: `clusteringColourBy`, ...);
+   how origin is decided is the shared `originRule` setting -- the Ratio / Majority / Root choice restored from the
    artifact. The three rules disagree, so the control stays visible.
 */
 
@@ -25,11 +25,12 @@ function labelOf(inf){
   return settings.originRule === "root" ? inf.root : inf.vote;
 }
 
-function colourFor(r, inf, ordIdx, n){
-  return settings.colourBy === "origin" ? originColour(inf) : cladeColour(r, ordIdx, n);
+function colourFor(r, inf, ordIdx, n, scope){
+  return colourOpt(scope, "colourBy") === "origin" ? originColour(inf)
+    : cladeColour(r, ordIdx, n, colourOpt(scope, "cladePal"));
 }
 
-/* settings.cladePal: [value, label, cycle or ramp]. A cycle repeats, lighter then
+/* a tab's cladePal: [value, label, cycle or ramp]. A cycle repeats, lighter then
    darker on each pass; a ramp runs along the tree order, top to bottom. */
 const CLADE_PALETTES = [
   /* colour-blind safe only: the hue wheel, Tableau 10 and Spectral are gone (v2.5.21+) */
@@ -39,10 +40,11 @@ const CLADE_PALETTES = [
     "#26828e", "#1f9e89", "#35b779", "#6ece58", "#b5de2b", "#fde725"]}],
 ];
 /* a stored palette that is no longer offered falls back to Okabe–Ito */
-if (!CLADE_PALETTES.some(([v]) => v === settings.cladePal)) settings.cladePal = "okabe";
+COLOUR_SCOPES.forEach(sc => { const k = colourKey(sc, "cladePal");
+  if (!CLADE_PALETTES.some(([v]) => v === settings[k])) settings[k] = "okabe"; });
 
-function cladeColour(k, i, n){
-  const pal = (CLADE_PALETTES.find(([v]) => v === settings.cladePal) || [])[2];
+function cladeColour(k, i, n, palName){
+  const pal = (CLADE_PALETTES.find(([v]) => v === palName) || CLADE_PALETTES[0])[2];
   if (pal && pal.cycle){
     const c = pal.cycle, base = c[i % c.length], pass = Math.floor(i / c.length) % 3;
     return pass === 0 ? base : mixHex(base, pass === 1 ? "#ffffff" : "#000000", pass === 1 ? 0.4 : 0.3);
@@ -66,22 +68,24 @@ function originColour(inf){
        : l === "founder" ? css("--founder") : css("--std");
 }
 
-function colourMapFor(T, C){
+/* `scope`: the tab whose colouring applies (COLOUR_SCOPES) */
+function colourMapFor(T, C, scope){
+  colourKey(scope, "colourBy");
   const ordered = [...C.alive].sort((a, b) => T.rank[a] - T.rank[b]);
   const colMap = new Map();
-  ordered.forEach((r, i) => colMap.set(r, colourFor(r, C.info.get(r), i, ordered.length)));
+  ordered.forEach((r, i) => colMap.set(r, colourFor(r, C.info.get(r), i, ordered.length, scope)));
   return {ordered, colMap};
 }
 
 /* `selected`, a clade id: its lineages drawn thicker on top, the rest washed */
-function paintTree(g, w, h, D, T, C, colMap, lw, selected){
+function paintTree(g, w, h, D, T, C, colMap, lw, selected, padR = 2){
   g.clearRect(0, 0, w, h);
   const n = D.n, par = D.parent;
   const xv = settings.treeAxis === "time" ? D.tem : D.depth;
   let xmax = 0;
   for (let i = 0; i < n; i++) if (xv[i] > xmax) xmax = xv[i];
   xmax = xmax || 1;
-  const padL = 2, padR = 2, padT = 4, padB = 4;
+  const padL = 2, padT = 4, padB = 4;
   const sx = v => padL + (v / xmax) * (w - padL - padR);
   const sy = v => padT + (v / Math.max(1, T.nTips - 1)) * (h - padT - padB);
 
@@ -208,8 +212,7 @@ function paintOne(cv, r, hCss, big, V, showEps = true, focus = null){
 
 /* An outbreak's marks over a clade curve already drawn on X (day) and Y
    (frequency) inside box {l, r, t, b}: hidden-time band, first appearance,
-   sweep start, launch and peak dots, F and f rules. One painter for the Sweep
-   time cells and Figure 5's popup, so the two cannot drift. */
+   sweep start, launch and peak dots, F. The Sweep time cells. */
 function drawBreakout(g, X, Y, box, b, {labels = false, r = 3.5, hidden = true, startLine = true,
                                         focus = null, showF = true} = {}) {
   /* a focused layer is drawn stronger, an unfocused one faded */
@@ -232,11 +235,6 @@ function drawBreakout(g, X, Y, box, b, {labels = false, r = 3.5, hidden = true, 
     g.strokeStyle = css(hi ? "--ink" : "--ink-2"); g.lineWidth = hi ? 1.8 : 1; g.setLineDash(dash);
     g.beginPath(); g.moveTo(x, box.t); g.lineTo(x, box.b); g.stroke(); g.setLineDash([]); };
   if (hidden) vline(xa, [], "anchor");
-  /* the ceiling across the hidden time: f, which the curve stays under while hidden */
-  const ceil = b.ceil !== undefined ? b.ceil : +settings.brkLo;
-  if (hidden && isNum(ceil) && xh > xa) { const hi = lay("ceil"), y = Y(ceil);
-    g.strokeStyle = css("--long"); g.lineWidth = hi ? 2 : 1.3; g.setLineDash([2, 3]);
-    g.beginPath(); g.moveTo(xa, y); g.lineTo(xh, y); g.stroke(); g.setLineDash([]); }
   if (startLine) vline(xs, [3, 2], "launch");
   const dot = (x, y, col, k) => { const hi = lay(k), rr = hi ? r * 1.5 : r;
     g.fillStyle = col; g.beginPath(); g.arc(x, y, rr, 0, 6.2832); g.fill();
@@ -246,29 +244,41 @@ function drawBreakout(g, X, Y, box, b, {labels = false, r = 3.5, hidden = true, 
   g.globalAlpha = 1;
 }
 
-/* drawBreakout's legend: one small SVG per mark, drawn as the canvas draws it */
-function breakoutKey(curve = "clade frequency (smoothed)", anchor = "first appearance", tx = false) {
-  const ink = css("--ink"), ink2 = css("--ink-2"), ink3 = css("--ink-3"), lng = css("--long");
-  const sv = body => `<svg width="22" height="12" viewBox="0 0 22 12">${body}</svg>`;
-  const hl = dash => sv(`<line x1="1" y1="6" x2="21" y2="6" stroke="${ink3}" stroke-width="1.2" stroke-dasharray="${dash}"/>`);
-  const vl = dash => sv(`<line x1="11" y1="0" x2="11" y2="12" stroke="${ink2}" stroke-width="1.2" stroke-dasharray="${dash}"/>`);
-  const dot = col => sv(`<circle cx="11" cy="6" r="3.5" fill="${col}" stroke="${css("--panel")}"/>`);
-  const items = [
-    ...(curve ? [[sv(`<line x1="1" y1="6" x2="21" y2="6" stroke="${ink}" stroke-width="1.6"/>`), curve]] : []),
-    [sv(`<rect x="1" y="0" width="20" height="12" fill="${lng}" opacity=".18"/>`), "hidden time"],
-    [vl("none"), anchor],
-    ...(tx ? [[sv(`<line x1="11" y1="0" x2="11" y2="12" stroke="${ink2}" stroke-width="1.2" stroke-dasharray="1 2"/>`),
-     "first transmission: intra-host hidden time before it, between-host hidden time after"],
-    [sv(`<line x1="11" y1="0" x2="11" y2="12" stroke="${ink2}" stroke-width="1" stroke-dasharray="6 2 1 2"/>`),
-     "first day above f: between-host hidden time ends"]] : []),
-    [vl("3 2"), "outbreak sweep starts"],
-    [dot(lng), "launch frequency"],
-    [dot(ink), "outbreak peak"],
-    [hl("4 3"), "F: big-sweep threshold"],
-    [sv(`<line x1="1" y1="6" x2="21" y2="6" stroke="${lng}" stroke-width="1.4" stroke-dasharray="2 3"/>`),
-     cryCeilText()],
-  ];
-  return `<div class="bkey">${items.map(([i, t]) => `<span>${i}${t}</span>`).join("")}</div>`;
+/* Room on the right of a frequency plot for its infected-hosts axis; the tree
+   above it takes the same, so the two share their day axis. */
+const Y2_GUTTER = 38;
+const hasInfected = D => !!(D && D.ninf && D.ninf.length);
+
+/* Infected hosts over a frequency plot: a black line on its own scale, numbered
+   in the right gutter (0 to a rounded-up peak), at the plot's own samples. */
+function overlayInfected(cv, g, w, h, D, sx, padT, padB) {
+  const N = D.ninf, nt = N.length, times = D.times;
+  let peak = 0;
+  for (let j = 0; j < nt; j++) if (N[j] > peak) peak = N[j];
+  const raw = Math.max(1, peak) / 3, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= raw);
+  const top = Math.max(step, Math.ceil(peak / step) * step);
+  const sy = v => h - padB - (v / top) * (h - padT - padB);
+  g.save();
+  g.lineJoin = "round";
+  g.beginPath();
+  for (let j = 0; j < nt; j++) j ? g.lineTo(sx(j), sy(N[j])) : g.moveTo(sx(j), sy(N[j]));
+  g.globalAlpha = .75; g.strokeStyle = css("--panel"); g.lineWidth = 4; g.stroke();
+  g.globalAlpha = 1; g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.stroke();
+  const x0 = w - Y2_GUTTER + 2;
+  g.strokeStyle = css("--ink-3"); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(x0 + .5, sy(0)); g.lineTo(x0 + .5, sy(top)); g.stroke();
+  g.font = "500 9px " + css("--f-num"); g.fillStyle = css("--ink-2"); g.textBaseline = "middle";
+  for (let v = 0; v <= top + step / 2; v += step) {
+    const y = sy(v);
+    g.beginPath(); g.moveTo(x0, y + .5); g.lineTo(x0 + 3, y + .5); g.stroke();
+    g.fillText(Math.round(v).toLocaleString(), x0 + 5,
+               Math.max(padT + 4, Math.min(h - padB - 4, y)));
+  }
+  g.restore();
+  cv._ptHit = Array.from(N, (v, j) => ({x: sx(j), y: sy(v),
+    text: {text: `day ${times[j].toLocaleString()} · ${v.toLocaleString()} infected hosts`}}));
+  axisTip(cv);
 }
 
 /* Clade frequency as stacked bands over the run. One painter for both the
@@ -290,10 +300,12 @@ function breakoutKey(curve = "clade frequency (smoothed)", anchor = "first appea
 /* `hideExcluded`: excluded clades and the overflow are left out of the stack
    entirely instead of drawn grey, so it holds only the clades that are kept. */
 function paintMuller(cv, {D, C, ordered, colMap, height, washBurnin, excluded,
-                          selected, hideExcluded, burninLine = true, burninLabel = true}) {
+                          selected, hideExcluded, burninLine = true, burninLabel = true,
+                          infected = false}) {
   const {g, w, h} = fit(cv, height);
   const times = D.times, nt = times.length;
-  const padL = 2, padR = 2, padT = 4, padB = 4;
+  const y2 = infected && hasInfected(D);
+  const padL = 2, padR = y2 ? Y2_GUTTER : 2, padT = 4, padB = 4;
   const sx = j => padL + (nt < 2 ? 0 : j / (nt - 1)) * (w - padL - padR);
 
   const F = cladeSeries(D, C, ordered);
@@ -374,9 +386,11 @@ function paintMuller(cv, {D, C, ordered, colMap, height, washBurnin, excluded,
         g.save(); g.globalAlpha = 0.62; g.fillStyle = css("--bg");
         g.fillRect(0, 0, sx(ji), h); g.restore();
       }
-      if (burninLine) drawBurnin(g, sx(ji), w, h, burninLabel ? day : null, false);
+      if (burninLine) drawBurnin(g, sx(ji), w - padR + 2, h, burninLabel ? day : null, false);
     }
   }
+  if (y2) overlayInfected(cv, g, w, h, D, sx, padT, padB);
+  else cv._ptHit = [];
   /* Which clade's band holds a point, in CSS pixels -- which is what fit()
      leaves the context in, so a getBoundingClientRect offset drops straight
      in. null above a clipped stack, below it, or on the overflow band. */

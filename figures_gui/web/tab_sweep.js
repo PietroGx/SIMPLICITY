@@ -33,7 +33,8 @@ const SD_WIN = [1, 2, 3, 5, 7, 10, 15, 21, 30, 45, 60, 90, 120, 180];
 const SD_PROM = [0, 0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 0.7, 0.9];
 const SD_TROUGH = [0, 0.00001, 0.0001, 0.001, 0.01, 0.05, 0.1, 0.2, 0.5];
 const SD_FRAC = [0.001, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5];
-const BRK_LO = [0.001, 0.002, 0.005, 0.01, 0.02, 0.03, 0.05, 0.1, 0.2];
+/* from 2: the host a clade arises in carries it from its first appearance, so N = 1 hides nothing */
+const BRK_N = [2, 3, 5, 10, 20, 50];
 const SD_FIG5 = {sdKernel: "box", sdWidth: 0,
                  sdCens: 1, sdStart: "trough", sdTrough: 0.0001, sdPromRef: "peak",
                  sdPick: "first", sdGate: "start"};
@@ -225,7 +226,7 @@ function crypticRail(rail) {
 }
 function crypticCards(rail) {
   rail.append(swCard("hidden", "1 · Hidden time",
-    "The red band: from the solid line to the first day the curve is above f.", [
+    "The red band: from the solid line to the first day N infected hosts carry the clade, for 7 days.", [
     (() => { const d = document.createElement("div");
       d.innerHTML = `<div class="hint" style="display:block">From <b>emergence in host</b>, when the
         clade's root lineage arose inside a host.</div>`; return d; })(),
@@ -235,11 +236,12 @@ function crypticCards(rail) {
     sliderControl({setting: "brkH", label: "Hidden ≥ <i>H</i>", values: BRK_H,
       format: v => v + " d",
       hint: "Cryptic only if the hidden time, the red band, lasts at least H."}),
-    sliderControl({setting: "brkLo", label: "Under <i>f</i>", values: BRK_LO,
-      format: v => brkPct(v),
-      hint: "The clade is hidden while its smoothed frequency stays at or under f: hidden time "
-          + "ends the first day it rises above f, which is also where Figure 5's between-host "
-          + "hidden time ends."}),
+    sliderControl({setting: "brkN", label: "Fewer than <i>N</i> hosts", values: BRK_N,
+      format: v => String(v),
+      hint: "The clade is hidden until at least N infected hosts carry it, for 7 days: distinct hosts "
+          + "with any of its lineages, each counted once, so a clade in one host is not visible because "
+          + "few others are infected. Hidden time ends that first day, which is also where "
+          + "Figure 5's between-host hidden time ends."}),
   ]));
 }
 
@@ -279,10 +281,12 @@ function swTools(mode, box, brkOn) {
       options: [["shared", "Shared"], ["own", "Own"]],
       hint: "<b>Shared</b>: one ceiling, so cells compare. <b>Own</b>: each "
           + "clade's own peak, to see a small clade's shape."}) : null,
-    segmentControl({setting: "colourBy", label: "Colour",
+    segmentControl({setting: colourKey(mode, "colourBy"), label: "Colour",
       options: [["origin", "Origin"], ["clade", "Clade"]],
       hint: "<b>Origin</b>: long-shedder or standard origin. <b>Clade</b>: one "
-          + "arbitrary hue per clade."}),
+          + "arbitrary hue per clade. This tab's own."}),
+    colourOpt(mode, "colourBy") === "clade" ? segmentControl({setting: colourKey(mode, "cladePal"),
+      label: "Palette", options: CLADE_PALETTES.map(([v, t]) => [v, t.split(",")[0]])}) : null,
   ].filter(Boolean).forEach(c => box.append(c));
 }
 
@@ -314,7 +318,7 @@ function swRuleLine(mode, offRules) {
       <b>${kern} ${settings.sdWin} d</b>. Each starts at <b>${swStartText()}</b>.
       The outbreak is ${brk}. <a href="#cryptic">Which are cryptic →</a></div>`;
   return `<div class="sw-rule hintpop-on">${swChip(mode, offRules)} Hidden from
-    <b>emergence in host</b> to the first day above <b>f = ${brkPct(+settings.brkLo)}</b>.
+    <b>emergence in host</b> to the first day <b>${settings.brkN} infected hosts</b> carry the clade, for 7 days.
     Cryptic: hidden ≥ <b>${settings.brkH} d</b>.
     <span class="sw-sub">Outbreaks from <a href="#sweep">← Outbreak detection</a>:
     ${brk.replace(/<\/?b>/g, "")}, starting at ${swStartText()}.</span></div>`;
@@ -368,15 +372,13 @@ function swLegend(mode, showEps) {
     [dot("var(--ink)"), "outbreak peak"],
     [swKeyIcon(swDot(6, 6, "var(--long)", 2.4) + swDot(16, 6, "var(--ink)", 2.4)), "start and peak of another episode reaching <i>F</i>"],
     ...(cry ? [] : [[hl("4 3"), "<i>F</i>"]]),
-    ...(cry && cryCeilText() ? [[swKeyIcon(`<line x1="1" y1="6" x2="21" y2="6" style="stroke:var(--long)" stroke-width="1.4" stroke-dasharray="2 3"/>`),
-               cryCeilText()]] : []),
     ...(cry ? [[`<i class="sw-crysw"></i>`, "cryptic"]] : []),
   ];
   return `<div class="bkey">${items.map(([i, t]) => `<span>${i}${t}</span>`).join("")}</div>`;
 }
 
-function sweepKey(anyOther) {
-  if (settings.colourBy === "origin")
+function sweepKey(anyOther, mode) {
+  if (colourOpt(mode, "colourBy") === "origin")
     return keyRow([[css("--long"), "long origin"], [css("--std"), "standard origin"],
                    [css("--mixed"), "mixed (tie)"]]
       .concat(anyOther ? [[css("--ink-3"), "smaller clades"]] : []));
@@ -384,7 +386,8 @@ function sweepKey(anyOther) {
 }
 
 /* drawBreakout on a cell's own axes: sx maps a daily sample index, so a day
-   goes through dayToIndex, clamped to the record */
+   goes through dayToIndex, clamped to the record. Returns the outbreak's launch
+   and peak dots, [x, y] in CSS pixels, for swPeek. */
 function sweepBreakout(g, {sx, sy, w, h}, r, V, rad, hidden, focus = null) {
   const X = d => { const i = dayToIndex(V.ft, d);
     return sx(Math.max(V.x0 || 0, i !== null ? i : d < V.ft[0] ? 0 : V.nt - 1)); };
@@ -406,6 +409,20 @@ function sweepBreakout(g, {sx, sy, w, h}, r, V, rad, hidden, focus = null) {
     g.globalAlpha = focus ? 0.5 : 1;
     dot(e.a, css("--long"), rr); dot(e.b, css("--ink"), rr); g.globalAlpha = 1; });
   drawBreakout(g, X, sy, {l: 2, r: w - 2, t: 5, b: h - 5}, r.brk, {r: rad, hidden, startLine: false, focus, showF: !hidden});
+  const b = r.brk;
+  return !b ? [] : [[X(b.start), sy(b.launch)], ...(pk !== null ? [[X(pk), sy(b.peak)]] : [])];
+}
+
+/* A cryptic cell's outbreak dots open S9's popup (tab_panel3.js p3Peek): the
+   clade's daily record from the /api/explore answer this tab drew from. */
+function swPeek(cv, dots, r, sc, run, seedName) {
+  if (!r.brk || !r.name || !dots.length) return;
+  const rec = Object.assign({run, seed: seedName, name: r.name, tem: r.tem, tEm: r.tEm, tTx: r.tTx},
+    p3OutbreakOf(r.brk, r.tEm, r.tTx, r.tCross));
+  const text = {rec, text: `${SCENARIO_LABEL[sc]} · ${seedName} · ${labelOf(r.inf)} · ${r.inf.size}L`,
+    math: p3PeekMath(rec)};
+  cv._ptHit = dots.map(([x, y]) => ({x, y, text}));
+  p3Peek(cv, sc, "sweep");
 }
 
 /* Seeds that never reach the burn-in day (/api/runs phi null): red ticks on
@@ -781,7 +798,7 @@ async function swOverview(mode, main) {
     try {
       const [v, d] = await Promise.all([runView(sc, i, settings.k, settings.mt),
         apiGet("/api/explore?" + exploreQuery({scenario: sc, seed: i, mf: 0}))]);
-      prep = prepareEpisodes(v, d);
+      prep = prepareEpisodes(v, d, mode);
     } catch (e) {
       if (isSuperseded(e)) return;
       acc.failed++; acc.done++; stats(); continue;
@@ -819,7 +836,8 @@ async function swOverview(mode, main) {
       const p = paintOne(cv, r, cellH, false, Vr, showEps, null);
       if (V.phiIdx != null && Vr.x0 < V.phiIdx) swBurninMark(cv.getContext("2d"), p.sx(V.phiIdx), p.w, p.h);
       const g = cv.getContext("2d");
-      sweepBreakout(g, p, r, Vr, 2.8, cry);
+      const dots = sweepBreakout(g, p, r, Vr, 2.8, cry);
+      if (cry) swPeek(cv, dots, r, sc, i, runs[i].seed);
       /* below F: its tallest peak, to see how far under F it stayed */
       if (!cry && !r.brk && whyKey(r) === "below" && r.eps.length) {
         const e = r.eps.reduce((m, x) => r.ys[x.b] > r.ys[m.b] ? x : m);
@@ -838,13 +856,15 @@ async function renderSweepMode(mode, main) {
   let dailyErr = null;
   const q = exploreQuery({scenario: settings.scenario, seed: settings.seed, mf: 0});
   await swPresetsLoad();
+  p3PeekHide(true);
   if (swOvOn(mode)) return swOverview(mode, main);
   const [runv, daily] = await Promise.all([
     runView(settings.scenario, settings.seed, settings.k, settings.mt),
     apiGetSlot("/api/explore?" + q)
       .then(d => d, e => { if (isSuperseded(e)) throw e; dailyErr = e.message; return null; }),
   ]);
-  const prep = prepareEpisodes(runv, daily);
+  const prep = prepareEpisodes(runv, daily, mode);
+  const seedName = daily && daily.seed ? daily.seed : String(settings.seed);
   /* measured from the burn-in day, the cells start there */
   /* Figure 5's burn-in rule measures from the burn-in day, so the cells start
      there; the "start" rule measures the whole record */
@@ -940,7 +960,7 @@ async function renderSweepMode(mode, main) {
     }).join("");
   }
   const mcv = document.getElementById(`${P}_muller`);
-  document.getElementById(`${P}_mullerKey`).innerHTML = sweepKey(false);
+  document.getElementById(`${P}_mullerKey`).innerHTML = sweepKey(false, mode);
   const cellCvs = gridMode && shown.length
     ? [...document.getElementById(`${P}_grid`).querySelectorAll(".rcell canvas")] : [];
   const oneCv = gridMode ? null : document.getElementById(`${P}_one`);
@@ -973,7 +993,7 @@ async function renderSweepMode(mode, main) {
     : !selInf.ndef ? " · no defining mutations, so it carries no metric"
     : " · no daily series for this clade";
   document.getElementById(`${P}_mullerSub`).textContent = "click a band to find its cell" + selNote;
-  document.getElementById(`${P}_mullerKey`).innerHTML = sweepKey(m.anyOther);
+  document.getElementById(`${P}_mullerKey`).innerHTML = sweepKey(m.anyOther, mode);
   document.getElementById(`${P}_mX0`).textContent = `day ${m.day0}`;
   document.getElementById(`${P}_mX1`).textContent = `day ${m.day1}`;
 
@@ -985,7 +1005,9 @@ async function renderSweepMode(mode, main) {
       const p = paintOne(cellCvs[i], r, cellH, false, Vr, showEps, focus);
       /* the burn-in day, on a cell that starts before it: a clade born earlier */
       if (V.phiIdx != null && Vr.x0 < V.phiIdx) swBurninMark(cellCvs[i].getContext("2d"), p.sx(V.phiIdx), p.w, p.h);
-      if (prep.brkOn) sweepBreakout(cellCvs[i].getContext("2d"), p, r, Vr, 2.6, cry, focus); });
+      if (!prep.brkOn) return;
+      const dots = sweepBreakout(cellCvs[i].getContext("2d"), p, r, Vr, 2.6, cry, focus);
+      if (cry) swPeek(cellCvs[i], dots, r, settings.scenario, settings.seed, seedName); });
     grid.onclick = ev => {
       const c = ev.target.closest && ev.target.closest(".rcell");
       const r = c ? shown[+c.dataset.i] : null;
@@ -1033,7 +1055,8 @@ async function renderSweepMode(mode, main) {
     g.globalAlpha = 1;
     const sel = prep.brkOn ? shown.find(r => r.id === settings.clade) : null;
     if (V.phiIdx != null && x0 < V.phiIdx) drawBurnin(g, sx(V.phiIdx), w, h, V.phi, false);
-    if (sel) sweepBreakout(g, {sx, sy, w, h}, sel, V, 3.5, cry, focus);
+    if (sel) { const dots = sweepBreakout(g, {sx, sy, w, h}, sel, V, 3.5, cry, focus);
+      if (cry) swPeek(cv, dots, sel, settings.scenario, settings.seed, seedName); }
   }
 }
 
