@@ -228,14 +228,22 @@ def main():
             eta = el * (len(jobs) - i) / max(i, 1)
             print(f"[warm] {i}/{len(jobs)} {kind}  {el/60:5.1f} min in, "
                   f"~{eta/60:.0f} min left, {nbad} failed", flush=True)
-    size = sum(os.path.getsize(os.path.join(d, f)) for d in layout.memo_dirs(store)
-               if os.path.isdir(d) for f in os.listdir(d))
+    size = sum(_size(os.path.join(d, f)) for d in layout.memo_dirs(store)
+               if os.path.isdir(d) for f in os.listdir(d) if not f.endswith(".tmp"))
     print("[warm] core-seconds by kind: "
           + ", ".join(f"{k}={v:.0f}" for k, v in sorted(seen.items())))
     print(f"[warm] done in {(time.time()-t0)/60:.1f} min, "
           f"panel caches {size/1e6:.1f} MB, {nbad} failed")
     return 1 if nbad else 0
 
+
+
+def _size(path):
+    """A file's size, 0 if a concurrent shard renamed it away meanwhile."""
+    try:
+        return os.path.getsize(path)
+    except FileNotFoundError:
+        return 0
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -5,6 +5,20 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.11 — 2026-12-03 — pietro gerletti
+
+### warm_panels.py: a shard no longer fails on another shard's temp file
+
+- First HPC1 run at `467b1d5707e2` (experiment #2, job 26946254): shard 1 of
+  the warm array exited 1 after its jobs had finished, in the closing size
+  summary (`warm_panels.py` ~:231). It listed the memo directories, then
+  another shard renamed its `.json.<host>.<pid>.tmp` away before `getsize`
+  reached it: FileNotFoundError. The panels it warmed were written; only the
+  summary line and the exit code were lost. The summary now skips `.tmp`
+  files and counts a file that vanished meanwhile as 0.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.10 — 2026-12-03 — pietro gerletti
 
 ### NSR range finder: zoom mode, per-pass plots, and a fix that made it run at all
