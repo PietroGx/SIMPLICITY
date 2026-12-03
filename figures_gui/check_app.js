@@ -1,7 +1,10 @@
 /* Renders every tab of the studio headlessly against a RUNNING server.
 
      python -I figures_gui/server.py &
-     node figures_gui/check_app.js [http://127.0.0.1:8600]
+     node figures_gui/check_app.js [http://127.0.0.1:8600] [<experiment, e.g. impact_long_shedders_2>]
+
+   Without an experiment it renders the server's --stamp one. With one, the
+   page boots as if opened at ?exp=<it>, and every request must carry it.
 
    Replaces check_pages.js, which rendered nine separate documents. The studio
    is one document now, so this loads the scripts index.html loads, in that
@@ -22,6 +25,7 @@ const realTimeout = setTimeout;
 const wait = ms => new Promise(r => realTimeout(r, ms));
 
 const BASE = (process.argv[2] || "http://127.0.0.1:8600").replace(/\/$/, "");
+const ASK_EXP = process.argv[3] || "";
 const WEB = path.join(__dirname, "web");
 const F = require(path.join(__dirname, "fakedom.js"));
 
@@ -48,7 +52,7 @@ global.fetch = async (u, opt) => {
   const url = String(u);
   /* one exception: Figure 1 starts its own local build when stale or missing
      (tab_fig1.js f1Rebuild). Answered here, never sent: no check builds it. */
-  if (opt && opt.method === "POST" && url === "/api/rebuild/fig1") {
+  if (opt && opt.method === "POST" && url.split("?")[0] === "/api/rebuild/fig1") {
     postLog.push(url);
     return {ok: false, status: 409, async json() { return {started: false, msg: "check_app does not build"}; }};
   }
@@ -64,7 +68,7 @@ global.AbortController = class { constructor() { this.signal = {aborted: false};
                                  abort() { this.signal.aborted = true; } };
 global.URLSearchParams = URLSearchParams;
 global.history = {replaceState: () => {}};
-global.location = {hash: "", pathname: "/", search: ""};
+global.location = {hash: "", pathname: "/", search: ASK_EXP ? "?exp=" + encodeURIComponent(ASK_EXP) : ""};
 global.window = global;
 global.setInterval = () => 0;
 global.getComputedStyle = () => ({getPropertyValue: () => "#888"});
@@ -134,6 +138,38 @@ async function main() {
      band whose two ends drift apart would otherwise go unseen. */
   peek("wireRiseBand()");
   peek("wireCladeSelection()");
+
+  /* The experiment picker: the page boots on ?exp= (or the server's default),
+     and every request names it, so two browser tabs can show two experiments. */
+  const exps = JSON.parse((await httpGet(BASE + "/api/experiments")).body);
+  const expTags = (exps.experiments || []).map(x => x.tag);
+  ck(expTags.length >= 1 && expTags.includes(exps.default),
+     `/api/experiments lists ${expTags.join(", ")}; default ${exps.default}`);
+  await peek("studioExpBoot()");
+  const EXP = peek("STUDIO_EXP");
+  ck(EXP === (ASK_EXP || exps.default), `the page shows ${EXP}${ASK_EXP ? " as asked" : ", the server's default"}`);
+  for (const t of expTags) {
+    const r = await httpGet(`${BASE}/api/index?exp=${encodeURIComponent(t)}`);
+    const got = r.ok ? (JSON.parse(r.body).experiment || {}).tag : `HTTP ${r.status}`;
+    ck(got === t, `/api/index?exp=${t} answers for ${got}`);
+  }
+  const bogus = await httpGet(`${BASE}/api/index?exp=test_no_such_experiment_1`);
+  ck(bogus.status === 400, `an unknown experiment is refused (${bogus.status})`);
+  ck(peek(`apiUrl("/api/run?scenario=SOT&seed=0")`) === `/api/run?scenario=SOT&seed=0&exp=${encodeURIComponent(EXP)}`
+     && peek(`apiUrl("/api/runs")`) === `/api/runs?exp=${encodeURIComponent(EXP)}`,
+     "apiUrl appends the experiment to an /api/ url, with or without a query");
+  /* Figure 2's shortlist is the experiment's own; every other setting is shared */
+  {
+    const keep = [peek("settings.f2Seeds"), peek("settings.k")];
+    peek(`settings.f2Seeds = "3, 7", mirrorSettings()`);
+    peek(`settingsUseExperiment("test_check_app_exp_#1")`);
+    peek(`settings.f2Seeds = "11", settings.k = 10, mirrorSettings()`);
+    peek(`settingsUseExperiment(${JSON.stringify(EXP)})`);
+    ck(peek("settings.f2Seeds") === "3, 7" && peek("settings.k") === 10,
+       `switching experiment brings back its own f2Seeds (${peek("settings.f2Seeds")}) and keeps the shared k`);
+    peek(`settings.f2Seeds = ${JSON.stringify(keep[0])}, settings.k = ${keep[1]}, mirrorSettings()`);
+    peek(`localStorage.removeItem("studio@test_check_app_exp_#1")`);
+  }
   await peek("loadAxes()");
   const axes = peek("AXES");
   const upAxes = (JSON.parse(up.body) || {}).axes || {};
@@ -143,6 +179,15 @@ async function main() {
      "the rail's axes are the server's, not a second copy");
 
   peek("startStudio()");
+  {
+    const nav0 = (F.REG.get("body").children || []).find(c => c.className === "tabs");
+    const picker = ((nav0 && nav0.children) || []).find(c => c.className === "expsel");
+    const opts = picker ? [...picker.innerHTML.matchAll(/<option value="([^"]+)"( selected)?/g)] : [];
+    ck(!!picker && opts.length === expTags.length && opts.filter(m => m[2]).map(m => m[1]).join() === EXP,
+       `the header's picker offers ${opts.length} experiment(s), ${EXP} selected`);
+  }
+  const GLOBAL_API = ["/api/experiments", "/api/presets", "/api/studio_sets", "/api/storyline",
+                      "/api/storyline_img", "/api/jobs", "/api/count_tests"];
 
   /* Nav groups: the shell's order is the contract, every tab names one of
      them, and the nav draws them in that order with tabs in registration order. */
@@ -200,6 +245,9 @@ async function main() {
     }
     ck(!bad, `${label}: no undefined/NaN leaked into the markup`);
 
+    const noExp = fetchLog.filter(u => u.startsWith("/api/") && !GLOBAL_API.includes(u.split("?")[0])
+      && new URLSearchParams(u.split("?")[1] || "").get("exp") !== EXP);
+    ck(noExp.length === 0, `${label}: every request names the experiment` + (noExp.length ? ` -- not ${noExp[0]}` : ""));
     const dupes = fetchLog.filter((u, i) => fetchLog.indexOf(u) !== i);
     ck(dupes.length === 0,
        `${label}: fetched ${fetchLog.length} URL(s), none twice`

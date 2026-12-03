@@ -16,7 +16,7 @@ async function stLoad() {
 }
 
 async function stPost(body, keepalive) {
-  const r = await fetch("/api/storyline", {method: "POST", keepalive: !!keepalive,
+  const r = await fetch(apiUrl("/api/storyline"), {method: "POST", keepalive: !!keepalive,
     headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   const d = await r.json().catch(() => ({error: `HTTP ${r.status}`}));
   if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
@@ -46,7 +46,7 @@ function stFigHtml(t) {
   const im = stData.images[t.id];
   return im
     ? `<a href="${stImgUrl(t.id)}" target="_blank" rel="noopener"><img src="${stImgUrl(t.id)}" alt="${presetEsc(tabHeading(t))}"></a>
-       <div class="stmeta">drawn ${im.at}${im.rules ? ` · ${presetEsc(im.rules)}` : ""}</div>`
+       <div class="stmeta">drawn ${im.at}${im.exp ? ` from ${presetEsc(im.exp)}` : ""}${im.rules ? ` · ${presetEsc(im.rules)}` : ""}</div>`
     : `<div class="stnone">not drawn yet</div>`;
 }
 

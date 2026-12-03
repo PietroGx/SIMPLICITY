@@ -209,14 +209,14 @@ def subtree_transmission_counts(phylogenetic_data_df, individuals_df):
 
 def transmitted_lineages(individuals_df):
     """inherited_lineage of every host infected by another host: one entry per
-    transmission event. The seeded infections (parent == "root") inherit "wt"
+    transmission event. The starting infected (parent == "root") inherit "wt"
     but had no transmitter, so they are not events."""
     return individuals_df["inherited_lineage"][
         individuals_df["parent"].astype(str) != "root"]
 
 
 def transmission_total(individuals_df):
-    """The run's own transmission events, seeded infections excluded."""
+    """The simulation's own transmission events, starting infected excluded."""
     return int(transmitted_lineages(individuals_df).value_counts().sum())
 
 

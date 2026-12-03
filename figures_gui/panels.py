@@ -67,11 +67,44 @@ MEMO_DEPS = {
 #                           are ALREADY in the key, so a change to them shows
 #                           up as a different key by itself.
 MEMO_INFRA = ("_memo", "_panel_cache_path", "scoped_hash", "_deps",
-              "code_hash", "clean_params", "read_mf", "tx_stamp")
+              "code_hash", "clean_params", "read_mf", "tx_stamp", "_served")
 
 # Module constants no function's source carries. NBOOT and SEED decide every
 # interval, so they belong in every key.
 _CONSTS = ("NBOOT", "SEED", "SCEN_ORDER", "CELLS")
+
+# Display text, attached by _served on every answer and never memoised or
+# keyed: rewording a note neither discards a cache nor is hidden by one.
+NOTES = {
+    "p1": "fractions are of the run's clades as defined; the founding clade "
+          "is the `wt` class, so the classes sum to 1",
+    "p1h": "hosts: long shedders among infected individuals, whole "
+           "simulation; burden: shares of each simulation's burden",
+    "p2": "the starting infected have no transmitter and are excluded; "
+          "they are counted separately per run",
+    "p3": "rise and latency have different denominators: a clade already "
+          "rising at the burn-in day keeps its rise time and loses its "
+          "latency. The counts are of CLADES, over the runs that produced a "
+          "rise, and they reconcile: n_with_rise = n_with_latency + "
+          "n_truncated + n_latency_before_start. The intervals bootstrap over "
+          "RUNS, so their n is a run count, not a clade count.",
+    "across": lambda o: (
+        "each m_T value is its own clade build, because rule B makes m_T part "
+        "of designation" + (f" -- {len(o['values_missing'])} of "
+                            f"{len(o['values_full'])} values are not built yet"
+                            if o["values_missing"] else "")),
+}
+
+# Scoped hash -> the value it had before the notes moved out of the panel
+# functions (into NOTES), so the memos warmed then stay valid. A real code change
+# gives a new hash with no entry here and re-keys as it should.
+LEGACY = {
+    "5297124c2dc5": "005ed956b867",   # p1
+    "0b111e030809": "f135f6adeb5c",   # p1h
+    "b4c0186321ca": "bd57dddc47d8",   # p2
+    "0163fc8a0d25": "a0606385be42",   # p3
+    "ce38af1273d5": "88049222a406",   # across
+}
 
 _scoped = {}
 
@@ -99,8 +132,9 @@ def scoped_hash(tag):
     """
     if tag not in _scoped:
         consts = repr([(n, globals()[n]) for n in _CONSTS])
-        _scoped[tag] = ch.names_hash(globals(), _deps(tag),
-                                     extra=compute.code_hash() + consts)
+        h = ch.names_hash(globals(), _deps(tag),
+                          extra=compute.code_hash() + consts)
+        _scoped[tag] = LEGACY.get(h, h)
     return _scoped[tag]
 
 
@@ -138,14 +172,25 @@ def _panel_cache_path(store, tag, parts):
     return os.path.join(d, f"{tag}_{h}.json")
 
 
+def _served(tag, out, cached):
+    """The answer as served: the current note, then the cache flag, in the
+    order the payload always had. A memo from before NOTES carries a note."""
+    out.pop("note", None)
+    out.pop("cached", None)
+    n = NOTES.get(tag)
+    if n is not None:
+        out["note"] = n(out) if callable(n) else n
+    out["cached"] = cached
+    return out
+
+
 def _memo(store, tag, parts, build):
     f = _panel_cache_path(store, tag, parts)
     if os.path.exists(f):
         try:
             with open(f) as fh:
                 out = json.load(fh)
-            out["cached"] = True
-            return out
+            return _served(tag, out, True)
         except Exception:
             pass
     out = build()
@@ -158,7 +203,7 @@ def _memo(store, tag, parts, build):
         os.replace(tmp, f)
     except Exception:
         pass
-    return out
+    return _served(tag, out, False)
 
 
 def clean_params(q):
@@ -299,10 +344,7 @@ def panel1(store, p, mt, burnin):
                      for c, v in per.items()},
             prevalence=_prev(idx, sc), duration=_dur(idx, sc))
     return dict(kind="panel1", params=p, mt=mt, burnin=burnin,
-                classes=classes, scenarios=out,
-                note="fractions are of the run's clades as defined; the "
-                     "founding clade is the `wt` class, so the classes sum "
-                     "to 1")
+                classes=classes, scenarios=out)
 
 
 def panel1_clades(store, p, burnin):
@@ -386,9 +428,7 @@ def panel1_hosts(store, p, burnin):
                        infections={g: _boot(v) for g, v in pin.items()},
                        infections_window="post" if nkey == "ntx_post" else "whole",
                        prevalence=_prev(idx, sc), duration=_dur(idx, sc))
-    return dict(kind="panel1_hosts", params=p, burnin=burnin, scenarios=out,
-                note="hosts: long shedders among infected individuals, whole "
-                     "simulation; burden: shares of each simulation's burden")
+    return dict(kind="panel1_hosts", params=p, burnin=burnin, scenarios=out)
 
 
 def _prev(idx, sc):
@@ -474,9 +514,7 @@ def panel2(store, burnin):
                               mean={c: np.round(mean[i], 4).tolist()
                                     for i, c in enumerate(CELLS)})
     return dict(kind="panel2", burnin=burnin, cells=CELLS, scenarios=out,
-                series=series,
-                note="seeded infections have no transmitter and are excluded; "
-                     "they are counted separately per run")
+                series=series)
 
 
 def _jump_summary(hists, means):
@@ -625,14 +663,7 @@ def panel3(store, p, mt, mf=0.0):
             by_class_rise={j: _boot(v) for j, v in sorted(by_cls_rise.items())},
             by_class_latent={j: _boot(v) for j, v in sorted(by_cls_lat.items())},
             prevalence=_prev(idx, sc), duration=_dur(idx, sc))
-    return dict(kind="panel3", params=p, mt=mt, scenarios=out,
-                note="rise and latency have different denominators: a clade "
-                     "already rising at the burn-in day keeps its rise time "
-                     "and loses its latency. The counts are of CLADES, "
-                     "over the runs that produced a rise, and they reconcile: "
-                     "n_with_rise = n_with_latency + n_truncated + "
-                     "n_latency_before_start. The intervals bootstrap over "
-                     "RUNS, so their n is a run count, not a clade count.")
+    return dict(kind="panel3", params=p, mt=mt, scenarios=out)
 
 
 def _median(v):
@@ -883,11 +914,7 @@ def across_the_set(store, p):
                        median=_median_per_value(series, values_present))
     return dict(kind="across", params=p, values=values_present,
                 values_missing=values_missing, values_full=MT_VALUES,
-                metrics=ACROSS_METRICS, scenarios=out,
-                note=("each m_T value is its own clade build, because rule B makes "
-                      "m_T part of designation"
-                      + (f" -- {len(values_missing)} of {len(MT_VALUES)} values "
-                         f"are not built yet" if values_missing else "")))
+                metrics=ACROSS_METRICS, scenarios=out)
 
 
 def _median_per_value(series, values=None):

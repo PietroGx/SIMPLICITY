@@ -128,9 +128,30 @@ const SD_KERNELS = [["box", "Moving average"], ["gauss", "Gaussian"], ["median",
 if (!SD_KERNELS.some(([k]) => k === settings.sdKernel)) settings.sdKernel = SETTING_DEFAULTS.sdKernel;
 const settingListeners = [];
 
+/* Settings that name something in ONE experiment's simulations: Figure 2's
+   shortlist of seeds and the selected clade. Mirrored per experiment as well
+   (key "studio@<experiment>"), so switching experiment brings back its own;
+   every other setting is shared, so two experiments compare under one set of
+   rules. Before the picker each experiment had its own port, hence its own
+   localStorage: an experiment first opened here starts from the shared copy. */
+const EXP_SETTINGS = ["f2Seeds", "clade"];
+let settingsExp = "";
+
+function settingsUseExperiment(tag) {
+  settingsExp = tag || "";
+  try {
+    const own = JSON.parse(localStorage.getItem(`${SETTINGS_STORAGE_KEY}@${settingsExp}`) || "null");
+    if (own && typeof own === "object") EXP_SETTINGS.forEach(n => { if (n in own) settings[n] = own[n]; });
+  } catch (e) {}
+  mirrorSettings();
+}
+
 function mirrorSettings() {
-  try { localStorage.setItem(SETTINGS_STORAGE_KEY,
-                             JSON.stringify({v: SETTINGS_VERSION, s: settings})); }
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({v: SETTINGS_VERSION, s: settings}));
+    if (settingsExp) localStorage.setItem(`${SETTINGS_STORAGE_KEY}@${settingsExp}`,
+      JSON.stringify(Object.fromEntries(EXP_SETTINGS.map(n => [n, settings[n]]))));
+  }
   catch (e) {}                       // a failed mirror must never break a render
 }
 

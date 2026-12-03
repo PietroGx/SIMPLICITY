@@ -64,7 +64,7 @@ it invalidates output produced before it.
   change the build hash, so no build on disk is readable. On the HPC:
   `python -I figures_gui/prepare.py --stamp 2 --slurm --pack`, which also
   re-exports `runs/` (v2.5.27: its host counts no longer include the 90
-  seeded infections, so the browser's clades match the build's). Then run
+  starting infected, so the browser's clades match the build's). Then run
   `figures_gui/check_explore.py`, `figures_gui/test_censored_episodes.py --real`
   and `check_app.js` against the studio. **Recalibration required** for every
   figure-2 number taken from a build before v2.5.25. Figure 1 rebuilds itself

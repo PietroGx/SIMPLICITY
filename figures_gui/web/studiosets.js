@@ -1,7 +1,7 @@
 /* Studio settings: named sets of EVERY setting, every tab's, saved and loaded
    from the header (top right). Stored by server.py in
-   figures_gui/studio_settings.json, so both running studios and every browser
-   see the same sets. Not the saved data settings (presets.js): those hold only
+   figures_gui/studio_settings.json, so every experiment and every browser
+   sees the same sets. Not the saved data settings (presets.js): those hold only
    the data rules and the HPC warms them; these hold the views too. */
 
 const stEsc = v => String(v).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -69,7 +69,7 @@ function studioSetsMount(nav) {
         : `<div class="st-none">None saved yet.</div>`}
       <button type="button" class="st-save">Save current settings…</button>
       <div class="st-hint">A set holds every setting of every tab: data rules, views,
-        colouring, the simulation shown. Shared by both studios
+        colouring, the simulation shown. Shared by every experiment
         (figures_gui/studio_settings.json).</div>`;
   };
   btn.addEventListener("click", ev => {

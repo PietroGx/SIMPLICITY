@@ -16,14 +16,40 @@ Design and the decisions behind each panel: `tests/artifacts/STUDIO_PLAN.md`.
 ## Run it
 
 ```bash
-# on the box
-python -I figures_gui/server.py            # 127.0.0.1:8600, experiment 1
-STAMP=2 python -I figures_gui/server.py  # another experiment (or --stamp 2)
+# on the box: the SIMPLICITY suite, the studio and the experiment settings tool on one port
+python -I figures_gui/server.py --stamp 20261127-1353      # 127.0.0.1:8600
+#   --stamp: the experiment a page opens on (or STAMP=...); --base-store DIR reads
+#   the stores (and the storyline) of another checkout's Data/figures
 
 # from a laptop
 ssh -N -L 8600:127.0.0.1:8600 <this box>
 # then open http://127.0.0.1:8600/
 ```
+
+`/` is the suite: a bar switching between **Studio** (`/studio/`, `web/index.html`)
+and **Experiment settings** (`/settings/`, `scripts/experiment_settings_gui/`,
+served by that module's own `api_get`/`api_post` under `/settings/api/`). Each
+sits in its own frame, so switching keeps both as they were. The settings tool
+still runs on its own too (`python -I scripts/experiment_settings_gui/server.py`).
+
+**One server, every experiment.** The header's *Experiment* picker (top right)
+lists every store under `Data/figures` (`/api/experiments`), and marks those with
+no clade build at the hash this checkout computes. Every studio request names
+its experiment (`?exp=<name>_<stamp>`, the store's directory; none = `--stamp`),
+so two browser tabs can show two experiments. Picking one reloads the page on the
+same tab with `?exp=` in the address; the last pick is remembered per browser.
+`panels.EXP_NUM`/`EXP_NAME` are module globals that the raw-output readers use,
+so the requests that can read raw output (`/api/panel`, `episodes`, `across`,
+`build_run`, `run_daily`, `explore`, `explore_panel`) take one experiment at a
+time (`server.GATE`): a slow compute for one experiment holds the other's until
+it ends.
+
+What is per experiment: everything under the store, jobs started from the
+Compute tab, and two browser settings, Figure 2's seed shortlist (`f2Seeds`) and
+the selected clade. Shared by every experiment: every other setting, the saved
+data settings (`detection_presets.json`), the studio settings sets
+(`studio_settings.json`) and the storyline (`Data/figures/storyline/`; a drawing
+records the experiment it was drawn from).
 
 The server refuses to bind anything but loopback. It serves compute endpoints,
 and this box also runs the walkingtoursmanager vhosts, so an exposed trigger
@@ -214,12 +240,13 @@ python -I tests/check_manipulation.py           # 28  equal R, equal susceptibil
 python -I tests/panel_denominators.py           #     what each panel's denominator is
 python -I tests/rise_window_effect.py           #     is the rise the trajectory or the window?
 node    tests/artifacts/check_sentinel.js       # 11  "not measurable" survives packing
+python -I tests/test_suite_experiment_gate.py   #  9  the picker's listing; GATE keeps two experiments apart
 
 # with the server up
 python -I tests/check_transmissions.py          # 18  the transmission table, against a separate script
 python -I tests/check_studio_api.py             #     the API a page actually receives
-node    figures_gui/check_app.js               #     every tab rendered headlessly
-node    figures_gui/check_episodes.js          # 25  the tab's episodes against the build's
+node    figures_gui/check_app.js [URL] [EXP]   #     every tab rendered headlessly, at experiment EXP
+node    figures_gui/check_episodes.js [URL] [EXP]  # 25  the tab's episodes against the build's
 python -I figures_gui/check_explore.py         #     /api/explore IS run_daily, explore_panel IS n=3b, at Figure 5's rules
 node    figures_gui/test_sa_tabs.js            #     S1-S3: the sensitivity metrics ARE Figure 5's counting, every facet draws
 ```

@@ -7,7 +7,7 @@
     "R": 1.5,
     "IH_virus_emergence_rate": 0.1,
     "final_time": 1095,
-    "R_after_switch": 1.04,
+    "R_after_switch": 1.0,
     "R_switch_threshold": 9000
   },
   "scenarios": [
@@ -19,47 +19,52 @@
       "susceptibility_long": 1.0,
       "long_shedder_onset": 0.0,
       "R_long_after_switch": null,
-      "R_long_switch_threshold": null
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": false
     },
     {
       "name": "SOT",
       "inf_duration_long": 63.0,
       "long_shedders_ratio": 0.01,
-      "R_long": 1.05,
+      "R_long": 1.0,
       "susceptibility_long": 1.0,
       "long_shedder_onset": 0.0,
       "R_long_after_switch": null,
-      "R_long_switch_threshold": null
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": true
     },
     {
       "name": "HIV_low",
       "inf_duration_long": 109.0,
       "long_shedders_ratio": 0.01,
-      "R_long": 1.05,
+      "R_long": 1.0,
       "susceptibility_long": 1.0,
       "long_shedder_onset": 0.0,
       "R_long_after_switch": null,
-      "R_long_switch_threshold": null
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": true
     },
     {
       "name": "HIV_high",
       "inf_duration_long": 109.0,
       "long_shedders_ratio": 0.12,
-      "R_long": 1.05,
+      "R_long": 1.0,
       "susceptibility_long": 1.0,
       "long_shedder_onset": 0.0,
       "R_long_after_switch": null,
-      "R_long_switch_threshold": null
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": true
     },
     {
       "name": "edge_case",
       "inf_duration_long": 365.0,
       "long_shedders_ratio": 0.001,
-      "R_long": 1.05,
+      "R_long": 1.0,
       "susceptibility_long": 1.0,
       "long_shedder_onset": 0.0,
       "R_long_after_switch": null,
-      "R_long_switch_threshold": null
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": true
     }
   ],
   "cal_1": {

@@ -5,6 +5,117 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.12 — 2026-12-03 — pietro gerletti
+
+### Settings tool: R-equality warnings follow the long-shedder onset; tabs; timeline
+
+- **Wrong warning fixed** (`scripts/experiment_settings_gui/server.py`, `derive`):
+  with `long_shedder_onset_at_switch` true the tool warned "R_long differs from
+  population R" and "the two switch thresholds differ", although long shedders
+  exist only from cumulative infections = `R_switch_threshold`, when standard
+  hosts are already at `R_after_switch`. The R checks now compare what each
+  long shedder experiences, cut at the thresholds as `extrande.py` `betas()`
+  does: toggle on, the rate in effect from the onset (R_long, or
+  R_long_after_switch when its threshold is not above `R_switch_threshold`)
+  against `R_after_switch`, plus any unequal stretch a later R_long switch
+  creates; onset on day T > 0, a certain warning only for the regime that
+  must co-occur (after every threshold) and a conditional one for earlier
+  regimes, since the count at day T is not in the file; no onset, unchanged.
+  `Test_R_switch.json` now gives no R-mismatch warning. Each warning carries
+  the field it is about (`warning_paths`).
+- **Timeline projection** (`project`, in `/api/check`'s derived block): a
+  deterministic mean-field version of the population model with the
+  simulator's own rates (host chain from `intra_host_model.py`, k_d from
+  `tuning/diagnosis_rate.py`, beta = R / (tau_2 + tau_3) per type, the R
+  switch by cumulative infections, the onset share, the run's stop
+  conditions); file:line sources in the comment above it. Checked once
+  against 9 local seeds of N=1000, I_0=20, R 1.5 -> 1.05 at 300, 200 d: switch
+  projected on day 43.0, simulated on days 32.7-64.5 (mean 43.7). After the
+  switch the seeds grew faster than projected (cumulative infections at day
+  199: 2781 mean against 2312); cause not identified. Two new warnings read
+  it, labelled as projected: the threshold not reached within final_time,
+  and a run ending early (no susceptibles left, reservoir depleted, fewer than
+  one host infected). For `Test_R_switch.json` it projects no susceptibles
+  left around days 471-821, before final_time 1095.
+- **Page**: one screen, six tabs (Population settings, Long-shedder
+  scenarios, R switch, Calibration long (cal_1), Calibration global (cal_2),
+  Runs (seeds) and SLURM) with error/warning badges, compact rows, the active
+  tab in the URL hash, `?file=` to open a file, clicking a check message goes
+  to its field, a dark palette, and the timeline chart in the R switch tab.
+- tests/test_settings_tool_warnings.py: the warning cases and the projection.
+
+### "Starting infected", not "seeded infections"
+
+- GLOSSARY.md: new term **starting infected** (the hosts infected at day 0,
+  `infected_individuals_at_start`, parent = root); "seeded infections" and
+  "seeds" for them go under "Words not to use" -- **seed** is the random seed
+  of one repeated simulation.
+- Settings tool warnings and hints, the studio's Method tab and the
+  "% of events with a long-shedder transmitter" tooltip now say starting
+  infected; panel2's note too (see the next section), and the docstrings at
+  `simplicity/clustering.py:212,219` (build hash still 467b1d5707e2:
+  docstrings are stripped). Not changed: the comments at
+  `simplicity/population.py:449`, `impact_long_shedders_config.py:84,330`.
+- tests/test_settings_tool_warnings.py builds its case from Test_R_switch.json
+  with R_long set to R_after_switch instead of reading the file as it stands,
+  since the file is the user's and changes; adds the converse check.
+
+### Panel notes are served, not memoised; hashes unchanged
+
+- Measured: the clade build hash (`compute.code_hash`, `codehash.files_hash`)
+  has been an AST digest with docstrings stripped since v2.5.20, so comments
+  and docstrings in compute.py, clade_preprocess.py and clustering.py never
+  moved it. The one leak was the user-facing `note=` literals inside the hashed
+  panel functions (`panels.scoped_hash` is an AST digest of them): rewording a
+  note re-keyed the panel, and the note was stored in the memo.
+- figures_gui/panels.py: the five notes (p1, p1h, p2, p3, across) move into a
+  NOTES table; `_served` attaches the current note when an answer is served,
+  on hits and misses, and replaces the note an older memo carries. Memos no
+  longer store a note. Served JSON unchanged (same keys, same order).
+- Taking the literals out moved five scoped hashes; LEGACY in panels.py maps
+  each new one to its old value (p1 005ed956b867, p1h f135f6adeb5c, p2
+  bd57dddc47d8, p3 a0606385be42, across 88049222a406), so no memo is orphaned.
+  A real code change gives an unaliased hash and re-keys. Build hash
+  467b1d5707e2, tx stamp and explore keys unchanged: no rebuild, no re-warm.
+  Only `panels.code_hash()` (whole-file, reported as panels_code, keys nothing)
+  moves.
+- Panel 2 note: "seeded infections" -> "the starting infected".
+- figures_gui/test_codehash_notes.py: comments, docstrings and note text leave
+  the build and scoped hashes; a real line moves them; notes are served, not
+  memoised.
+
+### SIMPLICITY suite; one studio serves every experiment
+
+- figures_gui/server.py serves the suite: `/` is a bar switching between the
+  studio (`/studio/`) and the experiment settings tool (`/settings/`, API
+  `/settings/api/`), each in its own frame, so a switch keeps both as they
+  were. The settings tool is served by its own module's new
+  `api_get`/`api_post` (scripts/experiment_settings_gui/server.py), which the
+  standalone server uses too. Saving a settings file is loopback-only in both.
+  The settings tool fetches page-relative.
+- One studio serves every experiment with a store under Data/figures.
+  `/api/experiments` lists them and counts their clade builds at the current
+  hash. Every studio request carries `?exp=<name>_<stamp>`; none means
+  `--stamp`. The header's Experiment picker reloads the page on the same tab;
+  the choice is kept in the URL and localStorage. New `--base-store`.
+- server.GATE: panels.EXP_NUM/EXP_NAME (the raw-output readers) and
+  explore._seed_names (keyed on scenario only) are module state, so requests
+  that can read raw output run for one experiment at a time; the globals are
+  rebound and that cache cleared on a switch. Other caches are keyed by store.
+- Per experiment in the browser: f2Seeds and clade (localStorage
+  `studio@<exp>`). Everything else, the presets, the studio sets and the
+  storyline stay shared; a storyline drawing records its experiment.
+- server.py puts this checkout's root first on sys.path: the studio imported
+  the editable-installed simplicity/ of whichever checkout ran `pip install -e`.
+- check_app.js / check_episodes.js take an optional experiment; check_app
+  checks the picker, the per-experiment settings and that every request names
+  the experiment. New tests/test_suite_experiment_gate.py. server.py grid_axes
+  docstring: panels.code_hash() keys no memo (panels.scoped_hash does).
+- GLOSSARY.md: **SIMPLICITY suite**; the stamp entry no longer says the studio
+  takes only numbers.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.11 — 2026-12-03 — pietro gerletti
 
 ### warm_panels.py: a shard no longer fails on another shard's temp file

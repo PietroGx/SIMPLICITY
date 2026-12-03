@@ -125,15 +125,15 @@ const MTH_SECTIONS = [
      "simplicity/tuning/evolutionary_rate.py:39-104 · figures_gui/prep/fig1_preprocess_data.py:269-314"]]},
 ]},
 
-{id: "mth-f2", title: "Figure 2 · Clustering", note: "One seed per scenario with long shedders, drawn from the per-seed export (<code>/api/run</code>); the clade partition is recomputed in the browser. It agrees with the clade build when <code>runs/</code> was written by <code>figures_gui/export_clade_explorer.py</code> since v2.5.24, which counts only transmission events per lineage; an older export also counts the seeded infections, so near the m<sub>T</sub> floor its partition can differ.", panels: [
+{id: "mth-f2", title: "Figure 2 · Clustering", note: "One seed per scenario with long shedders, drawn from the per-seed export (<code>/api/run</code>); the clade partition is recomputed in the browser. It agrees with the clade build when <code>runs/</code> was written by <code>figures_gui/export_clade_explorer.py</code> since v2.5.24, which counts only transmission events per lineage; an older export also counts the starting infected, so near the m<sub>T</sub> floor its partition can differ.", panels: [
   {h: "Clade (rule B)", items: [
-    ["A lineage founds a clade when it has diverged k mutations from its clade root and its subtree carries m_T of the simulation's transmission events. Seeded infections (parent = root) had no transmitter, so they count in neither. A refused lineage stays in its ancestor's clade.",
+    ["A lineage founds a clade when it has diverged k mutations from its clade root and its subtree carries m_T of the simulation's transmission events. The starting infected (parent = root) had no transmitter, so they count in neither. A refused lineage stays in its ancestor's clade.",
      [mthT`\ell \text{ founds a clade} \iff \big|M(\ell)\setminus M(r)\big| \ge k \ \ \wedge\ \ T(\ell) \ge m_T\,T_{\text{sim}}`,
       mthT`T(\ell) = \sum_{\ell' \in \text{subtree}(\ell)} \#\{\,h : \text{inherited\_lineage}(h) = \ell',\ \text{parent}(h) \ne \text{root}\,\},\qquad T_{\text{sim}} = \#\{\,h : \text{parent}(h) \ne \text{root}\,\}`],
      [[mthT`M(\ell)`, "the set of mutations in lineage ℓ's genome"],
       [mthT`r`, "the root of the clade ℓ's parent belongs to"],
       [mthT`k,\ m_T`, "shared-mutation threshold and minimum transmissions, a fraction; m_T = 0 drops the second term"],
-      [mthT`\text{parent}(h) = \text{root}`, "a seeded infection: no transmitter, so not a transmission event (<code>transmitted_lineages</code>, since v2.5.24)"]],
+      [mthT`\text{parent}(h) = \text{root}`, "a starting infected host: no transmitter, so not a transmission event (<code>transmitted_lineages</code>, since v2.5.24)"]],
      "simplicity/clustering.py:188-230, 269-288 · figures_gui/compute.py:142-148 · figures_gui/web/rundata.js:113-142"]]},
   {h: "Phylogeny", items: [
     ["Each lineage drawn as an elbow from its parent; tips stacked in depth-first order.",
@@ -162,7 +162,7 @@ const MTH_SECTIONS = [
 
 {id: "mth-f3", title: "Figure 3 · Transmission", note: "From the transmission table (<code>/api/panel?n=2</code>). With the burn-in box ticked, only days from ⌊φ⌋ count and simulations with no φ are left out.", panels: [
   {h: "Transmission events", items: [
-    ["Each infection with a transmitter, counted by the host type of each side and the day it happened. Seeded infections (parent = root) are not events.",
+    ["Each infection with a transmitter, counted by the host type of each side and the day it happened. The starting infected (parent = root) are not events.",
      [mthT`e_{xy}(d) = \#\{\,h : \text{type}(\text{parent}(h)) = x,\ \text{type}(h) = y,\ \lfloor t^{\text{inf}}_h \rfloor = d\,\},\qquad E_{xy} = \sum_{d \ge d_0} e_{xy}(d)`],
      [[mthT`x,\,y`, "l long shedder, s standard"],
       [mthT`d_0`, "⌊φ⌋ with the burn-in box, else 0"]],
@@ -222,7 +222,7 @@ const MTH_SECTIONS = [
      [mthT`\text{hosts} = \frac{1}{S}\sum_s \frac{N_{\text{long},s}}{N_{\text{infected},s}}`],
      [],
      "figures_gui/panels.py:359-360, 389-390"],
-    ["Infections: every transmission event split by the clade of the lineage it passed on; seeded infections are not events and are left out (since v2.5.24); from φ when the build carries ntx_post and the burn-in box is ticked.",
+    ["Infections: every transmission event split by the clade of the lineage it passed on; the starting infected are not events and are left out (since v2.5.24); from φ when the build carries ntx_post and the burn-in box is ticked.",
      [mthT`\text{inf}_g = \frac{1}{S}\sum_s \frac{\sum_{c \in g} T_c}{\sum_{c} T_c},\qquad T_c = \#\{\,h : \text{inherited\_lineage}(h) \in c,\ \text{parent}(h) \ne \text{root}\,\}`],
      [[mthT`g`, "an origin group; any long = mostly standard + mostly long + only long, the headline's second number"]],
      "figures_gui/panels.py:366-384 · figures_gui/compute.py:157, 333-349"],

@@ -769,6 +769,13 @@ body.explain .rail.compact .ctl > .hint{grid-column:1/-1}
 @media (max-width:900px){.strow{grid-template-columns:1fr}}
 @media (min-width:1100px){.sagrid.sa2{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* the header's experiment picker (experiments.js) */
+nav.tabs .expsel{display:flex;align-items:center;gap:5px;padding-bottom:4px;align-self:flex-end;
+  font-size:.66rem;color:var(--ink-3)}
+nav.tabs .expsel select{border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);
+  font:500 .7rem var(--f-ui);padding:2px 6px;max-width:360px}
+nav.tabs .expsel select:hover,nav.tabs .expsel select:focus-visible{border-color:var(--accent);outline:none}
+
 /* the header's Studio settings menu (studiosets.js) */
 nav.tabs .stsets{position:relative;padding-bottom:4px;align-self:flex-end}
 nav.tabs .stsets button{border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink-2);

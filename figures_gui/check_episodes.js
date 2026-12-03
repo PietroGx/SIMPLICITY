@@ -1,7 +1,10 @@
 /* Pins the browser's episode detection to compute.py's.
 
      python -I figures_gui/server.py &
-     node figures_gui/check_episodes.js [http://127.0.0.1:8600]
+     node figures_gui/check_episodes.js [http://127.0.0.1:8600] [<experiment>]
+
+   <experiment> is a store's directory under Data/figures (the studio's picker,
+   e.g. impact_long_shedders_2); without one, the server's --stamp experiment.
 
    web/episodes.js and figures_gui/compute.py both implement one definition --
    smooth, find the peaks clearing the prominence bar, measure each rise across
@@ -38,10 +41,13 @@
 const fs = require("fs"), path = require("path"), vm = require("vm"), http = require("http");
 
 const BASE = (process.argv[2] || "http://127.0.0.1:8600").replace(/\/$/, "");
+const EXP = process.argv[3] || "";
 const WEB = path.join(__dirname, "web");
 const TOL_DAYS = 0.02;            // compute.py rounds its day values to 2 dp
 
 function httpGet(url) {
+  if (EXP && url.includes("/api/") && !/[?&]exp=/.test(url))
+    url += (url.includes("?") ? "&" : "?") + "exp=" + encodeURIComponent(EXP);
   return new Promise((res, rej) => {
     http.get(url, r => {
       let b = "";

@@ -14,7 +14,15 @@
    names the thing ("panel", "episodes"), not the parameters.
 
    Every URL is origin-relative, so putting nginx in front needs no change.
+
+   Every /api/ request carries the experiment the page shows (`exp`, set once
+   at boot by experiments.js), so two browser tabs can show two experiments.
+   Callers name URLs without it; apiUrl adds it.
 */
+
+let STUDIO_EXP = "";                 // the store's directory, e.g. impact_long_shedders_2
+const apiUrl = url => !STUDIO_EXP || !String(url).startsWith("/api/") || /[?&]exp=/.test(url) ? url
+  : url + (String(url).includes("?") ? "&" : "?") + "exp=" + encodeURIComponent(STUDIO_EXP);
 
 const apiCache = new Map();          // url -> parsed response
 const apiInflight = new Map();       // url -> {promise, controller, slot}
@@ -55,6 +63,7 @@ function isSuperseded(e) { return !!(e && (e.superseded || e.name === "AbortErro
 
 async function apiGet(url, opts) {
   const {slot, label, fresh} = opts || {};
+  url = apiUrl(url);
 
   if (!fresh && apiCache.has(url)) return apiCache.get(url);
 
@@ -105,7 +114,7 @@ function apiInvalidate(prefix) {
 }
 
 async function apiPost(url, body) {
-  const r = await fetch(url, {method: "POST",
+  const r = await fetch(apiUrl(url), {method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify(body || {})});
   const j = await r.json().catch(() => ({error: `bad response ${r.status}`}));
@@ -129,6 +138,7 @@ const API_LABELS = {
   "/api/studio_sets": "reading the saved studio settings",
   "/api/storyline": "reading the storyline", "/api/storyline_img": "reading a figure drawing",
   "/api/count_tests": "testing the scenarios",
+  "/api/experiments": "listing the experiments",
 };
 function apiGetSlot(url, opts) {
   const path = String(url).split("?")[0];
