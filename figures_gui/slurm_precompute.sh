@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=fig2_precompute
-#SBATCH --array=0-167
-#SBATCH --time=01:00:00
+#SBATCH --array=0-20
+#SBATCH --time=03:00:00
 #SBATCH --mem=16G
 #SBATCH --cpus-per-task=4
 #SBATCH --partition=main
@@ -10,8 +10,8 @@
 #SBATCH --error=Data/logs/precompute/%A_%a.err
 
 # ============================================================================
-# slurm_precompute.sh -- the figure-2 clade-build grid, one build per array
-# task.
+# slurm_precompute.sh -- the figure-2 clade-build grid, one (k, m_T) group
+# of builds per array task.
 #
 # Why this is an HPC job and not a local one. Rule B designation makes m_T part
 # of the clade definition: a lineage founds a clade only if its subtree carries
@@ -21,30 +21,35 @@
 #
 #     3 k  x  7 m_T  x  4 smoothing windows  x  2 prominences  =  168 builds
 #
-# At roughly 6 minutes each that is about 38 hours sequentially, which is a day
-# and a half of a box that also serves production vhosts. As an array it is one
-# task per build.
+# Clustering depends only on (k, m_T); the window and prominence only change
+# the episodes. So one task is one (k, m_T) GROUP: it reads and clusters each
+# run once and writes the group's 8 builds (win x prom). 21 tasks, not 168.
 #
-# The grid is NOT restated here. `sweep.py --list` prints it and
-# `sweep.py --only N` runs entry N, so the axes live in one place and the array
-# index is the contract between them. Check before submitting:
+# The grid is NOT restated here. `sweep.py --groups` prints the groups and
+# `sweep.py --group N` runs group N, so the axes live in one place and the
+# array index is the contract between them. Check before submitting:
 #
-#     python -I figures_gui/sweep.py --list | wc -l      # must equal 168
+#     python -I figures_gui/sweep.py --groups | wc -l    # must equal 21
 #
 # Usage, from the REPO ROOT:
 #
 #     mkdir -p Data/logs/precompute
-#     sbatch figures_gui/slurm_precompute.sh                      # all 168
-#     sbatch --array=0-55 figures_gui/slurm_precompute.sh         # one k block
+#     sbatch figures_gui/slurm_precompute.sh                      # all 21
+#     sbatch --array=0-6 figures_gui/slurm_precompute.sh          # one k block
 #     sbatch figures_gui/slurm_precompute.sh /scratch/$USER/cache # another out dir
 #     STAMP=3 sbatch figures_gui/slurm_precompute.sh            # another experiment
 #
-# A task whose build already carries the current code hash and the full run
-# count exits immediately, so a resubmission after a partial failure is free.
-# `run_precompute.sh --resubmit` submits an array of just the unfinished
-# indices. A task that dies writes Data/logs/precompute/failed/<IDX>.txt
-# naming itself, its parameters and its log, so the cause is findable without
-# reading 168 logs.
+# --time: one task is about one build of reading and clustering plus 7 more
+# builds of episode detection (on a tiny fixture a group cost 1.15x a build);
+# 3 h against the 1 h a single build had. Unmeasured at N=10000: run
+# `run_precompute.sh --calibrate`.
+#
+# A task runs only the builds of its group that are not finished (current code
+# hash, full run count), so a resubmission after a partial failure is cheap.
+# `run_precompute.sh --resubmit` submits an array of just the groups holding an
+# unfinished build. A task that dies writes
+# Data/logs/precompute/failed/group_<IDX>.txt naming itself, its group and its
+# log, so the cause is findable without reading 21 logs.
 #
 # What it needs: the run output for the experiment (Data/impact_long_shedders_#1
 # by default) readable from the compute node, and the `simplicity` conda env.
@@ -83,12 +88,13 @@ FAILED="$LOGS/failed"
 STEM="${SLURM_ARRAY_JOB_ID:-local}_${IDX}"
 mkdir -p "$TIMES" "$FAILED"
 
-# One file per task, never a shared append: 168 tasks appending to one file is
-# a race. A task that dies leaves $FAILED/<IDX>.txt naming itself and its log,
-# so the cause is found without reading 168 logs. A rerun clears it first.
-rm -f "$FAILED/${IDX}.txt"
+# One file per task, never a shared append: 21 tasks appending to one file is
+# a race. A task that dies leaves $FAILED/group_<IDX>.txt naming itself and its
+# log. A rerun clears it first. group_ keeps these apart from the files of the
+# one-build-per-task array before v2.6.10.
+rm -f "$FAILED/group_${IDX}.txt"
 trap 'rc=$?; [ "$rc" -eq 0 ] || {
-        echo "idx     $IDX"
+        echo "group   $IDX"
         echo "rc      $rc"
         echo "job     $STEM"
         echo "host    $(hostname -s)"
@@ -98,11 +104,12 @@ trap 'rc=$?; [ "$rc" -eq 0 ] || {
         st=$(python -I figures_gui/sweep.py --status --out "$OUT" \
              --seeds "$SEEDS" --stamp "$STAMP" \
              ${EXP_NAME:+--exp-name "$EXP_NAME"} 2>/dev/null \
-             | awk -v i="$IDX" "\$1==i {print \$2}" || true)
-        echo "state   ${st:-unknown}"
+             | awk -v g="$IDX" "\$(NF-1)==\"group\" && \$NF==g {print \$2}" \
+             | sort | uniq -c | awk "{printf \"%s%s x%s\", s, \$2, \$1; s=\", \"}" || true)
+        echo "state   ${st:-every build of the group done}"
         echo "log     $LOGS/${STEM}.log"
         echo "err     $LOGS/${STEM}.err"
-      } > "$FAILED/${IDX}.txt"' EXIT
+      } > "$FAILED/group_${IDX}.txt"' EXIT
 
 source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate simplicity
@@ -116,10 +123,10 @@ OUT="${OUT:-$CACHE}"
 
 mkdir -p "$OUT"
 
-PARAMS=$(python -I figures_gui/sweep.py --list | sed -n "$((IDX + 1))p" \
-    | awk '{print "k="$1" m_T="$2" win="$3" prom="$4" band "$5"-"$6" "$7}')
+PARAMS=$(python -I figures_gui/sweep.py --groups | sed -n "$((IDX + 1))p" \
+    | awk '{print "k="$1" m_T="$2", every win x prom"}')
 
-echo "fig2 precompute: grid entry $IDX -> $OUT"
+echo "fig2 precompute: group $IDX -> $OUT"
 echo "  seeds=$SEEDS procs=$PROCS"
 echo "  experiment $EXP_NAME #$STAMP  (forwarded to compute.py)"
 echo "  $PARAMS"
@@ -127,7 +134,7 @@ date
 
 T0=$SECONDS
 python -I figures_gui/sweep.py \
-    --only "$IDX" \
+    --group "$IDX" \
     --out "$OUT" \
     --procs "$PROCS" \
     --seeds "$SEEDS" \
@@ -136,9 +143,9 @@ python -I figures_gui/sweep.py \
 ELAPSED=$(( SECONDS - T0 ))
 
 # The point of this record is to replace a guessed rate with a measured one.
-# run_precompute.sh averages whatever files exist.
+# run_precompute.sh averages the group_*.txt files.
 printf '%s %s %s %s\n' "$IDX" "$ELAPSED" "$PROCS" "$(hostname -s)" \
-    > "$TIMES/${IDX}.txt"
+    > "$TIMES/group_${IDX}.txt"
 
-echo "fig2 precompute: grid entry $IDX done in ${ELAPSED}s on $PROCS cpus"
+echo "fig2 precompute: group $IDX done in ${ELAPSED}s on $PROCS cpus"
 date

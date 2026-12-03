@@ -11,7 +11,10 @@ it invalidates output produced before it.
 
 ## Bugs
 
-- **`scripts/archive_paper_runs.sh` ships the patient data.** Line 79 copies
+- [x] **`scripts/archive_paper_runs.sh` ships the patient data.** Resolved
+  v2.6.10: it drops `patient_global_clock.csv`, every `fig1/`, `Figure_1_*` and
+  `figures/storyline/` from its staging, and `package_simplicity_data.sh` refuses
+  any selection holding one. Was: Line 79 copies
   all of `Data/RealWorldData` into its archive, which on a machine that holds
   `patient_global_clock.csv` (non-public, gitignored) would put it in a file
   meant to be shared. Line 78 collects all of `Data/figures`, which includes
@@ -24,6 +27,18 @@ it invalidates output produced before it.
 
 ## To do
 
+- [x] **Clade builds take scenario durations and ratios from the active settings
+  file, not the run's.** Resolved v2.6.10: compute.py and export_transmissions.py
+  pass the stamp to `scenario_meta`, which reads the run's
+  `setup_data/experiment_settings.json` (warns and falls back to the active file
+  when the run recorded none). Changes the build hash and the tx stamp: every
+  build and the tx table must be redone. Was: `figures_gui/compute.py:446` calls
+  `scenario_meta(a.exp_name)` without the stamp, so a build made under another
+  settings file labels the run with that file's values; `panels._prev`/`_dur`
+  read them. Pass `a.exp_num` at the next intentional rebuild (editing compute.py
+  changes the build hash). `figures_gui/export_transmissions.py:179` likewise,
+  left alone because it re-stamps the tx table.
+
 - **The studio reads `long_shedders_ratio` as the long-shedder share of
   infections, which is wrong once `long_shedder_onset` > 0.**
   `figures_gui/panels.py:397` (`_prev`) passes the config's ratio through as
@@ -35,7 +50,13 @@ it invalidates output produced before it.
   onset. Not edited on branch `r-switch-onset`, which does not touch
   `figures_gui/`.
 
-- **Rebuild the studio grid at `eccccec8da18`.** v2.5.16 (censored episodes),
+- **Rebuild the studio grid at `467b1d5707e2`.** v2.6.10 moved it again
+  (compute.py: one task per (k, m_T) group, `--pairs`; meta from the run's
+  recorded settings; byte-identical builds otherwise) and moved the tx stamp
+  (export_transmissions.py), so the builds, `tx/` and every memo warmed from
+  them are redone by the same command below. The array is now 21 tasks; its
+  `--time` (3 h) is unmeasured at N=10000: `run_precompute.sh --calibrate`
+  first. Earlier: v2.5.16 (censored episodes),
   v2.5.20 (the move to `figures_gui/`), v2.5.24 (`mt_seeded_fix`: seeded
   infections are not transmissions), v2.5.25 (`prom_peak_fix`: the
   prominence bar is a fraction of each peak's own height) and v2.6.1 (the
@@ -55,7 +76,9 @@ it invalidates output produced before it.
   N/N` while the same run separately lists it as a skip. The count and the skip
   line disagree about the same seed.
 
-- **Packing an experiment destroys its Slurm logs.**
+- [x] **Packing an experiment destroys its Slurm logs.** Resolved v2.6.10:
+  `slurm/` is archived with the rest and deleted from the source only after
+  its archive verifies. Was:
   `scripts/package_simplicity_data.sh:115` runs `rm -rf "$folder/slurm"` on the
   caller's real directories unless `SIMPLICITY_KEEP_SLURM_LOGS=1`. Documented in
   the file's header and presumably intended, but it means the export step is

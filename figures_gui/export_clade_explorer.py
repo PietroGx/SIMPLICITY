@@ -124,11 +124,14 @@ def _export_seed(job):
     # ---- frequency, downsampled and quantised -----------------------------
     try:
         lf = om.read_lineage_frequency(ssod)
+        all_t = np.unique(lf["Time_sampling"].to_numpy(float))
+        pick = sample_index(len(all_t))
+        # only the kept samples are pivoted: the dense frame is times x lineages
+        lf = lf[lf["Time_sampling"].isin(all_t[pick])]
         F = lf.pivot(index="Time_sampling", columns="Lineage_name",
                      values="Frequency_at_t").sort_index()
-        all_t = F.index.to_numpy(float)
-        pick = sample_index(len(all_t))
-        F = F.iloc[pick]
+        if len(F) != len(pick):
+            raise ValueError(f"{len(F)} sample times kept, expected {len(pick)}")
         times = np.clip(all_t[pick], 0, 65535).astype(np.uint16)
         F = F.reindex(columns=names).fillna(0.0)
         M = np.clip(F.to_numpy(float), 0, 1)
@@ -147,8 +150,9 @@ def _export_seed(job):
 
     # ---- infected hosts at the same samples, and the burn-in day ----------
     try:
-        ninf = infected_at(om.read_simulation_trajectory(ssod), all_t[pick])
-        phi = pre.phi_day(ssod)
+        traj = om.read_simulation_trajectory(ssod)
+        ninf = infected_at(traj, all_t[pick])
+        phi = pre.phi_of(traj)
         end = float(om.read_final_time(ssod))
     except Exception as exc:
         return tag, 0, f"trajectory failed: {exc}", None
@@ -204,7 +208,7 @@ if __name__ == "__main__":
             if i % 25 == 0 or i == len(jobs):
                 print(f"[export]   {i}/{len(jobs)}  {total/1e6:.1f} MB", flush=True)
 
-    meta = scenario_meta(a.exp_name)
+    meta = scenario_meta(a.exp_name, a.stamp)
     with open(os.path.join(a.out, "index.json"), "w") as f:
         json.dump({"exp_name": a.exp_name, "stamp": a.stamp,
                    "thresholds": THRESHOLDS, "n_times": N_TIMES,
@@ -217,4 +221,6 @@ if __name__ == "__main__":
     for t, e in failed[:10]:
         print(f"[export][warn] {t}: {e}")
     if failed:
-        print(f"[export][warn] {len(failed)} failed")
+        print(f"[export][warn] {len(failed)} of {len(jobs)} seeds failed; index.json lists the rest")
+    if failed or not index:
+        sys.exit(1)

@@ -1,6 +1,6 @@
 """Figure 1 for the studio, read back off the pipeline's own axes.
 
-    python figures_gui/fig1.py build --stamp 2 [--exp-name NAME] --store <experiment store>
+    python figures_gui/fig1.py build --stamp 2 [--exp-name NAME] --store <experiment root>
 
 Runs figures_gui/prep/fig1_save.build_figure_1 with savefig suppressed and
 records what each fig1_plots painter was handed and drew: the frames, the axis
@@ -9,7 +9,8 @@ here re-derives a clock, a fit or a density. The clock fits are recomputed with
 fig1_plots._through_origin only to keep full precision, and the build stops if
 they differ from the lines and annotations the pipeline drew.
 
-Writes <store>/fig1/fig1.json and <store>/fig1/index.json; `load(store)` reads
+Writes <root>/fig1/fig1.json and <root>/fig1/index.json, <root> being
+layout.root_dir (never <root>/exploration, which is packed); `load(root)` reads
 them for /api/fig1, stale when the code or the real-world inputs differ from
 the build's. Built locally only: the inputs include patient data that is not on
 the cluster, and fig1/ is never packed (layout.SECTIONS).
@@ -360,9 +361,11 @@ def main():
     b = sub.add_parser("build")
     b.add_argument("--stamp", required=True)
     b.add_argument("--exp-name", default="impact_long_shedders")
-    b.add_argument("--store", required=True, help="the experiment's store, sweep.store_dir")
+    b.add_argument("--store", required=True,
+                   help="the experiment's root, layout.root_dir (not its exploration/ store)")
     a = ap.parse_args()
-    build(a.stamp, a.exp_name, a.store)
+    import layout
+    build(a.stamp, a.exp_name, layout.root_of(a.store))
     return 0
 
 

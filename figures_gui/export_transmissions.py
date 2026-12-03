@@ -176,7 +176,7 @@ def main():
                 print(f"[tx] {i}/{len(jobs)}", flush=True)
 
     try:
-        meta = scenario_meta(a.exp_name)
+        meta = scenario_meta(a.exp_name, a.exp_num)
     except Exception as exc:
         print(f"[tx] scenario_meta unavailable: {exc}")
         meta = {}

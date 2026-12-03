@@ -5,6 +5,221 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.10 — 2026-12-03 — pietro gerletti
+
+### NSR range finder: zoom mode, per-pass plots, and a fix that made it run at all
+
+- **Broken since v2.5.0:** tests/test_nsr_range_finder.py never declared its
+  outputs, so `dm.skipped_outputs()` (called from simplicity/population.py)
+  raised in every simulation and every node read as "no output". It now calls
+  `set_calibration_output_env()`, as cal_1 and cal_2 do. No range-finder result
+  from v2.5.0 on can be trusted.
+- **`--zoom`:** pass 1 probes a wide range (`--wide-orders`, default 3 orders of
+  magnitude) with few seeds; each next pass probes around the bracketing pair,
+  widened by one node spacing; no bracket shifts the window by its width;
+  stops when a bracket within one order of magnitude is confirmed by the
+  previous pass, or at `--max-passes` (3). Recommends exactly one order of
+  magnitude centred on the final bracket, clipped away from starved or
+  saturated nodes, as `cal_1.nsr_long` / `cal_2.nsr_std` ready for the
+  settings tool; one cal_1 range covers every cohort, with a warning when it
+  spans more than one order. Logic in pure functions, tested by
+  tests/test_nsr_range_zoom_logic.py.
+- **Mirrors the stages:** `--settings` activates the settings file before the
+  config is imported; probes run at each stage's own population (no
+  overrides by default), targets, consensus and memory come from the file,
+  `--final-time` now reaches stage 1, the walltime env is set before the
+  builders. OSR <= 0 is kept as a measurement (dropping it made low nodes
+  look starved).
+- **Per-pass plots:** one figure per stage and group, one panel per pass:
+  every seed's OSR (gated-out seeds hollow), node means, starved/saturated
+  nodes, the probed window, the bracket, the target, and the pipeline's own
+  fit (`probe_fit`: the same calls as cal_1's and cal_2's fits) with its
+  crossing; the final range on the last panel; population in the title.
+  Zipped with the recap and the per-pass CSV. One-pass mode's fit now drops
+  OSR < 1e-9 before fitting, as the stages do.
+
+### cal_1 can seed its own number of infections
+
+- New optional settings key `cal_1.infected_individuals_at_start`. Null or
+  absent (every existing file): cal_1 seeds the population's
+  `infected_individuals_at_start`, as before. Set: cal_1 alone seeds that many
+  (all long shedders); cal_2 and the experiment keep the population's.
+  Population size stays shared.
+- `experiment_settings.py`: optional key, validated as an integer >= 1 and
+  below `population_size`. `impact_long_shedders_config.py`:
+  `CAL1_INFECTED_AT_START` feeds `CAL1_ISOLATED_FIXED_PARAMS`.
+- Settings tool: "Infected at start" field in the cal_1 card (empty = the
+  Population value); a warning when it differs from the population's, since
+  NSR_long is then calibrated in a different population from the one the
+  experiment runs.
+### Settings tool layout
+
+- The Scenarios box folds, closed by default; its header lists the scenario
+  names, and it opens by itself when the check flags one of its fields.
+- New box "R switch and long-shedder onset": the population R switch
+  (`R_after_switch`, `R_switch_threshold`, moved out of Population) and a
+  per-scenario table of `long_shedder_onset`, `R_long_after_switch`,
+  `R_long_switch_threshold` (moved out of the Scenarios table; control rows
+  disabled). No change to the file format.
+
+- `tests/test_experiment_settings.py`: `test_cal1_seeding` (absent -> 90/90/90,
+  set -> 40 for cal_1 only; 0, N and 2.5 refused).
+
+### The switch thresholds renamed
+
+- `R_switch_infections` -> `R_switch_threshold`, `R_long_switch_infections` ->
+  `R_long_switch_threshold`, everywhere: `simplicity/`, the pipeline, the
+  settings tool, the tests and `scripts/experiments_settings/Test_R_switch.json`
+  (keys only). Folder abbreviations unchanged (`Rsw`, `Rlsw`). No settings
+  file or frozen table with the old names was ever committed besides v2.6.9's
+  own; a file using them is now refused as an unknown key. The v2.6.9 entry
+  below keeps the old names.
+
+### Long-shedder onset at the R switch
+
+- New per-scenario boolean `long_shedder_onset_at_switch` (default false,
+  optional, folder abbreviation `LSsw`; false adds nothing to a folder name).
+  True: the long-shedder onset happens when cumulative infections first reach
+  `R_switch_threshold` instead of on a day. Same step as the day onset
+  (`Population._assign_long_shedders`), triggered in the same place,
+  `Population.update_time`: the pass right after the infection that reaches
+  the threshold, before any further event, which is the pass on which the new
+  beta takes effect. Hosts are created all standard; the threshold infection
+  itself is standard. `Population` takes it as `onset_threshold`.
+- Refused unless `long_shedders_ratio` > 0, `R_switch_threshold` is set and
+  `long_shedder_onset` is 0; false for a control
+  (`settings_manager.check_switch_and_onset`, now also called by
+  `create_population`, and `experiment_settings.validate`).
+- Pipeline: `derive_scenario_params`, a sixth optional frozen-table column
+  (absent, empty or False -> off), `build_exp_scenario_settings` (the key only
+  when true), `impact_long_shedders_exp.describe`. cal_1 untouched.
+- Settings tool: an "Onset at R switch" checkbox column in the per-scenario
+  switch table; ticking it sets and disables that row's onset day; disabled
+  for control. A warning when it is on and `R_switch_threshold` is not above
+  the seeded infections (the onset is immediate and the seeds stay standard).
+  "Long shedders at start" shows 0 under it.
+- `tests/test_r_switch_onset.py`: a fourth simulation with the toggle, and
+  quick checks of the trigger; `tests/test_experiment_settings.py`: the
+  refusals and the builders.
+
+### Post-experiment processing and packing, review fixes
+
+- `figures_gui/layout.py` prune: the age rule (a cache older than the oldest
+  current build is deleted) applies only to the tags that read a build
+  (`READS_BUILDS`: p1, p1c, p1h, p3, p3b, episodes, across). `_explore`, `p2`
+  and `daily` are keyed on the code and never read a build, and are written
+  before the grid (prepare.py --local; run_precompute.sh's explore shards have
+  no dependency on it), so pack_cache.sh's prune deleted all of them before
+  packing and the studio's prune deleted them again after unpack.
+- Figure 1 never packed: `layout.section_files` skips, and `unpack` refuses, any
+  path with a `fig1` component. `fig1.py --store` is the experiment root
+  (`layout.root_dir`), not `sweep.store_dir` as its help said, and is passed
+  through `layout.root_of`. fig1.py's own hash changes: the local Figure 1
+  rebuilds when its tab is opened.
+- `scripts/package_simplicity_data.sh`: exits 1 on any failure (sbatch, tar,
+  verification); verification decompresses each part in full and compares its
+  member count with the source's entry list (it was `pixz -l`, the index only,
+  and exited 0 on failure). A directory over the part size
+  (`SIMPLICITY_PACK_PART_BYTES`, default 1 GiB) is split across parts that each
+  extract on their own. `slurm/` is archived and deleted from the source only
+  after its archive verified (it was deleted first). Refuses a selection holding
+  `patient_global_clock.csv`, `fig1/`, `fig1.png`, `Figure_1_*` or `storyline/`.
+  --slurm: absolute script and log paths. Warns about older parts left under
+  the same name.
+- `scripts/reconstruct_simplicity_data.sh`: pipefail; verifies every member of
+  each archive (`tar -tf`) is on disk instead of sizing every Data/ directory;
+  takes a set name, tag or archive paths, and refuses archives from several sets
+  unless `--all`. Exits 1 on failure. `--slurm` extras now go as `--sbatch "..."`.
+- `scripts/archive_paper_runs.sh`: drops `patient_global_clock.csv`, every
+  `fig1/`, `Figure_1_*` and `figures/storyline/` from its staging.
+- argmax runs: `run_export_dirs` names the calibration experiment
+  (`calibration_dir`, the bare `impact_long_shedders_#S` cal_1 and cal_2 write)
+  as well as the production one, and `write_artifacts_archive` reads both fits
+  there; an argmax run packed neither. The archive tag is `exp_name(mode)`. The
+  pipeline's "pack it by hand" line carries `SIMPLICITY_KEEP_SLURM_LOGS`.
+- `figures_gui/run_precompute.sh`: the gate counts finished seeds (readable
+  `final_time.csv`) among the first `--seeds` directories, the ones compute.py
+  reads, and names the unfinished ones. `pack_cache.sh`: when every missing
+  build is short-runs it says the seeds are unfinished or unreadable instead of
+  recommending `--resubmit`; the runs/ check tests `runs/index.json`.
+- `figures_gui/export_clade_explorer.py` exits 1 when a seed fails (it exited
+  0), and slurm_runs.sh says so. It pivots only the 120 kept sample times, and
+  reads simulation_trajectory once (`burnin.phi_of`). Output byte-identical
+  (checked on a tiny run, also with 7 and 33 kept times).
+- `figures_gui/prepare.py --local`: a failed check blocks every step, as under
+  --slurm (`--skip check` to go on).
+- `simplicity/output_manager.save_sequencing_dataset` no longer catches every
+  exception: a failure stops the seed before `save_final_time`, so it no longer
+  looks complete without `sequencing_data_regression.csv`. Outputs of a
+  successful seed are byte-identical to HEAD's (tiny run).
+- `figures_gui/prep/_scenarios.scenario_meta(exp_name, stamp)` reads the run's
+  `setup_data/experiment_settings.json`, else warns and uses the active file.
+  Passed by export_clade_explorer.py, compute.py and export_transmissions.py
+  (below).
+- `.gitignore`: `**/patient_global_clock.csv`, and `/*/**/Data/` (a Data/ below
+  the root); no tracked file becomes ignored.
+- Tests: `figures_gui/test_layout_pack.py` (caches that never read a build
+  survive; fig1 inside a section skipped and refused);
+  `tests/test_export_packaging.py` (fixture has code_version.json and the fits
+  in the calibration directory; new `test_packer_checks`: unreadable file,
+  patient/fig1 refusal, split + reconstruct round trip, corrupt part, --slurm);
+  `tests/test_consensus_pipelines.py` passes `--pack-results` and logs to its
+  scratch Data/.
+
+### Clade grid: one task per (k, m_T) group
+
+Clustering depends only on (k, m_T); the smoothing window and the prominence
+change only the episodes. The 168-build array clustered each of the 21
+partitions 8 times, re-reading every run each time.
+
+- `figures_gui/compute.py --pairs W:P,...`: one build per pair from a single
+  read and clustering of each run (`_one` returns a record per pair; the
+  episode loop is `_episodes`). A scenario's files are written as soon as its
+  last run returns, so the parent holds only the scenarios in flight. Without
+  --pairs, one build from --win/--prom as before (server.py, prepare.py).
+- `figures_gui/sweep.py`: `groups()` (21, order k x m_T; group of build i is
+  i // 8), `--groups`, `--group N` (the unfinished builds of group N, one
+  compute.py call), `--missing-groups`; `--status` lines name the group; a
+  plain sweep runs one compute.py per group. `--list`, `--only`, `--missing`
+  and `done()`/`state()` are unchanged and still per build.
+- `figures_gui/slurm_precompute.sh`: `--array=0-20`, one group per task,
+  `--time=03:00:00` (was 1 h for one build; on the fixture a group cost 1.15x
+  one build). Failure and timing records are `failed/group_<IDX>.txt` and
+  `timings/group_<IDX>.txt`, so files from the per-build array are not read
+  as groups.
+- `figures_gui/run_precompute.sh`: submits groups (full range, or
+  `--missing-groups` under --resubmit); reports builds and tasks to run; the
+  rate averages `timings/group_*.txt`; --calibrate times one group.
+  `pack_cache.sh` still gates on builds (`--missing`) and prints the group
+  indices for a hand resubmit.
+- Verified on a tiny fixture (5 scenarios x 3 seeds, N=400, 400 days): all 168
+  builds byte-identical to HEAD's sweep.py + compute.py, every file, apart from
+  the build hash in directory names and index.json. Same for a
+  `--missing-groups` + `--group` resubmit of two deleted builds. Fixture wall
+  time, whole grid, --procs 2: 786 s old, 100 s new (7.9x). Per group, one
+  `_one` with 8 pairs cost 1.14x one pair (k=5, m_T=0), so a task is about one
+  build. Memory, an estimate: the largest local N=10000 build (k=5, m_T=0,
+  250 runs) is 278-332 MB of JSON, about 190 MB of it clades shared by the 8
+  builds; a group holds ~1 GB of JSON in all, the parent only the scenarios in
+  flight (~0.5-1 GB of objects at the measured 2.7x), the workers as before.
+  `--mem=16G` kept.
+
+### Build and tx metadata from the run's recorded settings
+
+- `figures_gui/compute.py` and `figures_gui/export_transmissions.py` pass the
+  stamp to `scenario_meta`, so a build's and the tx table's `meta` (durations,
+  ratios; `panels._prev`/`_dur`) come from the run's
+  `setup_data/experiment_settings.json`; a run without one warns and uses the
+  active file. compute.py prints why when `scenario_meta` fails (it wrote an
+  empty `meta` silently). BACKLOG to-do closed.
+- **Both change hashes.** The build hash moves (`eccccec8da18` -> `467b1d5707e2`) and the tx table's
+  stamp moves: every clade build, the tx table and everything warmed from them
+  must be redone (`prepare.py --stamp S --slurm --pack` on the HPC).
+- `figures_gui/web/tab_method.js`: compute.py line references moved with the
+  file.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.9 — 2026-12-03 — pietro gerletti
 
 Two new simulation features: the R switch and the long-shedder onset

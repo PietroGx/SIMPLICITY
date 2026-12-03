@@ -1,5 +1,6 @@
-"""layout.py keeps sets apart: prune drops stale builds, caches and stray
-sections; pack leaves one set in its folder; unpack checks the manifest and
+"""layout.py keeps sets apart: prune drops stale builds, build-reading caches
+older than the builds and stray sections, and keeps the caches that never read a
+build however old; pack leaves one set in its folder; unpack checks the manifest and
 replaces each section whole, refusing bad copies, a foreign hash or paths
 outside <tag>/<section>/. Runs on a throwaway store, never on Data/.
 
@@ -41,6 +42,12 @@ def store(base):
     put(f"{r}/exploration/cache/_explore/old.json", age=500)
     put(f"{r}/exploration/runs/seed.json")
     put(f"{r}/fig3/cache/p2_a.json", age=10)
+    put(f"{r}/fig3/cache/p2_old.json", age=500)
+    put(f"{r}/fig4/cache/p1_old.json", age=500)
+    put(f"{r}/fig4/cache/p1_new.json", age=10)
+    put(f"{r}/exploration/cache/_panels/daily_old.json", age=500)
+    put(f"{r}/exploration/cache/_panels/across_old.json", age=500)
+    put(f"{r}/exploration/fig1/leak.json")
     put(f"{r}/supplementary/S1/cache/x.json")
     put(f"{r}/fig1/fig1.json", '{"local": true}')
     return r
@@ -71,8 +78,12 @@ def main():
         layout.prune(os.path.join(root, "exploration"), True, [])
         t = tree(root)
         check(not any("oldhash" in p for p in t), "build at another hash deleted")
-        check("exploration/cache/_explore/old.json" not in t, "cache older than the builds deleted")
-        check("exploration/cache/_explore/new.json" in t and "fig3/cache/p2_a.json" in t, "current caches kept")
+        check("fig4/cache/p1_old.json" not in t and "exploration/cache/_panels/across_old.json" not in t,
+              "build-reading cache older than the builds deleted")
+        check("fig4/cache/p1_new.json" in t and "fig3/cache/p2_a.json" in t, "current caches kept")
+        check({"exploration/cache/_explore/old.json", "exploration/cache/_explore/new.json",
+               "fig3/cache/p2_old.json", "exploration/cache/_panels/daily_old.json"} <= set(t),
+              "caches that never read a build kept, written before it or not (_explore, p2, daily)")
         check(not os.path.exists(f"{root}/supplementary"), "stray section deleted")
         check("fig1/fig1.json" in t, "local fig1 kept")
         layout._code_hash = lambda: "otherhash999"
@@ -91,7 +102,9 @@ def main():
         left = sorted(os.listdir(dest))
         check(len(gone) == 2 and all("oldhash" not in n for n in left), "older set deleted")
         check(not any("fig1" in n for n in left), "fig1 never packed")
-        check({s for s, _, _ in made} == {"exploration", "fig3"}, "sections packed: exploration, fig3")
+        check({s for s, _, _ in made} == {"exploration", "fig3", "fig4"}, "sections packed: exploration, fig3, fig4")
+        with tarfile.open(next(p for s, p, _ in made if s == "exploration")) as t:
+            check(not any("fig1" in m.split("/") for m in t.getnames()), "a fig1/ inside a section skipped")
 
         print("unpack")
         r2 = os.path.join(base2, TAG)
@@ -101,7 +114,7 @@ def main():
         put(f"{r2}/supplementary/x.json")
         put(f"{r2}/fig1/fig1.json", '{"mine": true}')
         root2, _, log = layout.unpack(mf, base2)
-        exp = sorted(p for p in tree(root) if not p.startswith("fig1/"))
+        exp = sorted(p for p in tree(root) if "fig1" not in p.split("/"))
         got = tree(root2)
         check(sorted(p for p in got if not p.startswith("fig1/")) == exp, "store equals what was packed")
         check(open(f"{r2}/fig1/fig1.json").read() == '{"mine": true}', "local fig1 untouched")
@@ -135,6 +148,18 @@ def main():
         msg = refused(lambda: layout.unpack(mf, base2))
         check(msg and "outside" in msg and tree(root2) == before
               and not os.path.exists(os.path.join(base2, "escape.json")), "path outside the tag refused")
+
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as t:
+            ti = tarfile.TarInfo(f"{TAG}/fig3/fig1/fig1.json"); ti.size = 2
+            t.addfile(ti, io.BytesIO(b"{}"))
+        open(arch, "wb").write(buf.getvalue())
+        lines = [l if "_fig3_" not in l else
+                 f"  {os.path.basename(arch)}  0.0 MB  {1:6d} files  sha256 {layout._sha256(arch)}"
+                 for l in open(mf).read().splitlines()]
+        open(mf, "w").write("\n".join(lines) + "\n")
+        msg = refused(lambda: layout.unpack(mf, base2))
+        check(msg and "fig1" in msg and tree(root2) == before, "a fig1/ inside an archive refused")
     finally:
         shutil.rmtree(top, ignore_errors=True)
     print(f"\n{ok} passed, {fail} failed")

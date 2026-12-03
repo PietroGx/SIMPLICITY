@@ -36,6 +36,9 @@ LOCAL = ("fig1",)
 # panel-cache tag -> the figure it serves; tags not listed serve the exploration tabs
 MEMO_HOME = {"p1": "fig4", "p1c": "fig4", "p1h": "fig4",
              "p2": "fig3", "p3": "fig5", "p3b": "fig5"}
+# panel-cache tags that read a clade build (panels.MEMO_DEPS); only these can be
+# older than the build they read. _explore, p2 and daily never read one.
+READS_BUILDS = ("p1", "p1c", "p1h", "p3", "p3b", "episodes", "across")
 LIMIT = 1_000_000_000
 
 
@@ -139,11 +142,13 @@ def route_memos(store, apply, log):
 
 
 def prune(store, apply, log):
-    """Builds at another code hash, and caches older than the oldest current build.
+    """Builds at another code hash, and build-reading caches older than the oldest
+    current build.
 
     A cache is keyed on the code that made it, so a stale one is never served;
-    this is about disk, not correctness. A cache written before the first
-    current build existed cannot have read one.
+    this is about disk, not correctness. A READS_BUILDS cache written before the
+    first current build existed cannot have read one; the others (_explore, p2,
+    daily) are often written first and are kept.
     """
     h = _code_hash()
     cache = os.path.join(store, "cache")
@@ -173,9 +178,9 @@ def prune(store, apply, log):
             if apply:
                 shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     t0 = min(os.path.getmtime(f) for f in cur) if cur else float("inf")
-    for d in memo_dirs(store) + [os.path.join(cache, "_explore")]:
-        old = [f for f in os.listdir(d) if os.path.getmtime(os.path.join(d, f)) < t0] \
-            if os.path.isdir(d) else []
+    for d in memo_dirs(store):
+        old = [f for f in os.listdir(d) if _tag(f) in READS_BUILDS
+               and os.path.getmtime(os.path.join(d, f)) < t0] if os.path.isdir(d) else []
         if old:
             freed += sum(os.path.getsize(os.path.join(d, f)) for f in old)
             log.append(f"delete {len(old)} caches in {d}  "
@@ -220,13 +225,18 @@ def section_files(root, section, h):
     base = os.path.dirname(root)
     out = []
     for d, dirs, fs in os.walk(top):
+        for n in [n for n in dirs if n in LOCAL]:
+            print(f"[pack] WARNING: skipped {os.path.join(d, n)}: {n}/ is never packed", file=sys.stderr)
+            dirs.remove(n)
         if section == EXPLORATION and os.path.dirname(d) == top and os.path.basename(d) == "cache":
             dirs[:] = sorted(n for n in dirs if n.startswith("_") or n.endswith("__" + h))
             fs = []
         else:
             dirs.sort()
         for f in sorted(fs):
-            if not f.endswith(".tmp"):
+            if f in LOCAL:
+                print(f"[pack] WARNING: skipped {os.path.join(d, f)}: never packed", file=sys.stderr)
+            elif not f.endswith(".tmp"):
                 p = os.path.join(d, f)
                 out.append((p, os.path.relpath(p, base)))
     return out
@@ -375,7 +385,7 @@ def unpack(mpath, base, force=False):
                 for m in ms:
                     parts = m.name.split("/")
                     if len(parts) < 3 or parts[0] != tag or parts[1] not in SECTIONS \
-                            or ".." in parts or not m.isreg():
+                            or ".." in parts or set(parts) & set(LOCAL) or not m.isreg():
                         raise SystemExit(f"[unpack] REFUSING, nothing changed: {f} holds "
                                          f"{m.name!r}, outside {tag}/<section>/")
                     packed.add(parts[1])

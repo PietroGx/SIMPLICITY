@@ -56,9 +56,10 @@ SCENARIO_KEYS = ("name", "inf_duration_long", "long_shedders_ratio", "R_long",
 RANGE_KEYS = ("min", "max", "steps")
 # Keys a file may leave out, with the value an absent key means. Files written
 # before they existed load unchanged; with_defaults fills them in.
-OPTIONAL = {"population": {"R_after_switch": None, "R_switch_infections": None}}
+OPTIONAL = {"population": {"R_after_switch": None, "R_switch_threshold": None},
+            "cal_1": {"infected_individuals_at_start": None}}
 SCENARIO_OPTIONAL = {"long_shedder_onset": 0.0, "R_long_after_switch": None,
-                     "R_long_switch_infections": None}
+                     "R_long_switch_threshold": None, "long_shedder_onset_at_switch": False}
 _NAME = re.compile(r"^[A-Za-z0-9]+(_[A-Za-z0-9]+)*$")
 _MEM = re.compile(r"^[1-9][0-9]*[KMGT]?$")
 _TIME = re.compile(r"^([0-9]+-)?[0-9]{1,2}(:[0-9]{2}){0,2}$")
@@ -138,7 +139,7 @@ def validate(s):
         num(p["R"], "population.R", 0)
         num(p["IH_virus_emergence_rate"], "population.IH_virus_emergence_rate", 0)
         num(p["final_time"], "population.final_time", 0, integer=True)
-        switch(p, "R_after_switch", "R_switch_infections", "population")
+        switch(p, "R_after_switch", "R_switch_threshold", "population")
 
     sc = s.get("scenarios")
     if not isinstance(sc, list) or not sc:
@@ -160,9 +161,16 @@ def validate(s):
                 continue
             num(x["susceptibility_long"], f"{where}.susceptibility_long", 0)
             onset = x.get("long_shedder_onset", 0.0)
+            at_switch = x.get("long_shedder_onset_at_switch", False)
+            if not isinstance(at_switch, bool):
+                errs.append(f"{where}.long_shedder_onset_at_switch: true or false, got {at_switch!r}")
+                at_switch = False
             if x["long_shedders_ratio"] == 0:
+                if at_switch:
+                    errs.append(f"{where}: long_shedder_onset_at_switch must be false when "
+                                f"long_shedders_ratio is 0")
                 for k in ("inf_duration_long", "R_long", "R_long_after_switch",
-                          "R_long_switch_infections"):
+                          "R_long_switch_threshold"):
                     if x.get(k) is not None:
                         errs.append(f"{where}: {k} must be null when long_shedders_ratio is 0")
                 if onset != 0:
@@ -171,14 +179,26 @@ def validate(s):
                 num(x["inf_duration_long"], f"{where}.inf_duration_long", 0)
                 num(x["R_long"], f"{where}.R_long", 0)
                 num(onset, f"{where}.long_shedder_onset", 0, strict=False)
-                switch(x, "R_long_after_switch", "R_long_switch_infections", where)
+                switch(x, "R_long_after_switch", "R_long_switch_threshold", where)
+                if at_switch and onset != 0:
+                    errs.append(f"{where}.long_shedder_onset: must be 0 with "
+                                f"long_shedder_onset_at_switch (the day is unused)")
+                if at_switch and not (isinstance(p, dict) and p.get("R_switch_threshold") is not None):
+                    errs.append(f"{where}.long_shedder_onset_at_switch: needs "
+                                f"population.R_switch_threshold set")
         dup = sorted({n for n in names if names.count(n) > 1})
         if dup:
             errs.append(f"scenarios: duplicate names {dup}")
 
     c1 = s.get("cal_1")
-    if obj(c1, KEYS["cal_1"], "cal_1"):
+    if obj(c1, KEYS["cal_1"], "cal_1", OPTIONAL["cal_1"]):
         num(c1["R"], "cal_1.R", 0)
+        i0 = c1.get("infected_individuals_at_start")
+        if i0 is not None and num(i0, "cal_1.infected_individuals_at_start", 1,
+                                  integer=True, strict=False) \
+                and isinstance(p, dict) and _is_int(p.get("population_size")) \
+                and i0 >= p["population_size"]:
+            errs.append("cal_1.infected_individuals_at_start must be below population.population_size")
         num(c1["final_time"], "cal_1.final_time", 0, integer=True)
         num(c1["min_cycles"], "cal_1.min_cycles", 1, integer=True, strict=False)
         nsr_range(c1["nsr_long"], "cal_1.nsr_long")

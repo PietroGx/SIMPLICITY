@@ -13,7 +13,9 @@ a0 <= B, Extrande's bound.
 Onset: no host infected before long_shedder_onset is a long shedder; right
 after the step the susceptibles hold exactly round(n x ratio) long shedders;
 the share among infections after it is long_shedders_ratio within its
-binomial interval.
+binomial interval. The same with long_shedder_onset_at_switch, where the step
+must fire once, on the pass right after the infection that brings cumulative
+infections to R_switch_threshold, the pass on which the new beta takes effect.
 
 --data-dir supplies reference.txt and any precomputed_A_exponentials_*.pkl
 (default: this checkout's Data/), copied into
@@ -81,12 +83,14 @@ BASE = dict(sm._STANDARD_VALUES_DEFAULTS, population_size=1000,
             IH_virus_emergence_rate=0.1, nucleotide_substitution_rate=1e-4,
             nucleotide_substitution_rate_long=1e-3, max_runtime=3000, t_0=0)
 SWITCH = dict(BASE, seed=11, R=1.5, R_long=1.5, long_shedders_ratio=0.3,
-              tau_3_long=60.0, R_after_switch=2.5, R_switch_infections=300,
-              R_long_after_switch=4.5, R_long_switch_infections=600)
-CONTROL = dict(SWITCH, R_switch_infections=10 ** 9, R_long_switch_infections=10 ** 9)
+              tau_3_long=60.0, R_after_switch=2.5, R_switch_threshold=300,
+              R_long_after_switch=4.5, R_long_switch_threshold=600)
+CONTROL = dict(SWITCH, R_switch_threshold=10 ** 9, R_long_switch_threshold=10 ** 9)
 SPLIT = {'standard': 300, 'long_shedder': 600}
 ONSET = dict(BASE, seed=12, R=1.3, R_long=1.3, long_shedders_ratio=0.2,
              tau_3_long=60.0, long_shedder_onset=40.0)
+AT_SWITCH = dict(BASE, seed=13, R=1.5, R_long=1.5, R_after_switch=1.04, R_switch_threshold=300,
+                 long_shedders_ratio=0.2, tau_3_long=60.0, long_shedder_onset_at_switch=True)
 
 
 def tau_inf(p, kind):
@@ -102,7 +106,7 @@ def simulate(args):
 
     last = {}
     stats = dict(reactions=0, max_a0_over_B=0.0, switch=[], onset=None,
-                 events={}, days={})
+                 events={}, days={}, passes=0, onsets=0)
     orig_prop = SIDR.SIDR_propensities
 
     def propensities(population, *a):
@@ -122,6 +126,7 @@ def simulate(args):
                         ('long_shedder', self.infectious_long)):
             key = (kind, regime(self, kind))
             stats['days'][key] = stats['days'].get(key, 0.0) + n * dt
+        stats['passes'] += 1
         orig_update_time(self, t)
     pop.Population.update_time = update_time
 
@@ -129,11 +134,13 @@ def simulate(args):
 
     def assign(self):
         orig_assign(self)
+        stats['onsets'] += 1
         ind = self.individuals
         sus, res = sorted(self.susceptibles_i), sorted(self.reservoir_i)
         ever = [i for i, x in ind.items() if x['state'] != 'susceptible']
         stats['onset'] = dict(
-            time=self.time, n_sus=len(sus),
+            time=self.time, n_sus=len(sus), pass_=stats['passes'],
+            cumulative=self.cumulative_infections,
             n_long_sus=sum(ind[i]['type'] == 'long_shedder' for i in sus),
             n_res=len(res), n_long_res=sum(ind[i]['type'] == 'long_shedder' for i in res),
             ever_infected=len(ever),
@@ -163,7 +170,8 @@ def simulate(args):
             after = betas(population)
             if after != before:
                 stats['switch'].append(dict(time=population.time, before=before, after=after,
-                                            cumulative=population.cumulative_infections))
+                                            cumulative=population.cumulative_infections,
+                                            pass_=stats['passes']))
             return rid
         h['reaction_step'] = reaction_step
         return h
@@ -193,9 +201,9 @@ def report_switch(stats, params, label, expect_jump):
     check(f'{label}: a0 <= B on every reaction ({stats["reactions"]} reactions)',
           stats['max_a0_over_B'] <= 1 + 1e-12, f"max a0/B = {stats['max_a0_over_B']:.4f}")
     hosts = stats['hosts']
-    for kind, R, R2, sw in (('standard', 'R', 'R_after_switch', 'R_switch_infections'),
+    for kind, R, R2, sw in (('standard', 'R', 'R_after_switch', 'R_switch_threshold'),
                             ('long_shedder', 'R_long', 'R_long_after_switch',
-                             'R_long_switch_infections')):
+                             'R_long_switch_threshold')):
         tau = tau_inf(params, kind)
         cis = {}
         for reg in ('before', 'after'):
@@ -223,23 +231,42 @@ def report_switch(stats, params, label, expect_jump):
         sw = stats['switch']
         got = [(s['cumulative'], s['before'], s['after']) for s in sw]
         print(f"     switches: {[(round(s['time'], 3), s['cumulative']) for s in sw]}")
-        check(f'{label}: beta_standard switched once, at R_switch_infections',
+        check(f'{label}: beta_standard switched once, at R_switch_threshold',
               sum(1 for c, b, a in got if b[0] != a[0]) == 1
-              and any(c == params['R_switch_infections'] and b[0] != a[0] for c, b, a in got))
-        check(f'{label}: beta_long switched once, at R_long_switch_infections',
+              and any(c == params['R_switch_threshold'] and b[0] != a[0] for c, b, a in got))
+        check(f'{label}: beta_long switched once, at R_long_switch_threshold',
               sum(1 for c, b, a in got if b[1] != a[1]) == 1
-              and any(c == params['R_long_switch_infections'] and b[1] != a[1]
+              and any(c == params['R_long_switch_threshold'] and b[1] != a[1]
                       for c, b, a in got))
     else:
         check(f'{label}: no switch with the thresholds out of reach', not stats['switch'])
 
 
-def report_onset(stats, params):
-    print("\n-- long-shedder onset --")
+def report_onset(stats, params, at_switch=False):
+    print(f"\n-- long-shedder onset{' at the R switch' if at_switch else ''} --")
     o = stats['onset']
-    T, ratio = params['long_shedder_onset'], params['long_shedders_ratio']
-    check('the onset step ran once, at the first time >= long_shedder_onset',
-          o is not None and o['time'] >= T, f"t = {o and o['time']:.4f}")
+    ratio = params['long_shedders_ratio']
+    if at_switch:
+        sw = stats['switch'][0]
+        threshold = params['R_switch_threshold']
+        print(f"     beta switched at t = {sw['time']:.4f} (pass {sw['pass_']}, cumulative "
+              f"{sw['cumulative']}); onset step at t = {o['time']:.4f} (pass {o['pass_']}, "
+              f"cumulative {o['cumulative']})")
+        check('the onset step ran once', stats['onsets'] == 1, f"{stats['onsets']}")
+        check('on the pass right after the threshold infection, at the threshold count',
+              o['pass_'] == sw['pass_'] + 1 and o['cumulative'] == sw['cumulative'] == threshold)
+        before = lambda ti: ti <= sw['time']
+        hosts = sorted(stats['hosts'].values(), key=lambda h: h[1])
+        check('the first R_switch_threshold infections, seeds included, are all standard',
+              len([h for h in hosts if before(h[1])]) == threshold
+              and all(t == 'standard' for t, ti, _ in hosts if before(ti)),
+              f"{sum(before(ti) for _, ti, _ in hosts)} hosts up to the switch")
+    else:
+        T = params['long_shedder_onset']
+        check('the onset step ran once, at the first time >= long_shedder_onset',
+              o is not None and o['time'] >= T and stats['onsets'] == 1,
+              f"t = {o and o['time']:.4f}")
+        before = lambda ti: ti < T
     want = int(round(o['n_sus'] * ratio))
     check('susceptibles right after it: exactly round(n x ratio) long shedders',
           o['n_long_sus'] == want,
@@ -254,8 +281,8 @@ def report_onset(stats, params):
           and set(o['max_range_std']) <= set(range(1, 5)),
           f"{o['max_range_long']} / {o['max_range_std']}")
     hosts = stats['hosts'].values()
-    pre = [t for t, ti, _ in hosts if ti < T]
-    post = [t for t, ti, _ in hosts if ti >= T]
+    pre = [t for t, ti, _ in hosts if before(ti)]
+    post = [t for t, ti, _ in hosts if not before(ti)]
     check('every host infected before the onset is standard',
           all(t == 'standard' for t in pre), f"{len(pre)} hosts")
     n_long = sum(t == 'long_shedder' for t in post)
@@ -288,20 +315,28 @@ def quick_checks(data_dir):
           h0['betas'](Stub) == (BASE['R'] / tau_inf(BASE, 'standard'),
                                 BASE['R_long'] / tau_inf(BASE, 'long')))
     for bad, needle in ((dict(R_after_switch=2.0), 'set together'),
-                        (dict(R_long_switch_infections=5), 'set together'),
-                        (dict(R_after_switch=2.0, R_switch_infections=0.5), 'integer'),
-                        (dict(R_after_switch=-1.0, R_switch_infections=5), 'R_after_switch'),
-                        (dict(long_shedder_onset=-1.0), 'long_shedder_onset')):
+                        (dict(R_long_switch_threshold=5), 'set together'),
+                        (dict(R_after_switch=2.0, R_switch_threshold=0.5), 'integer'),
+                        (dict(R_after_switch=-1.0, R_switch_threshold=5), 'R_after_switch'),
+                        (dict(long_shedder_onset=-1.0), 'long_shedder_onset'),
+                        (dict(long_shedder_onset_at_switch=True, long_shedders_ratio=0.2),
+                         'needs R_switch_threshold'),
+                        (dict(AT_SWITCH, long_shedder_onset=5.0), 'needs long_shedder_onset 0'),
+                        (dict(AT_SWITCH, long_shedders_ratio=0.0), 'long_shedders_ratio > 0'),
+                        (dict(long_shedder_onset_at_switch=1), 'true or false')):
         try:
-            ex.get_helpers('immune_waning', dict(BASE, seed=0, **bad), None, None)
+            ex.get_helpers('immune_waning', {**BASE, 'seed': 0, **bad}, None, None)
             msg = ''
         except ValueError as exc:
             msg = str(exc)
-        check(f'refused at run start: {bad}', needle in msg)
+        check(f'refused at run start: {needle}', needle in msg)
     check('folder abbreviations', sm.generate_filename_from_params(dict(
-        R_after_switch=2.0, R_switch_infections=300, R_long_after_switch=1.0,
-        R_long_switch_infections=400, long_shedder_onset=30.0)),
-        'R2_2_Rsw_300_Rl2_1_Rlsw_400_LSon_30.json')
+        R_after_switch=2.0, R_switch_threshold=300, R_long_after_switch=1.0,
+        R_long_switch_threshold=400, long_shedder_onset=30.0, long_shedder_onset_at_switch=True)),
+        'LSsw_True_R2_2_Rsw_300_Rl2_1_Rlsw_400_LSon_30.json')
+    check('the toggle off adds nothing to the folder name',
+          sm.simulation_stem({'id': 0, 'parameters': dict(long_shedder_onset_at_switch=False)},
+                             sm._STANDARD_VALUES_DEFAULTS), 'sim_000__standard_values')
 
     small = dict(ONSET, population_size=200)
     p = pop.create_population(dict(small, seed=3))
@@ -328,16 +363,36 @@ def quick_checks(data_dir):
     check('cumulative_infections = infected + diagnosed + recovered, seeds included',
           p0.cumulative_infections == small['infected_individuals_at_start'])
 
+    small = dict(AT_SWITCH, population_size=200, R_switch_threshold=25)
+    p = pop.create_population(dict(small, seed=3))
+    check('onset at the switch: every host created standard',
+          {x['type'] for x in p.individuals.values()} == {'standard'})
+    p.update_time(50.0)
+    check('no step on any day while cumulative infections are below the threshold',
+          {x['type'] for x in p.individuals.values()} == {'standard'})
+    p.recovered += 5
+    p.update_time(50.1)
+    n_sus = len(p.susceptibles_i)
+    n_long = sum(p.individuals[i]['type'] == 'long_shedder' for i in p.susceptibles_i)
+    check('step once the count reaches the threshold: round(n x ratio) of susceptibles',
+          n_long == round(n_sus * small['long_shedders_ratio']), f"{n_long}/{n_sus}")
+    p = pop.create_population(dict(small, seed=3, R_switch_threshold=20))
+    p.update_time(0.01)
+    check('a threshold at or below the seeds: the step on the first pass, seeds standard',
+          any(x['type'] == 'long_shedder' for x in p.individuals.values())
+          and all(p.individuals[i]['type'] == 'standard' for i in p.infected_i))
+
 
 if __name__ == '__main__':
     quick_checks(DATA)
     if not ARGS.quick:
         jobs = [(SWITCH, DATA, 'switch', SPLIT), (CONTROL, DATA, 'control', SPLIT),
-                (ONSET, DATA, 'onset', SPLIT)]
+                (ONSET, DATA, 'onset', SPLIT), (AT_SWITCH, DATA, 'at_switch', SPLIT)]
         with ProcessPoolExecutor(max_workers=2, max_tasks_per_child=1) as pool:
             results = dict(pool.map(simulate, jobs))
         report_switch(results['switch'], SWITCH, 'switch', True)
         report_switch(results['control'], CONTROL, 'control', False)
         report_onset(results['onset'], ONSET)
+        report_onset(results['at_switch'], AT_SWITCH, at_switch=True)
     print('\nR SWITCH / ONSET PASSED' if not fails else f'\nFAILED: {fails}')
     raise SystemExit(1 if fails else 0)

@@ -97,6 +97,9 @@ def derive_tau_3_long(scenario, sp):
 # RESERVOIR_PER_CAPITA x N (simplicity/population.py), 300000 here.
 POPULATION_SIZE = SETTINGS["population"]["population_size"]
 INFECTED_AT_START = SETTINGS["population"]["infected_individuals_at_start"]
+# cal_1 may seed its own number of infections; null keeps the population's
+CAL1_INFECTED_AT_START = (SETTINGS["cal_1"]["infected_individuals_at_start"]
+                          or INFECTED_AT_START)
 R_STANDARD = SETTINGS["population"]["R"]
 
 
@@ -251,7 +254,7 @@ def derive_scenario_params(scenario, sp):
     is_long = ratio > 0.0
 
     r_long_2 = scenario.get("R_long_after_switch") if is_long else None
-    r_long_sw = scenario.get("R_long_switch_infections") if is_long else None
+    r_long_sw = scenario.get("R_long_switch_threshold") if is_long else None
     return {
         "scenario_name": name,
         "long_shedders_ratio": float(ratio),
@@ -259,8 +262,10 @@ def derive_scenario_params(scenario, sp):
         "tau_3_long": tau_3_long,
         "R_long": float(scenario["R_long"]) if is_long else 0.0,
         "R_long_after_switch": None if r_long_2 is None else float(r_long_2),
-        "R_long_switch_infections": None if r_long_sw is None else int(r_long_sw),
+        "R_long_switch_threshold": None if r_long_sw is None else int(r_long_sw),
         "long_shedder_onset": float(scenario.get("long_shedder_onset") or 0.0) if is_long else 0.0,
+        "long_shedder_onset_at_switch": bool(scenario.get("long_shedder_onset_at_switch"))
+                                        if is_long else False,
         "sequence_long_shedders": False,
         "is_long": is_long,
     }
@@ -321,9 +326,10 @@ CAL1_ISOLATED_FIXED_PARAMS = {
     # USER_FIXED_PARAMS -- cellconfig/sitecustomize.py:45 names all three. So
     # the rates frozen for cell #118 were calibrated at 3000/90, and the two
     # dicts have to move together or cal_1 fits a different population than
-    # the one the grid measured.
+    # the one the grid measured. cal_1.infected_individuals_at_start can now
+    # set cal_1's seeding apart; left null it is the population's.
     "population_size": POPULATION_SIZE,
-    "infected_individuals_at_start": INFECTED_AT_START,
+    "infected_individuals_at_start": CAL1_INFECTED_AT_START,
     "sequence_long_shedders": True,
     "final_time": SETTINGS["cal_1"]["final_time"],
     # R_long absent: build_cal1_settings sets it per (tau_3_long, R_long)
@@ -424,7 +430,7 @@ def build_cal1_settings(seeds, ranges, R=None, ih_virus_emergence_rate=None,
 # duplicated verbatim in both scripts.
 # The standard R switch holds for cal_2 and every scenario, control included.
 # Stated only when set, so a run without it builds exactly what it did before.
-R_SWITCH_KEYS = ("R_after_switch", "R_switch_infections")
+R_SWITCH_KEYS = ("R_after_switch", "R_switch_threshold")
 USER_FIXED_PARAMS = {
     "population_size": POPULATION_SIZE,
     "infected_individuals_at_start": INFECTED_AT_START,
@@ -663,17 +669,22 @@ def sanity_plot_path(stamp, consensus=DEFAULT_CONSENSUS):
         "_all_scenarios_global_vs_intrahost.png")
 
 
+def calibration_dir(stamp):
+    """Where cal_1 and cal_2 write their groups and fit plots: always the bare
+    EXP_NAME experiment, whatever the consensus mode."""
+    return os.path.join(dm.get_data_dir(), f"{EXP_NAME}_#{stamp}")
+
+
 def run_export_dirs(stamp, consensus=DEFAULT_CONSENSUS):
-    """Every directory one run produces -- now one, since the other two nest
-    inside it.
+    """Every directory one run produces: the calibration experiment and the
+    production one, the same directory for the default mode.
 
     The export used to be a `Data/*_#<stamp>` glob, which also swept in
     anything else whose name happened to end in the same number -- a
-    range-finder probe, a scratch experiment. It then listed three directories
-    but named the first with a bare EXP_NAME, so an argmax run exported a
-    distribution directory that did not exist.
+    range-finder probe, a scratch experiment. Then it named only the
+    production directory, so an argmax run never packed its calibration.
     """
-    return [run_dir(stamp, consensus)]
+    return list(dict.fromkeys([calibration_dir(stamp), run_dir(stamp, consensus)]))
 
 
 def build_exp_scenario_settings(row, n_seeds, consensus=DEFAULT_CONSENSUS):
@@ -697,8 +708,10 @@ def build_exp_scenario_settings(row, n_seeds, consensus=DEFAULT_CONSENSUS):
         if key not in row:
             continue
         fixed.pop(key, None)
-        if not pd.isna(row[key]) and (key != "long_shedder_onset" or float(row[key]) > 0):
-            fixed[key] = cast(row[key])
+        if not pd.isna(row[key]):
+            value = cast(row[key])
+            if value != TABLE_COLUMN_OFF.get(key):
+                fixed[key] = value
     fixed.update({
         "R": float(row["R"]),
         "IH_virus_emergence_rate": float(row["IH_virus_emergence_rate"]),
@@ -808,12 +821,20 @@ NSR_RANGES = {
     "cal_std": dict(SETTINGS["cal_2"]["nsr_std"]),
 }
 
+def table_flag(value):
+    """A boolean frozen-table cell: pandas reads it as bool, or as text."""
+    return str(value).strip().lower() in ("true", "1", "1.0")
+
+
 # Not required of a frozen table: those written before them still load.
 OPTIONAL_TABLE_COLUMNS = {
-    "R_after_switch": float, "R_switch_infections": int,
-    "R_long_after_switch": float, "R_long_switch_infections": int,
+    "R_after_switch": float, "R_switch_threshold": int,
+    "R_long_after_switch": float, "R_long_switch_threshold": int,
     "long_shedder_onset": float,
+    "long_shedder_onset_at_switch": table_flag,
 }
+# a column's value that means "off": the key is then left out, as when unset
+TABLE_COLUMN_OFF = {"long_shedder_onset": 0.0, "long_shedder_onset_at_switch": False}
 
 TABLE_COLUMNS = [
     "scenario_name", "tau_3_long", "long_shedders_ratio", "susceptibility_long",

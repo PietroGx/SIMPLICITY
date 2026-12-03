@@ -28,7 +28,7 @@ import impact_long_shedders_exp as exp
 # orchestrator sections below wrote experiment_state.json into the live Data/
 # for stamps 99 (both modes) and 998. The reference parameters come along, so
 # the stages still read this machine's standard_values.json.
-_SCRATCH = tempfile.mkdtemp(prefix='consensus_pipelines_')
+_SCRATCH = tempfile.mkdtemp(prefix='test_consensus_pipelines_')
 shutil.copytree(os.path.join(dm.get_data_dir(), '00_Reference_parameters'),
                 os.path.join(_SCRATCH, '00_Reference_parameters'))
 dm.set_data_dir(_SCRATCH)
@@ -309,9 +309,11 @@ def test_main_reaches_the_summary():
     runner.compress_results = lambda *a, **k: calls.__setitem__('compress', a)
 
     argv = sys.argv
-    sys.argv = ['run', '--stamp', '998', '--runner', 'serial']
-    log = os.path.join('Data', 'logs', 'pipeline',
-                       f'{cfg.EXP_NAME}_pipeline_#998.log')
+    # --pack-results: compression is opt-in since v2.5.27. The log goes to the
+    # scratch Data/, not the cwd's.
+    log = os.path.join(_SCRATCH, 'logs', f'test_consensus_pipelines_#998.log')
+    sys.argv = ['run', '--stamp', '998', '--runner', 'serial', '--pack-results',
+                '--log-file', log]
     outcome, text = 'reached', ''
     try:
         with contextlib.redirect_stdout(io.StringIO()):

@@ -28,6 +28,12 @@ Data/*
 # purged from the history; keep it out. Obtain it separately and drop it here.
 Data/RealWorldData/patient_global_clock.csv
 Data/RealWorldData/data_fig1_D.csv
+# ...and anywhere else a copy lands
+**/patient_global_clock.csv
+
+# A Data/ below the root is one a script made by running from the wrong cwd
+# (figures_gui/Data/, scripts/*/Data/). Not the root's: that is Data/* above.
+/*/**/Data/
 
 # Archives produced by package_simplicity_data.sh / archive_paper_runs.sh.
 # Multi-GB, regenerable from Data/.

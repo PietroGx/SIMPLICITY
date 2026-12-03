@@ -36,4 +36,9 @@ read -r EXP_NAME STAMP _REL EXP_STORE _CACHE EXP_ROOT <<<"$PATHS"
 echo "fig2 runs: $EXP_NAME #$STAMP -> $EXP_STORE/runs"
 python -I figures_gui/export_clade_explorer.py --stamp "$STAMP" \
     --exp-name "$EXP_NAME" --seeds "$SEEDS" \
-    --procs "${SLURM_CPUS_PER_TASK:-4}" --out "$EXP_STORE/runs"
+    --procs "${SLURM_CPUS_PER_TASK:-4}" --out "$EXP_STORE/runs" || {
+    rc=$?
+    echo "fig2 runs: FAILED (exit $rc): seeds that did not export are listed above as [export][warn];" \
+         "$EXP_STORE/runs/index.json lists only the rest" >&2
+    exit "$rc"
+}

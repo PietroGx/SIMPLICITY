@@ -19,6 +19,7 @@
 # Run from the repo root. Writes to Data_Export/ (gitignored).
 #
 # Nothing is deleted or moved: this only reads Data/ and writes archives.
+# Leaves out patient_global_clock.csv, Figure 1 output and figures/storyline/.
 # ==============================================================================
 set -eo pipefail
 
@@ -77,6 +78,13 @@ collect "${DATA_DIR}/logs/pipeline/*_#${UNBOUND_NUM}.log"             "unbound p
 collect "${DATA_DIR}/pipeline_artifacts/*"                            "artifact zips"
 collect "${DATA_DIR}/figures"                                         "figures"
 collect "${DATA_DIR}/RealWorldData"                                   "real-world inputs"
+
+# Never shared: the patient data (gitignored), Figure 1's output (values derived
+# from it: every fig1/, Figure_1_*) and the studio's storyline/ drawings, which
+# include Figure 1. Removed from the hard-link staging only; Data/ is untouched.
+find "$STAGING" \( -name patient_global_clock.csv -o -name fig1 -o -name fig1.png \
+    -o -name 'Figure_1_*' -o \( -type d -name storyline \) \) -prune -print \
+    | while IFS= read -r p; do echo "  excluded ${p#"$STAGING"/}"; rm -rf "$p"; done
 
 if [[ "$collected" -eq 0 ]]; then
     echo ""

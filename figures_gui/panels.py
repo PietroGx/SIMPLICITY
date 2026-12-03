@@ -508,7 +508,7 @@ def emergence_of(r, ks, mf):
 
     The stored `emg` flag is kept whenever it survives, so mf=0 is exactly what
     the build recorded. Only when it is dropped is a replacement chosen, by
-    largest amplitude -- compute.py:371's own tie-break, since the clade's
+    largest amplitude -- compute._episodes's own tie-break, since the clade's
     series is not here to test which episode holds its maximum.
     """
     out = {}

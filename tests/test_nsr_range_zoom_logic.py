@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Zoom logic of tests/test_nsr_range_finder.py on synthetic node tables: no
+# simulation runs. Each case builds the table a pass would measure and checks
+# what the finder does next. Run from the repo root:
+#   python tests/test_nsr_range_zoom_logic.py
+
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import test_nsr_range_finder as f
+
+TARGET = 1e-3
+WINDOW_D = 365.25          # d == mean OSR, so saturation sits at OSR 0.1
+STEPS = 6
+FAILS = []
+
+
+def check(name, cond, detail=""):
+    print(f"  {'PASS' if cond else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""))
+    if not cond:
+        FAILS.append(name)
+
+
+def model(nsr, rng=None, noise=0.0):
+    """OSR = 2 * NSR, multiplicative noise."""
+    osr = 2.0 * np.asarray(nsr)
+    if rng is not None and noise:
+        osr = osr * np.exp(rng.normal(0, noise, len(osr)))
+    return osr
+
+
+def nodes(nsr, osr, n_ok=10, n_seeds=10):
+    nsr = np.asarray(nsr, float)
+    n_ok = np.broadcast_to(n_ok, nsr.shape)
+    return pd.DataFrame({'nsr': nsr, 'mean_osr': np.where(n_ok > 0, osr, np.nan),
+                         'n_ok': n_ok, 'n_seeds': n_seeds,
+                         'reasons': [{}] * len(nsr)})
+
+
+def table(nsr, osr, **kw):
+    return f.annotate(nodes(nsr, osr, **kw), WINDOW_D, 0.25)
+
+
+def run_zoom(start, osr_fn, max_passes=4, starve=lambda n: False):
+    st = f.zoom_state(start)
+    rows = []
+    for p in range(1, max_passes + 1):
+        if not st['active']:
+            break
+        grid = np.geomspace(*st['window'], STEPS)
+        n_ok = np.array([0 if starve(n) else 10 for n in grid])
+        rows.append(f.zoom_advance(st, table(grid, osr_fn(grid), n_ok=n_ok),
+                                   TARGET, STEPS, WINDOW_D, p))
+    return st, rows, f.zoom_finish(st)
+
+
+def case_monotone_noise():
+    print("monotone OSR with noise, wide start")
+    rng = np.random.default_rng(1)
+    st, rows, fin = run_zoom(f.initial_window((1e-5, 1e-4), 3),
+                             lambda n: model(n, rng, 0.05))
+    for r in rows:
+        w = r['window']
+        print(f"    pass {r['pass']} {w[0]:.3g}..{w[1]:.3g} -> {r['action']}")
+    widths = [r['window'][1] / r['window'][0] for r in rows]
+    check("each pass narrower than the last",
+          all(b < a for a, b in zip(widths, widths[1:])), str(widths))
+    check("converged", st['status'] == 'converged', st['status'])
+    check("stops early (< max passes)", len(rows) < 4, f"{len(rows)} passes")
+    truth = TARGET / 2
+    check("final range spans exactly one order",
+          abs(fin['span'] - 1) < 1e-9, f"{fin['span']:.4f}")
+    check("final range contains the true crossing",
+          fin['min'] < truth < fin['max'], f"{fin['min']:.3g}..{fin['max']:.3g}")
+    b = st['bracket']
+    c = np.sqrt(fin['min'] * fin['max'])
+    check("final range centred on the bracket",
+          np.isclose(c, np.sqrt(b['lo'] * b['hi'])))
+
+
+def case_saturated_tail():
+    print("saturated tail just above the target")
+    grid = np.geomspace(1e-4, 1e-1, STEPS)
+    osr = np.minimum(model(grid), 1.0)
+    df = table(grid, osr)
+    sat = df.loc[df['saturated'], 'nsr']
+    check("tail flagged saturated", len(sat) >= 1, f"{list(sat)}")
+    dec = f.next_window(df, TARGET, (grid[0], grid[-1]), STEPS, WINDOW_D)
+    check("bracket found below saturation", dec['action'] == 'zoom'
+          and dec['bracket']['hi'] < sat.min())
+    check("next window stops short of the lowest saturated node",
+          dec['window'][1] < sat.min(), f"{dec['window'][1]:.3g} < {sat.min():.3g}")
+    # a saturated node one spacing above the bracket: the final range clips
+    near = np.array([1e-4, 3e-4, 1e-3, 1.5e-3])
+    h = table(near, np.array([2e-4, 6e-4, 2e-3, 0.2]))
+    fin = f.final_range({'lo': 3e-4, 'hi': 1e-3}, h)
+    check("final max clipped to the last usable node below the saturated one",
+          fin['max'] == 1e-3 and fin['notes'],
+          f"max {fin['max']:.3g}, notes {fin['notes']}")
+
+
+def case_starved_node():
+    print("starved node next to the bracket")
+    grid = np.array([1e-4, 2e-4, 4e-4, 8e-4, 1.6e-3, 3.2e-3])
+    n_ok = np.array([10, 10, 10, 10, 1, 10])          # 1.6e-3 starved
+    df = table(grid, model(grid), n_ok=n_ok)
+    check("starved node flagged", bool(df.loc[4, 'starved']))
+    b, side = f.find_bracket(df, TARGET)
+    check("bracket skips the starved node",
+          side == 'ok' and b['lo'] == 4e-4 and b['hi'] == 8e-4, f"{b}")
+    fin = f.final_range(b, df)
+    check("final range excludes the starved node",
+          not (fin['min'] <= 1.6e-3 <= fin['max']),
+          f"{fin['min']:.3g}..{fin['max']:.3g}, notes {fin['notes']}")
+    check("and still contains the bracket", fin['min'] <= 4e-4 and fin['max'] >= 8e-4)
+
+
+def case_target_outside():
+    print("target above / below every node")
+    grid = np.geomspace(1e-7, 1e-6, STEPS)
+    dec = f.next_window(table(grid, model(grid)), TARGET, (1e-7, 1e-6), STEPS, WINDOW_D)
+    check("all below target -> shift up by the window width",
+          dec['action'] == 'shift_up' and np.allclose(dec['window'], (1e-6, 1e-5)),
+          f"{dec['action']} {dec['window']}")
+    grid = np.geomspace(1e-3, 1e-2, STEPS)
+    dec = f.next_window(table(grid, model(grid)), TARGET, (1e-3, 1e-2),
+                        STEPS, WINDOW_D)
+    check("all above target -> shift down by the window width",
+          dec['action'] == 'shift_down' and np.allclose(dec['window'], (1e-4, 1e-3)),
+          f"{dec['action']} {dec['window']}")
+    st, rows, fin = run_zoom((1e-7, 1e-6), model, max_passes=6)
+    check("shifts, then brackets and converges",
+          rows[0]['action'] == 'shift_up' and st['status'] == 'converged',
+          " -> ".join(r['action'] for r in rows))
+    check("a shift pass is never counted as confirmation",
+          all(r['action'] != 'converged' for r in rows[:2]))
+
+
+def case_shift_anchor():
+    print("shift anchored on the extreme usable node")
+    grid = np.geomspace(1e-3, 1e-2, STEPS)
+    n_ok = np.array([0, 0, 10, 10, 10, 10])
+    dec = f.next_window(table(grid, model(grid), n_ok=n_ok), TARGET,
+                        (1e-3, 1e-2), STEPS, WINDOW_D)
+    check("starved bottom nodes are re-probed, not skipped",
+          dec['action'] == 'shift_down' and np.isclose(dec['window'][1], grid[2])
+          and dec['window'][0] < grid[0], f"{dec['window']}")
+    df = table([1e-6, 1e-5, 1e-4], [-1e-5, 0.0, 2e-3])
+    b, side = f.find_bracket(df, TARGET)
+    check("a non-positive OSR counts as below target",
+          side == 'ok' and b['lo'] == 1e-5 and b['hi'] == 1e-4, f"{b}")
+
+
+def case_gap_below_saturation():
+    print("usable nodes below target, saturated above")
+    grid = np.geomspace(1e-5, 1e-1, STEPS)
+    osr = np.where(grid < 1e-3, model(grid) / 10, 0.5)   # jumps past target
+    df = table(grid, osr)
+    dec = f.next_window(df, TARGET, (grid[0], grid[-1]), STEPS, WINDOW_D)
+    top = df.loc[df['usable'], 'nsr'].max()
+    sat = df.loc[df['saturated'], 'nsr'].min()
+    check("zooms into the gap instead of shifting",
+          dec['action'] == 'zoom' and top < dec['window'][0] < dec['window'][1] < sat,
+          f"{dec['action']} {dec['window']}")
+
+
+def case_all_unusable():
+    print("every node starved or saturated")
+    grid = np.geomspace(1e-4, 1e-2, STEPS)
+    df = table(grid, model(grid), n_ok=0)
+    dec = f.next_window(df, TARGET, (1e-4, 1e-2), STEPS, WINDOW_D)
+    check("all starved -> stop", dec['action'] == 'stop', dec['reason'])
+    st, rows, fin = run_zoom((1e-4, 1e-2), model, starve=lambda n: True)
+    check("group stops after one pass, no recommendation",
+          len(rows) == 1 and fin is None and st['status'].startswith('stopped'),
+          st['status'])
+    dec = f.next_window(table(grid, model(grid)), 0.2, (1e-4, 1e-2), STEPS, WINDOW_D)
+    check("target that itself saturates -> stop", dec['action'] == 'stop',
+          dec['reason'])
+
+
+def case_max_passes():
+    print("max passes before confirmation")
+    st, rows, fin = run_zoom((1e-7, 1e-6), model, max_passes=1)
+    check("unconfirmed status, no recommendation without a bracket",
+          'NOT confirmed' in st['status'] and fin is None, st['status'])
+    st, rows, fin = run_zoom(f.initial_window((1e-4, 1e-3), 3), model, max_passes=1)
+    check("one bracketing pass: recommendation, flagged unconfirmed",
+          fin is not None and 'NOT confirmed' in st['status'])
+
+
+def case_confirmed():
+    print("confirmation rule")
+    check("overlapping, < 1 order", f.confirmed({'lo': 2, 'hi': 4}, {'lo': 3, 'hi': 9}))
+    check("disjoint", not f.confirmed({'lo': 2, 'hi': 4}, {'lo': 5, 'hi': 9}))
+    check("wider than one order", not f.confirmed({'lo': 1, 'hi': 11}, {'lo': 2, 'hi': 3}))
+    check("no previous pass", not f.confirmed({'lo': 2, 'hi': 4}, None))
+
+
+def case_combine():
+    print("cohorts disagree")
+    finals = {'SOT': {'min': 1e-4, 'max': 1e-3}, 'edge_case': {'min': 1e-5, 'max': 1e-4}}
+    hist = {'SOT': table([1e-4, 1e-3], [1e-4, 1e-3]),
+            'edge_case': table([1e-5, 1e-4, 5e-4], [1e-5, 1e-4, 0.5])}
+    c = f.combine_ranges(finals, hist)
+    check("combined range covers both", c['min'] == 1e-5 and c['max'] == 1e-3)
+    check("warns past one order", any('orders' in w for w in c['warnings']), str(c['warnings']))
+    check("warns that edge_case saturates inside it",
+          any(w.startswith('edge_case') for w in c['warnings']))
+
+
+if __name__ == "__main__":
+    for case in (case_monotone_noise, case_saturated_tail, case_starved_node,
+                 case_target_outside, case_shift_anchor, case_gap_below_saturation,
+                 case_all_unusable, case_max_passes, case_confirmed, case_combine):
+        case()
+    print(f"\n{'FAILED: ' + ', '.join(FAILS) if FAILS else 'all passed'}")
+    sys.exit(1 if FAILS else 0)

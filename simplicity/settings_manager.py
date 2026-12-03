@@ -65,10 +65,11 @@ _STANDARD_VALUES_DEFAULTS = {
         "susceptibility_long": 1.0,
         "write_fasta": False,
         "R_after_switch": None,
-        "R_switch_infections": None,
+        "R_switch_threshold": None,
         "R_long_after_switch": None,
-        "R_long_switch_infections": None,
+        "R_long_switch_threshold": None,
         "long_shedder_onset": 0.0,
+        "long_shedder_onset_at_switch": False,
         "seed": None
     }
 
@@ -96,15 +97,16 @@ _PARAMETER_SPECS_DEFAULTS = {
         "susceptibility_long":           {"type": "float", "min": 0},
         "write_fasta":                   {"type": "bool"},
         "R_after_switch":                {"type": "float", "min": 0, "max": 20, "nullable": True},
-        "R_switch_infections":           {"type": "int", "min": 1, "nullable": True},
+        "R_switch_threshold":           {"type": "int", "min": 1, "nullable": True},
         "R_long_after_switch":           {"type": "float", "min": 0, "max": 20, "nullable": True},
-        "R_long_switch_infections":      {"type": "int", "min": 1, "nullable": True},
+        "R_long_switch_threshold":      {"type": "int", "min": 1, "nullable": True},
         "long_shedder_onset":            {"type": "float", "min": 0},
+        "long_shedder_onset_at_switch":  {"type": "bool"},
         }
 
 # (value, threshold) pairs: each R switch needs both or neither
-SWITCH_PAIRS = (("R_after_switch", "R_switch_infections"),
-                ("R_long_after_switch", "R_long_switch_infections"))
+SWITCH_PAIRS = (("R_after_switch", "R_switch_threshold"),
+                ("R_long_after_switch", "R_long_switch_threshold"))
 
 
 def check_switch_and_onset(params):
@@ -129,6 +131,16 @@ def check_switch_and_onset(params):
     onset = params.get("long_shedder_onset", 0.0)
     if isinstance(onset, bool) or not isinstance(onset, (int, float)) or onset < 0:
         errs.append(f"long_shedder_onset: a number of days >= 0, got {onset!r}")
+    at_switch = params.get("long_shedder_onset_at_switch", False)
+    if not isinstance(at_switch, bool):
+        errs.append(f"long_shedder_onset_at_switch: true or false, got {at_switch!r}")
+    elif at_switch:
+        if params.get("R_switch_threshold") is None:
+            errs.append("long_shedder_onset_at_switch needs R_switch_threshold set")
+        if onset != 0:
+            errs.append(f"long_shedder_onset_at_switch needs long_shedder_onset 0, got {onset!r}")
+        if not params.get("long_shedders_ratio", 0) > 0:
+            errs.append("long_shedder_onset_at_switch needs long_shedders_ratio > 0")
     if errs:
         raise ValueError("; ".join(errs))
 
@@ -433,10 +445,11 @@ def generate_filename_from_params(params: dict):
     "phenotype_model": "pheno",
     "consensus": "cdist",
     "R_after_switch": "R2",
-    "R_switch_infections": "Rsw",
+    "R_switch_threshold": "Rsw",
     "R_long_after_switch": "Rl2",
-    "R_long_switch_infections": "Rlsw",
-    "long_shedder_onset": "LSon"
+    "R_long_switch_threshold": "Rlsw",
+    "long_shedder_onset": "LSon",
+    "long_shedder_onset_at_switch": "LSsw"
     # excluded: max_runtime, seed, F
 }
     exclude  = {"max_runtime", "seed"}

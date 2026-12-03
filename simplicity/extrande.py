@@ -149,8 +149,8 @@ def get_helpers(phenotype_model, parameters, rng1, rng2):
     beta_long = parameters['R_long']/ tau_inf_long
 
     sm.check_switch_and_onset(parameters)
-    R2, R_sw = parameters.get('R_after_switch'), parameters.get('R_switch_infections')
-    Rl2, Rl_sw = parameters.get('R_long_after_switch'), parameters.get('R_long_switch_infections')
+    R2, R_sw = parameters.get('R_after_switch'), parameters.get('R_switch_threshold')
+    Rl2, Rl_sw = parameters.get('R_long_after_switch'), parameters.get('R_long_switch_threshold')
     beta_standard_2 = beta_standard if R_sw is None else R2 / tau_inf_standard
     beta_long_2 = beta_long if Rl_sw is None else Rl2 / tau_inf_long
 

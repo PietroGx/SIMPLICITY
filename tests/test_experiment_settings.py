@@ -283,12 +283,16 @@ def test_optional_keys():
     before them loads, and a missing key means the feature is off."""
     for f in sorted(os.listdir(es.SETTINGS_DIR)):
         if f.endswith('.json'):
-            s = es.load(os.path.join(es.SETTINGS_DIR, f))
-            check(f'{f} loads, with the defaults filled in',
-                  (s['population']['R_after_switch'], s['population']['R_switch_infections'],
-                   {(x['long_shedder_onset'], x['R_long_after_switch'],
-                     x['R_long_switch_infections']) for x in s['scenarios']}),
-                  (None, None, {(0.0, None, None)}))
+            path = os.path.join(es.SETTINGS_DIR, f)
+            with open(path) as fh:
+                raw = json.load(fh)
+            s = es.load(path)
+            filled = [s['population'][k] == v for k, v in es.OPTIONAL['population'].items()
+                      if k not in raw['population']]
+            filled += [y[k] == v for x, y in zip(raw['scenarios'], s['scenarios'])
+                       for k, v in es.SCENARIO_OPTIONAL.items() if k not in x]
+            check(f'{f} loads, every optional key it leaves out at its default',
+                  all(filled), True)
     raw = default()
     for k in es.OPTIONAL['population']:
         raw['population'].pop(k, None)
@@ -303,8 +307,8 @@ def test_optional_keys():
           es.with_defaults({'population': 3, 'scenarios': 'x'}), {'population': 3, 'scenarios': 'x'})
 
     def sw(s):
-        s['population'].update(R_after_switch=2, R_switch_infections=300)
-        s['scenarios'][1].update(R_long_after_switch=2, R_long_switch_infections=300,
+        s['population'].update(R_after_switch=2, R_switch_threshold=300)
+        s['scenarios'][1].update(R_long_after_switch=2, R_long_switch_threshold=300,
                                  long_shedder_onset=30)
     s = default()
     sw(s)
@@ -312,26 +316,26 @@ def test_optional_keys():
     n = es.check(s)
     check('R_after_switch, R_long_after_switch and long_shedder_onset are stored as floats',
           (type(n['population']['R_after_switch']), type(n['scenarios'][1]['R_long_after_switch']),
-           type(n['scenarios'][1]['long_shedder_onset']), type(n['population']['R_switch_infections'])),
+           type(n['scenarios'][1]['long_shedder_onset']), type(n['population']['R_switch_threshold'])),
           (float, float, float, int))
     cases = {
         'R_after_switch without its threshold': (
-            lambda s: s['population'].update(R_after_switch=2.0), 'population.R_switch_infections'),
+            lambda s: s['population'].update(R_after_switch=2.0), 'population.R_switch_threshold'),
         'a threshold without R_after_switch': (
-            lambda s: s['population'].update(R_switch_infections=300), 'population.R_switch_infections'),
+            lambda s: s['population'].update(R_switch_threshold=300), 'population.R_switch_threshold'),
         'a threshold of 0': (
-            lambda s: s['population'].update(R_after_switch=2.0, R_switch_infections=0),
-            'population.R_switch_infections'),
+            lambda s: s['population'].update(R_after_switch=2.0, R_switch_threshold=0),
+            'population.R_switch_threshold'),
         'a fractional threshold': (
-            lambda s: s['population'].update(R_after_switch=2.0, R_switch_infections=300.5),
-            'population.R_switch_infections'),
+            lambda s: s['population'].update(R_after_switch=2.0, R_switch_threshold=300.5),
+            'population.R_switch_threshold'),
         'a negative R_after_switch': (
-            lambda s: s['population'].update(R_after_switch=-1.0, R_switch_infections=300),
+            lambda s: s['population'].update(R_after_switch=-1.0, R_switch_threshold=300),
             'population.R_after_switch'),
         'half an R_long switch': (
-            lambda s: s['scenarios'][1].update(R_long_after_switch=2.0), 'R_long_switch_infections'),
+            lambda s: s['scenarios'][1].update(R_long_after_switch=2.0), 'R_long_switch_threshold'),
         'a control with an R_long switch': (
-            lambda s: s['scenarios'][0].update(R_long_after_switch=2.0, R_long_switch_infections=5),
+            lambda s: s['scenarios'][0].update(R_long_after_switch=2.0, R_long_switch_threshold=5),
             'must be null'),
         'a control with an onset': (
             lambda s: s['scenarios'][0].update(long_shedder_onset=30.0), 'long_shedder_onset must be 0'),
@@ -339,6 +343,21 @@ def test_optional_keys():
             lambda s: s['scenarios'][1].update(long_shedder_onset=-1.0), 'long_shedder_onset'),
         'a misspelt optional key': (
             lambda s: s['scenarios'][1].update(long_shedder_onst=3.0), "unknown key 'long_shedder_onst'"),
+        'onset at the switch with no R switch': (
+            lambda s: s['scenarios'][1].update(long_shedder_onset_at_switch=True),
+            'needs population.R_switch_threshold'),
+        'onset at the switch and an onset day': (
+            lambda s: (s['population'].update(R_after_switch=1.0, R_switch_threshold=300),
+                       s['scenarios'][1].update(long_shedder_onset_at_switch=True,
+                                                long_shedder_onset=30.0)),
+            'the day is unused'),
+        'a control with the onset at the switch': (
+            lambda s: (s['population'].update(R_after_switch=1.0, R_switch_threshold=300),
+                       s['scenarios'][0].update(long_shedder_onset_at_switch=True)),
+            'long_shedder_onset_at_switch must be false'),
+        'a non-boolean toggle': (
+            lambda s: s['scenarios'][1].update(long_shedder_onset_at_switch=1),
+            'true or false'),
     }
     for label, (mutate, needle) in cases.items():
         s = default()
@@ -403,28 +422,34 @@ def test_switch_and_onset_reach_the_builders():
           & NEW_KEYS, set())
 
     s = default()
-    s['population'].update(R_after_switch=2.0, R_switch_infections=300)
-    s['scenarios'][1].update(R_long_after_switch=2.0, R_long_switch_infections=300,
+    s['population'].update(R_after_switch=2.0, R_switch_threshold=300)
+    s['scenarios'][1].update(R_long_after_switch=2.0, R_long_switch_threshold=300,
                              long_shedder_onset=30.0)
+    s['scenarios'][3]['long_shedder_onset_at_switch'] = True
+    check('the onset at the switch is accepted', es.validate(s), [])
     on = _builds(scratch_file('on', s), 'on')
     check('switch file: the builders ran', on is not None, True)
     if on is None:
         return
-    sw = {'R_after_switch': 2.0, 'R_switch_infections': 300}
+    sw = {'R_after_switch': 2.0, 'R_switch_threshold': 300}
     check('control runs the standard R switch, no R_long switch, no onset',
           {k: on['new']['control'].get(k) for k in NEW_KEYS},
-          {**sw, 'R_long_after_switch': None, 'R_long_switch_infections': None,
-           'long_shedder_onset': None})
+          {**sw, 'R_long_after_switch': None, 'R_long_switch_threshold': None,
+           'long_shedder_onset': None, 'long_shedder_onset_at_switch': None})
     check('SOT runs both switches and its onset',
           {k: on['new']['SOT'].get(k) for k in NEW_KEYS},
-          {**sw, 'R_long_after_switch': 2.0, 'R_long_switch_infections': 300,
-           'long_shedder_onset': 30.0})
+          {**sw, 'R_long_after_switch': 2.0, 'R_long_switch_threshold': 300,
+           'long_shedder_onset': 30.0, 'long_shedder_onset_at_switch': None})
     check('HIV_low runs the standard switch only',
           {k: on['new']['HIV_low'].get(k) for k in NEW_KEYS},
-          {**sw, 'R_long_after_switch': None, 'R_long_switch_infections': None,
-           'long_shedder_onset': None})
+          {**sw, 'R_long_after_switch': None, 'R_long_switch_threshold': None,
+           'long_shedder_onset': None, 'long_shedder_onset_at_switch': None})
+    check('HIV_high runs the standard switch and its onset at the switch',
+          {k: on['new']['HIV_high'].get(k) for k in NEW_KEYS},
+          {**sw, 'R_long_after_switch': None, 'R_long_switch_threshold': None,
+           'long_shedder_onset': None, 'long_shedder_onset_at_switch': True})
     check('thresholds stay integers through the csv',
-          type(on['new']['SOT']['R_long_switch_infections']), int)
+          type(on['new']['SOT']['R_long_switch_threshold']), int)
     check('cal_2 runs with the R switch', {k: on['cal2'].get(k) for k in sw}, sw)
     check('cal_1 runs with neither feature',
           {k for f in on['cal1'] for k in f} & NEW_KEYS, set())
@@ -433,8 +458,35 @@ def test_switch_and_onset_reach_the_builders():
           {f'exp__{n}': {k: f.get(k) for k in NEW_KEYS} for n, f in on['new'].items()})
     check('a table frozen without the columns falls back to the settings\' R switch only',
           {n: {k: f.get(k) for k in NEW_KEYS} for n, f in on['old'].items()},
-          {n: {**sw, 'R_long_after_switch': None, 'R_long_switch_infections': None,
-               'long_shedder_onset': None} for n in on['old']})
+          {n: {**sw, 'R_long_after_switch': None, 'R_long_switch_threshold': None,
+               'long_shedder_onset': None, 'long_shedder_onset_at_switch': None}
+           for n in on['old']})
+
+
+def test_cal1_seeding():
+    """cal_1.infected_individuals_at_start seeds cal_1 alone; null or absent
+    leaves it at the population's."""
+    code = ('import sys; sys.path[:0] = %r\n'
+            'import json, impact_long_shedders_config as c\n'
+            'v, f, _ = c.build_cal2_settings(1, c.NSR_RANGES["cal_std"])()\n'
+            'g, f1, _ = c.build_cal1_settings(1, c.NSR_RANGES["cal_long"])()\n'
+            'print(json.dumps([f1["infected_individuals_at_start"], f["infected_individuals_at_start"],\n'
+            '  c.USER_FIXED_PARAMS["infected_individuals_at_start"]]))\n' % [REPO, PIPE])
+
+    def run(s, name):
+        r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True,
+                           env=dict(os.environ, **{es.SETTINGS_ENV: scratch_file(name, s)}))
+        return json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else r.stderr[-300:]
+    s = default()
+    i0 = s['population']['infected_individuals_at_start']
+    s['cal_1'].pop('infected_individuals_at_start', None)
+    check('absent: cal_1, cal_2 and the experiment seed the population\'s', run(s, 'cal1_absent'), [i0] * 3)
+    s['cal_1']['infected_individuals_at_start'] = 40
+    check('set: cal_1 alone seeds 40', run(s, 'cal1_40'), [40, i0, i0])
+    for v, label in [(0, 'zero'), (s['population']['population_size'], 'equal to N'), (2.5, 'not an integer')]:
+        s['cal_1']['infected_individuals_at_start'] = v
+        check(f'cal_1 seeding {label} is refused',
+              any(e.startswith('cal_1.infected_individuals_at_start') for e in es.validate(s)), True)
 
 
 if __name__ == '__main__':
@@ -447,5 +499,6 @@ if __name__ == '__main__':
     print('-- reservoir --');                      test_reservoir_scales_with_population()
     print('-- optional keys --');                  test_optional_keys()
     print('-- switch and onset to the builders --'); test_switch_and_onset_reach_the_builders()
+    print('-- cal_1 seeding --');                  test_cal1_seeding()
     print('\nEXPERIMENT SETTINGS PASSED' if not fails else f'\nFAILED: {fails}')
     raise SystemExit(1 if fails else 0)

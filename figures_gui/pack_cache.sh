@@ -123,20 +123,32 @@ echo "[pack] grid expects $WANT builds, $HAVE finished ($DIRS directories)"
 if [ "$NMISS" -ne 0 ]; then
     IDS=$(printf '%s' "$MISS" | tr '\n' ' ')
     if [ "$PARTIAL" -eq 0 ]; then
+        STATUS=$(python -I figures_gui/sweep.py --status \
+            --out "$CACHE" --seeds "$SEEDS" \
+            --stamp "$STAMP" --exp-name "$EXP_NAME" 2>&1 || true)
+        NSHORT=$(printf '%s\n' "$STATUS" | grep -c '^ *[0-9]\+ short-runs ' || true)
         {
         echo "[pack] REFUSING: the grid is incomplete ($HAVE of $WANT)."
-        python -I figures_gui/sweep.py --status \
-            --out "$CACHE" --seeds "$SEEDS" \
-            --stamp "$STAMP" --exp-name "$EXP_NAME" \
-            2>&1 | sed 's/^/[pack] /' || true
+        printf '%s\n' "$STATUS" | sed 's/^/[pack] /'
         echo "[pack] $NMISS missing: $IDS"
-        echo "[pack] why each task died, one file per task:"
-        echo "[pack]     Data/logs/precompute/failed/<IDX>.txt"
-        echo "[pack] resubmit ONLY those builds, then this packs itself:"
-        echo "[pack]     bash figures_gui/run_precompute.sh --resubmit"
-        if [ "$NMISS" -le 64 ]; then
+        if [ "$NSHORT" -eq "$NMISS" ]; then
+            # every missing build finished but read fewer than SEEDS runs per
+            # scenario: the run output, not the tasks, is short
+            echo "[pack] every missing build is short-runs: it ran, but some of the first"
+            echo "[pack] $SEEDS seed directories of a scenario are unfinished or unreadable"
+            echo "[pack] (no final_time.csv; each build's index.json 'failed' names them)."
+            echo "[pack] Rebuilding reads the same seeds: finish them, or set SEEDS lower."
+        else
+            # the array is indexed by (k, m_T) group, not by build
+            MISSG=$(python -I figures_gui/sweep.py --missing-groups \
+                --out "$CACHE" --seeds "$SEEDS" \
+                --stamp "$STAMP" --exp-name "$EXP_NAME" 2>/dev/null | paste -sd, - || true)
+            echo "[pack] why each task died, one file per task (k, m_T group):"
+            echo "[pack]     Data/logs/precompute/failed/group_<IDX>.txt"
+            echo "[pack] resubmit ONLY those groups, then this packs itself:"
+            echo "[pack]     bash figures_gui/run_precompute.sh --resubmit"
             echo "[pack] or by hand:"
-            echo "[pack]     STAMP=$STAMP EXP_NAME=$EXP_NAME sbatch --array=$(printf '%s' "$MISS" | paste -sd, -) figures_gui/slurm_precompute.sh $CACHE"
+            echo "[pack]     STAMP=$STAMP EXP_NAME=$EXP_NAME sbatch --array=${MISSG:-?} figures_gui/slurm_precompute.sh $CACHE"
         fi
         echo "[pack] or pass --partial to pack anyway."
         } >&2
@@ -175,7 +187,7 @@ python -I figures_gui/layout.py prune --base "$STORE" --stamp "$STAMP" --exp-nam
     --apply 2>&1 | sed -u 's/^/[pack] /'
 [ -f "$EXP_STORE/tx/index.json" ] \
     || echo "[pack] WARNING: no $EXP_STORE/tx -- Figures 3 and 4 will lack transmissions" >&2
-[ -n "$(ls "$EXP_STORE/runs" 2>/dev/null)" ] \
+[ -f "$EXP_STORE/runs/index.json" ] \
     || echo "[pack] WARNING: no $EXP_STORE/runs -- Figure 2 and the Clustering tab will be empty" >&2
 python -I figures_gui/layout.py pack --base "$STORE" --stamp "$STAMP" --exp-name "$EXP_NAME" \
     --note "builds=$HAVE of $WANT finished (sweep.py done(), not a directory count)" \

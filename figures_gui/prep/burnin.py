@@ -55,7 +55,11 @@ def phi_day(ssod):
     None if the run never gets there: that run is neutral from start to finish
     and does not belong in a measurement of selection.
     """
-    df = om.read_simulation_trajectory(ssod)
+    return phi_of(om.read_simulation_trajectory(ssod))
+
+
+def phi_of(df):
+    """phi_day on a simulation_trajectory frame already read."""
     if df.empty:
         return None
     size = float(df["susceptibles"].iloc[0] + df["infected"].iloc[0])

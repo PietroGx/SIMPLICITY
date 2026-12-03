@@ -231,10 +231,11 @@ def write_frozen_table(stamp, std_nsr, long_nsr_by_group, args,
             "R_long": frozen["R_long"],
             # the standard R switch cal_2 itself ran under (USER_FIXED_PARAMS)
             "R_after_switch": USER_FIXED_PARAMS.get("R_after_switch"),
-            "R_switch_infections": USER_FIXED_PARAMS.get("R_switch_infections"),
+            "R_switch_threshold": USER_FIXED_PARAMS.get("R_switch_threshold"),
             "R_long_after_switch": frozen["R_long_after_switch"],
-            "R_long_switch_infections": frozen["R_long_switch_infections"],
+            "R_long_switch_threshold": frozen["R_long_switch_threshold"],
             "long_shedder_onset": frozen["long_shedder_onset"],
+            "long_shedder_onset_at_switch": frozen["long_shedder_onset_at_switch"],
             "nucleotide_substitution_rate_long": long_nsr,
             # one standard rate for every scenario -- nothing scenario-specific
             # is fitted once calibration stops compensating for the long side

@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "description": "Test experiment R switch",
+  "population": {
+    "population_size": 10000,
+    "infected_individuals_at_start": 10,
+    "R": 1.5,
+    "IH_virus_emergence_rate": 0.1,
+    "final_time": 1095,
+    "R_after_switch": 1.04,
+    "R_switch_threshold": 9000
+  },
+  "scenarios": [
+    {
+      "name": "control",
+      "inf_duration_long": null,
+      "long_shedders_ratio": 0.0,
+      "R_long": null,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null
+    },
+    {
+      "name": "SOT",
+      "inf_duration_long": 63.0,
+      "long_shedders_ratio": 0.01,
+      "R_long": 1.05,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null
+    },
+    {
+      "name": "HIV_low",
+      "inf_duration_long": 109.0,
+      "long_shedders_ratio": 0.01,
+      "R_long": 1.05,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null
+    },
+    {
+      "name": "HIV_high",
+      "inf_duration_long": 109.0,
+      "long_shedders_ratio": 0.12,
+      "R_long": 1.05,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null
+    },
+    {
+      "name": "edge_case",
+      "inf_duration_long": 365.0,
+      "long_shedders_ratio": 0.001,
+      "R_long": 1.05,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null
+    }
+  ],
+  "cal_1": {
+    "R": 1.0,
+    "final_time": 365,
+    "min_cycles": 3,
+    "nsr_long": {
+      "min": 0.00036,
+      "max": 0.0036,
+      "steps": 10
+    },
+    "infected_individuals_at_start": 100
+  },
+  "cal_2": {
+    "nsr_std": {
+      "min": 4.8e-05,
+      "max": 0.00048,
+      "steps": 10
+    }
+  },
+  "targets": {
+    "osr_std": 0.0013,
+    "osr_long": 0.00205
+  },
+  "seeds": {
+    "cal": 10,
+    "exp": 10
+  },
+  "consensus": "distribution",
+  "slurm": {
+    "mem": "3G",
+    "mem_cal2": "1G",
+    "time": null
+  }
+}

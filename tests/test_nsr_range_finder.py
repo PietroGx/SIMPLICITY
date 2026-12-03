@@ -18,66 +18,50 @@
 # -*- coding: utf-8 -*-
 # ============================================================================
 # HPC test: find the NSR sweep ranges for cal_1 and cal_2, i.e. what
-# NSR_RANGES in impact_long_shedders_config.py should be set to before a
-# production run.
+# cal_1.nsr_long and cal_2.nsr_std in the settings file should be set to
+# before a production run. --settings picks the file, as the pipeline does.
 #
 # Runs the two stages under one test number, the way the pipeline does:
 # INDEPENDENTLY. Stage 1 probes NSR_long in a 100% long-shedder population,
 # stage 2 probes the standard NSR in a 0% long-shedder population, and
-# neither reads the other -- that independence is the whole design of the
-# pipeline these two mirror. --stage 1 or --stage 2 runs just one.
-#
-# Until v2.4.91 stage 2 here froze stage 1's calibrated long side into a
-# mixed population and swept per scenario, because that is what the bound
-# pipeline's cal_2 did. That pipeline is gone and its cal_2 with it, so this
-# now mirrors the surviving one: a single standard-only sweep, one group.
-#
-# Coarse, wide and cheap: a few seeds over a few nodes, to locate the target
-# rather than to fit it precisely. The two existing grid tests answer "does
-# this range work?"; this one answers "which range should I use?", and
-# prints a ready-to-paste NSR_RANGES entry per stage.
+# neither reads the other. --stage 1 or --stage 2 runs just one.
 #
 # Both stages go through impact_long_shedders_config's own builders
-# (build_cal1_settings / build_cal2_settings), so the population context and
-# swept parameter are cal_1's and cal_2's by construction and cannot drift
-# from them. What differs per stage is only:
+# (build_cal1_settings / build_cal2_settings) with the stage's own consensus,
+# R, k_v, declared outputs and Slurm memory, so the population context is
+# cal_1's and cal_2's by construction. Only seeds and node count are cut;
+# population flags exist but are off by default.
 #
-#   stage 1  sweeps nucleotide_substitution_rate_long in the isolated 100%
-#            long-shedder context, measures each seed's INTRA-HOST clock
-#            (er.extract_ih_regression_data), targets --target-osr-long,
-#            and groups by (tau_3_long, R_long);
+#   stage 1  sweeps nucleotide_substitution_rate_long, measures each seed's
+#            INTRA-HOST clock (er.extract_ih_regression_data), groups by
+#            (tau_3_long, R_long);
 #   stage 2  sweeps nucleotide_substitution_rate in a 0% long-shedder
-#            population, measures the GLOBAL clock over STANDARD individuals
-#            only, targets --target-osr-std, and has one group.
+#            population, measures the GLOBAL clock over STANDARD individuals.
 #
-# Three things are reported per node, and all three constrain the range:
+# Per node: mean OSR (must bracket the target), yield (share of seeds passing
+# min_seq/min_len; below --min-yield = starved) and d = mean OSR x window /
+# 365.25 (raw Hamming saturates past SATURATION_D). Starved and saturated
+# nodes are kept out of every recommendation.
 #
-#   OSR    -- mean observed rate; the target must be bracketed, and the
-#             recommendation is the bracketing pair.
-#   yield  -- share of seeds surviving the min_len/min_seq gate. Run #5's
-#             Stage 2 kept 3.5-15% of its seeds and fit HIV_high on 7
-#             points; a node that brackets the target but yields almost
-#             nothing is not usable, so the recommended max is clipped to
-#             the highest node still meeting --min-yield.
-#   d      -- substitutions/site accumulated over the window, from the
-#             MEASURED rate (mean OSR x window / 365.25). Raw Hamming
-#             distance is uncorrected for multiple hits, so nodes past ~0.1
-#             measure a saturated quantity; these are flagged and kept out
-#             of the recommendation. Deliberately not NSR x window_days:
-#             although sub_events draws Poisson(NSR*dt*L*lineages), so NSR
-#             is nominally per site per day, realized divergence comes out
-#             roughly two orders of magnitude below that -- the input rate
-#             would put the saturation boundary in the wrong place.
+# One pass (default): probe --nsr-min..--nsr-max, print the bracketing pair.
+# --zoom: pass 1 spans --wide-orders orders of magnitude around the settings
+# file's range; each later pass re-centres on the previous bracket, widened by
+# one node spacing each side. A group stops when a pass's bracket is within one
+# order of magnitude and overlaps the previous pass's, or at --max-passes. The
+# recommendation is one order of magnitude centred (geometrically) on the
+# final bracket, clipped to the nodes known usable.
 #
-# Not part of the impact_long_shedders pipeline; writes nothing it reads.
-#
-# Writes Data/tests/test_nsr_range_out_#{test_n}.txt covering every stage
-# run, plus one figure per stage, zipped into
-# Data/{EXP_NAME}_#{test_n}_artifacts.zip.
+# Writes Data/tests/test_nsr_range_out_#{test_n}.txt (and, with --zoom, a
+# per-pass CSV), zipped with the plots into Data/{EXP_NAME}_#{test_n}_artifacts.zip.
+# --zoom plots: per stage, one merged plot (every pass, one line per group) and,
+# per group, one figure with a panel per pass -- every seed's OSR, the window
+# probed, the bracket, and cal_1/cal_2's own fit (probe_fit) over the usable
+# nodes.
 # ============================================================================
 
 import os
 import sys
+import json
 import zipfile
 import argparse
 import numpy as np
@@ -85,6 +69,12 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")  # headless / cluster-safe
 import matplotlib.pyplot as plt
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                '..', 'scripts', 'experiments_pipeline'))
+import experiment_settings as es
+# The config reads the settings file when imported: activate it first.
+es.activate_from_argv(sys.argv[1:])
 
 from simplicity.runme import run_experiment
 import simplicity.runners.serial
@@ -95,12 +85,12 @@ import simplicity.dir_manager as dm
 import simplicity.output_manager as om
 import simplicity.tuning.evolutionary_rate as er
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                '..', 'scripts', 'experiments_pipeline'))
 from impact_long_shedders_config import (
+    SETTINGS, SETTINGS_PATH, NSR_RANGES,
     SCENARIOS, TAU_ROUND, USER_FIXED_PARAMS, CAL1_ISOLATED_FIXED_PARAMS,
     CAL2_FINAL_TIME, CAL2_GROUP_NAME, phase_offset, derive_scenario_params,
-    build_cal1_settings, build_cal2_settings,
+    unique_long_tau_r_long_pairs, group_name_for_pair,
+    build_cal1_settings, build_cal2_settings, set_calibration_output_env,
     add_slurm_resource_args, set_slurm_resource_env,
 )
 
@@ -112,13 +102,9 @@ DEFAULT_NSR_MAX = 1e-03
 DEFAULT_STEPS = 3
 DEFAULT_SEEDS = 30
 SATURATION_D = 0.1        # subs/site past which raw Hamming saturates
-
-# Stage 2's own memory request, separate from stage 1's, mirroring the
-# pipeline orchestrator's --slurm-mem-cal2: every OOM kill in production runs
-# #1 (284) and #4 (72) landed in cal_2 and nowhere else, and this tool's first
-# HPC run returned 0.20 yield at every stage-2 node while requesting only the
-# default per-task memory of the day (4G; 1G since v2.4.100).
-STAGE2_SLURM_MEM = "5G"
+DEFAULT_MAX_PASSES = 3
+DEFAULT_WIDE_ORDERS = 3.0
+FINAL_ORDERS = 1.0        # the recommended range spans one order of magnitude
 
 RUNNERS = {
     'serial': simplicity.runners.serial,
@@ -138,32 +124,39 @@ def scenario_pair(scenario_name, sp):
             round(frozen["R_long"], TAU_ROUND))
 
 
-def build_stage1(ranges, n_seeds, overrides, k_v, scenario_name, sp):
-    """cal_1's own builder, subset to one scenario's (tau_3_long, R_long)
-    group, at probe scale. A probe only needs the SHAPE of the OSR-vs-NSR
-    curve, and the intra-host clock is measured within a single infection,
-    so a smaller population and shorter window cost accuracy in the mean
-    rather than biasing it."""
+def _geom(window, steps):
+    return np.geomspace(window[0], window[1], steps).tolist()
+
+
+def build_stage1(windows, steps, n_seeds, overrides, k_v, consensus):
+    """cal_1's own builder, subset to the cohorts in `windows` ({(tau_3_long,
+    R_long): (min, max)}), each sweeping its own window. Group final_time is
+    the builder's per-cohort one unless --final-time is given."""
     varying, fixed, seeds = build_cal1_settings(
-        n_seeds, ranges, R=CAL1_ISOLATED_FIXED_PARAMS['R'],
-        ih_virus_emergence_rate=k_v)()
-
-    want = scenario_pair(scenario_name, sp)
-    kept = [g for g in varying['_scenario_groups']
-            if (round(g['tau_3_long'], TAU_ROUND),
-                round(g['R_long'], TAU_ROUND)) == want]
-    if not kept:
-        raise SystemExit(f"no cal_1 group matches scenario '{scenario_name}' {want}")
-
+        n_seeds, {'min': 1.0, 'max': 2.0, 'steps': steps},
+        R=CAL1_ISOLATED_FIXED_PARAMS['R'], ih_virus_emergence_rate=k_v,
+        consensus=consensus)()
+    kept = []
+    for g in varying['_scenario_groups']:
+        key = (round(g['tau_3_long'], TAU_ROUND), round(g['R_long'], TAU_ROUND))
+        if key in windows:
+            g = dict(g, nucleotide_substitution_rate_long=_geom(windows[key], steps))
+            if 'final_time' in overrides:
+                g['final_time'] = overrides['final_time']
+            kept.append(g)
+    missing = set(windows) - {(round(g['tau_3_long'], TAU_ROUND),
+                               round(g['R_long'], TAU_ROUND)) for g in kept}
+    if missing:
+        raise SystemExit(f"no cal_1 group matches {sorted(missing)}")
     fixed = dict(fixed, **overrides)
     return lambda: ({'_scenario_groups': kept}, fixed, seeds)
 
 
-def build_stage2(ranges, n_seeds, overrides, k_v):
-    """cal_2's own builder: one standard-only group, no long side to
-    freeze and nothing scenario-specific to subset."""
+def build_stage2(window, steps, n_seeds, overrides, k_v, consensus):
+    """cal_2's own builder: one standard-only group."""
     varying, fixed, seeds = build_cal2_settings(
-        n_seeds, ranges, USER_FIXED_PARAMS['R'], k_v)()
+        n_seeds, {'min': window[0], 'max': window[1], 'steps': steps},
+        USER_FIXED_PARAMS['R'], k_v, consensus=consensus)()
     fixed = dict(fixed, **overrides)
     return lambda: (varying, fixed, seeds)
 
@@ -172,9 +165,7 @@ def build_stage2(ranges, n_seeds, overrides, k_v):
 # MEASUREMENT -- each stage measures its own clock
 # =============================================================================
 def measure_stage1(ssod, min_seq, min_len):
-    """Intra-host clock, as cal_1 fits it. Returns (osr, reason): osr is
-    None when the seed is unusable and `reason` names which gate rejected
-    it -- a bare skip cannot tell a crashed task from a short epidemic."""
+    """Intra-host clock, as cal_1 fits it. Returns (osr, reason)."""
     try:
         final_time = om.read_final_time(ssod)
     except Exception:
@@ -194,10 +185,7 @@ def measure_stage1(ssod, min_seq, min_len):
 
 
 def measure_stage2(ssod, min_seq, min_len):
-    """Global clock over standard individuals only, as cal_2 fits it.
-    Returns (osr, reason) -- see measure_stage1. Long shedders are sequenced
-    repeatedly across a long infection, so they dominate the sequence pool
-    and 'too few STANDARD sequences' is the gate that usually bites."""
+    """Global clock over standard individuals only, as cal_2 fits it."""
     try:
         final_time = om.read_final_time(ssod)
     except Exception:
@@ -214,9 +202,29 @@ def measure_stage2(ssod, min_seq, min_len):
     return float(er.tempest_regression(seq_data).coef_[0]), 'ok'
 
 
+GATED_REASONS = ('short run', 'too few sequences', 'too few standard sequences')
+
+
+def ungated_osr(stage, ssod):
+    """OSR of a seed the min_seq/min_len gate dropped, for the per-pass plots
+    only: never in a mean, a yield or a fit. None when not measurable."""
+    try:
+        if stage == 1:
+            pts = er.extract_ih_regression_data(ssod)
+        else:
+            pts = om.read_sequencing_data_regression(ssod)
+            pts = pts[pts['individual_type'] == 'standard']
+        if len(pts) < 2:
+            return None
+        osr = float(er.tempest_regression(pts).coef_[0])
+        return osr if np.isfinite(osr) else None
+    except Exception:
+        return None
+
+
 def collect_points(numbered, stage, nsr_param, group_keys, min_seq, min_len):
-    """Per-surviving-seed OSR rows, plus seeds attempted per node (the
-    denominator of `yield`, which is only knowable here)."""
+    """Per-surviving-seed OSR rows, plus seeds attempted per node (with the
+    ungated OSR of each seed the min_seq/min_len gate dropped)."""
     measure = measure_stage1 if stage == 1 else measure_stage2
     points, attempts = [], []
 
@@ -227,26 +235,36 @@ def collect_points(numbered, stage, nsr_param, group_keys, min_seq, min_len):
             sod, k)), TAU_ROUND) for k in group_keys)
 
         seeded_dirs = dm.get_seeded_simulation_output_dirs(sod)
-        reasons = {}
+        reasons, gated = {}, []
         for ssod in seeded_dirs:
             try:
                 osr, reason = measure(ssod, min_seq, min_len)
             except Exception as exc:
                 osr, reason = None, f'error: {type(exc).__name__}'
-            if osr is not None and np.isfinite(osr) and osr > 0:
+            # a non-positive slope is a measurement (no clock yet), kept as
+            # cal_1/cal_2 keep it; only a missing or non-finite one is dropped
+            if osr is not None and not np.isfinite(osr):
+                osr, reason = None, 'non-finite OSR'
+            if osr is not None:
                 points.append({'group_key': key, 'nsr': nsr_val,
                                'observed_substitution_rate': osr})
             else:
                 reasons[reason] = reasons.get(reason, 0) + 1
+                if reason in GATED_REASONS:
+                    g = ungated_osr(stage, ssod)
+                    if g is not None:
+                        gated.append(g)
         attempts.append({'group_key': key, 'nsr': nsr_val,
                          'n_seeds': len(seeded_dirs),
-                         'reasons': reasons})
+                         'reasons': reasons, 'gated_osr': gated})
 
     return pd.DataFrame(points), pd.DataFrame(attempts)
 
 
 def node_table(points_df, attempts_df, group_key):
     """Mean OSR / surviving seeds / seeds attempted, per NSR node."""
+    if attempts_df.empty:
+        return pd.DataFrame()
     att = attempts_df[attempts_df['group_key'].apply(lambda k: k == group_key)]
     if att.empty:
         return pd.DataFrame()
@@ -270,82 +288,270 @@ def node_table(points_df, attempts_df, group_key):
 
 
 # =============================================================================
-# RECOMMENDATION
+# NODE CLASSIFICATION, BRACKET, ZOOM -- pure, unit-tested without simulations
+# (tests/test_nsr_range_zoom_logic.py)
 # =============================================================================
-def recommend_range(nodes, target, window_days, min_yield):
-    """Bracketing NSR pair for `target`, clipped to nodes that are neither
-    starved of surviving seeds nor saturated."""
+def annotate(nodes, window_days, min_yield):
+    """Node table sorted by NSR, with yield, d and the starved / saturated /
+    usable flags. d comes from the MEASURED rate, not NSR x days: the two
+    disagree by ~100x, so the input rate would misplace saturation."""
     df = nodes.sort_values('nsr').reset_index(drop=True)
     df['yield'] = df['n_ok'] / df['n_seeds'].replace(0, np.nan)
-    # Divergence over the window, from the MEASURED rate (subs/site/year), not
-    # from NSR x days: the two disagree by ~100x in practice, so deriving it
-    # from the input rate would flag saturation in the wrong place entirely.
     df['d'] = df['mean_osr'] * window_days / 365.25
+    df['saturated'] = (df['d'] > SATURATION_D).fillna(False).astype(bool)
+    df['starved'] = (~(df['yield'] >= min_yield) | df['mean_osr'].isna()).astype(bool)
+    df['usable'] = ~df['saturated'] & ~df['starved']
+    return df
 
-    usable = df[(df['yield'] >= min_yield) & df['mean_osr'].notna()
-                & (df['d'] <= SATURATION_D)]
-    if usable.empty:
-        return {'ok': False, 'table': df,
-                'reason': 'no node had both usable yield and an unsaturated, '
-                          'measurable OSR'}
 
-    below = usable[usable['mean_osr'] <= target]
-    above = usable[usable['mean_osr'] >= target]
-    if below.empty:
-        return {'ok': False, 'table': df,
-                'reason': f"every usable node is ABOVE target {target:g} "
-                          f"(lowest mean OSR {usable['mean_osr'].min():.6f} at "
-                          f"NSR={usable['nsr'].iloc[0]:g}) -- extend the sweep down"}
-    if above.empty:
-        return {'ok': False, 'table': df,
-                'reason': f"every usable node is BELOW target {target:g} "
-                          f"(highest mean OSR {usable['mean_osr'].max():.6f} at "
-                          f"NSR={usable['nsr'].iloc[-1]:g}) -- extend the sweep up"}
+def find_bracket(df, target):
+    """Bracket of `target` over the usable nodes of an annotated table: the
+    first to last crossing between NSR-adjacent usable nodes, so noise that
+    crosses twice widens the bracket instead of picking one side. Returns
+    (bracket or None, side): side is 'none' with no usable node, 'above' /
+    'below' when every usable node is above / below the target."""
+    u = df[df['usable']].sort_values('nsr').reset_index(drop=True)
+    if u.empty:
+        return None, 'none'
+    s = np.sign(u['mean_osr'].to_numpy() - target)
+    cross = [i for i in range(len(u) - 1) if s[i] * s[i + 1] <= 0]
+    if not cross:
+        if len(u) == 1 and s[0] == 0:
+            n = float(u['nsr'].iloc[0])
+            return {'lo': n, 'hi': n, 'osr_lo': target, 'osr_hi': target}, 'ok'
+        return None, 'above' if s[0] > 0 else 'below'
+    i, j = cross[0], cross[-1] + 1
+    return {'lo': float(u['nsr'].iloc[i]), 'hi': float(u['nsr'].iloc[j]),
+            'osr_lo': float(u['mean_osr'].iloc[i]),
+            'osr_hi': float(u['mean_osr'].iloc[j])}, 'ok'
 
-    return {
-        'ok': True,
-        'lo': float(below['nsr'].max()),
-        'hi': float(above['nsr'].min()),
-        'ceiling': float(usable['nsr'].max()),
-        'osr_lo': float(below.loc[below['nsr'].idxmax(), 'mean_osr']),
-        'osr_hi': float(above.loc[above['nsr'].idxmin(), 'mean_osr']),
-        'table': df,
-    }
+
+def recommend_range(nodes, target, window_days, min_yield):
+    """Bracketing NSR pair for `target`, clipped to usable nodes."""
+    df = annotate(nodes, window_days, min_yield)
+    b, side = find_bracket(df, target)
+    if b is None:
+        u = df[df['usable']]
+        reason = {
+            'none': 'no node had both usable yield and an unsaturated, '
+                    'measurable OSR',
+            'above': (f"every usable node is ABOVE target {target:g} "
+                      f"(lowest mean OSR {u['mean_osr'].min():.6f} at "
+                      f"NSR={u['nsr'].min():g}) -- extend the sweep down"),
+            'below': (f"every usable node is BELOW target {target:g} "
+                      f"(highest mean OSR {u['mean_osr'].max():.6f} at "
+                      f"NSR={u['nsr'].max():g}) -- extend the sweep up"),
+        }[side]
+        return {'ok': False, 'side': side, 'table': df, 'reason': reason}
+    return dict(b, ok=True, side='ok', table=df,
+                ceiling=float(df.loc[df['usable'], 'nsr'].max()))
+
+
+def initial_window(current, orders):
+    """`orders` orders of magnitude, geometrically centred on `current`."""
+    c = np.sqrt(current[0] * current[1])
+    h = 10 ** (orders / 2)
+    return (c / h, c * h)
+
+
+def next_window(df, target, window, steps, window_days):
+    """What the next pass probes, from this pass's annotated table.
+    Returns {'action': 'zoom'|'shift_up'|'shift_down'|'stop', 'window',
+    'bracket', 'reason'}."""
+    lo_w, hi_w = window
+    width = hi_w / lo_w
+    spacing = width ** (1 / (steps - 1)) if steps > 1 else width
+    if target * window_days / 365.25 > SATURATION_D:
+        return {'action': 'stop', 'window': None, 'bracket': None,
+                'reason': f"target {target:g} itself saturates over a "
+                          f"{window_days:.0f} d window (d > {SATURATION_D})"}
+    b, side = find_bracket(df, target)
+    sat = df.loc[df['saturated'], 'nsr']
+
+    if side == 'none':
+        return {'action': 'stop', 'window': None, 'bracket': None,
+                'reason': 'every node is starved or saturated'}
+    if b is not None:
+        new = (b['lo'] / spacing, b['hi'] * spacing)
+        if new[1] / new[0] > width:            # never wider than this pass
+            new = initial_window(new, np.log10(width))
+        above = sat[sat > b['hi']]
+        if len(above):
+            new = (new[0], min(new[1], np.sqrt(b['hi'] * above.min())))
+        return {'action': 'zoom', 'window': new, 'bracket': b,
+                'reason': f"bracket [{b['lo']:.4g}, {b['hi']:.4g}]"}
+
+    u = df[df['usable']]
+    if side == 'below':
+        top = u['nsr'].max()
+        above = sat[sat > top]
+        if len(above):
+            # unsaturated at the target (checked above), so the crossing sits
+            # in the gap: probe its interior
+            g = (above.min() / top) ** (1 / (steps + 1))
+            return {'action': 'zoom', 'window': (top * g, above.min() / g),
+                    'bracket': None,
+                    'reason': f"target between highest usable {top:.4g} and "
+                              f"lowest saturated {above.min():.4g}"}
+        # anchored on the extreme usable node, so starved nodes past it are
+        # probed again rather than skipped
+        return {'action': 'shift_up', 'window': (top, top * width),
+                'bracket': None, 'reason': 'every usable node below target'}
+    bottom = u['nsr'].min()
+    return {'action': 'shift_down', 'window': (bottom / width, bottom),
+            'bracket': None, 'reason': 'every usable node above target'}
+
+
+def confirmed(bracket, previous):
+    """A bracket within one order of magnitude that overlaps the previous
+    pass's bracket -- the pass it was zooming into."""
+    return (bracket is not None and previous is not None
+            and bracket['hi'] / bracket['lo'] <= 10 ** FINAL_ORDERS * (1 + 1e-9)
+            and bracket['lo'] <= previous['hi'] and previous['lo'] <= bracket['hi'])
+
+
+def final_range(bracket, history, orders=FINAL_ORDERS):
+    """`orders` orders of magnitude, centred on the bracket, clipped to the
+    usable nodes nearest any starved/saturated node of `history` (every pass's
+    annotated rows). Returns {'min', 'max', 'span', 'notes'}."""
+    lo, hi = bracket['lo'], bracket['hi']
+    notes = []
+    if hi / lo > 10 ** orders:
+        rmin, rmax = lo, hi
+        notes.append(f"bracket itself spans {np.log10(hi / lo):.2f} orders")
+    else:
+        rmin = np.sqrt(lo * hi) / 10 ** (orders / 2)
+        rmax = rmin * 10 ** orders
+    usable = history.loc[history['usable'], 'nsr']
+    bad = history.loc[~history['usable'], 'nsr']
+    bad_above = bad[bad > hi]
+    if len(bad_above) and bad_above.min() <= rmax:
+        cap = float(usable[(usable >= hi) & (usable < bad_above.min())].max())
+        notes.append(f"max clipped to {cap:.4g}: node {bad_above.min():.4g} "
+                     f"is starved or saturated")
+        rmax = cap
+    bad_below = bad[bad < lo]
+    if len(bad_below) and bad_below.max() >= rmin:
+        floor = float(usable[(usable <= lo) & (usable > bad_below.max())].min())
+        notes.append(f"min clipped to {floor:.4g}: node {bad_below.max():.4g} "
+                     f"is starved or saturated")
+        rmin = floor
+    inside = bad[(bad > lo) & (bad < hi)]
+    if len(inside):
+        notes.append(f"{len(inside)} unusable node(s) inside the bracket")
+    return {'min': rmin, 'max': rmax, 'span': float(np.log10(rmax / rmin)),
+            'notes': notes}
+
+
+def zoom_state(start):
+    return {'active': True, 'window': tuple(start), 'prev': None,
+            'bracket': None, 'status': None, 'history': []}
+
+
+def zoom_advance(st, df, target, steps, window_days, pass_n):
+    """One pass of one group: record `df` (annotated, or empty for no
+    output), decide, move the window. Returns the per-pass row."""
+    probed = st['window']
+    if df.empty:
+        dec = {'action': 'stop', 'window': None, 'bracket': None,
+               'reason': 'no simulation output'}
+    else:
+        st['history'].append(df.assign(pass_n=pass_n))
+        dec = next_window(df, target, probed, steps, window_days)
+    b = dec['bracket']
+    done = confirmed(b, st['prev'])
+    if b is not None:
+        st['bracket'] = b
+    if done:
+        st['active'], st['status'] = False, 'converged'
+    elif dec['action'] == 'stop':
+        st['active'], st['status'] = False, f"stopped: {dec['reason']}"
+    else:
+        st['prev'], st['window'] = b, dec['window']
+    return {'pass': pass_n, 'window': probed, 'table': df, 'bracket': b,
+            'action': 'converged' if done else dec['action'],
+            'reason': dec['reason']}
+
+
+def zoom_finish(st):
+    """Final range for one group, or None; sets the status of a group that
+    ran out of passes."""
+    if st['active']:
+        st['active'] = False
+        st['status'] = 'max passes reached, bracket NOT confirmed'
+    if st['bracket'] is None:
+        return None
+    return final_range(st['bracket'], pd.concat(st['history'], ignore_index=True))
+
+
+def combine_ranges(finals, histories):
+    """One range covering every group's (pipeline: one NSR_long range for all
+    cohorts). Warns past one order of magnitude, and for any group whose
+    known starved/saturated nodes fall inside the combined range."""
+    lo = min(f['min'] for f in finals.values())
+    hi = max(f['max'] for f in finals.values())
+    warnings = []
+    if np.log10(hi / lo) > FINAL_ORDERS + 1e-9:
+        warnings.append(f"combined range spans {np.log10(hi / lo):.2f} orders "
+                        f"of magnitude (> {FINAL_ORDERS:g}): the cohorts "
+                        "disagree")
+    for label, h in histories.items():
+        bad = h.loc[~h['usable'] & (h['nsr'] >= lo) & (h['nsr'] <= hi), 'nsr']
+        if len(bad):
+            warnings.append(f"{label}: unusable node(s) inside the combined "
+                            f"range at NSR {', '.join(f'{x:.3g}' for x in sorted(bad))}")
+    return {'min': lo, 'max': hi, 'warnings': warnings}
+
+
+def probe_fit(points, nsr_param, target, model_type):
+    """cal_1/cal_2's fit+invert over one probe's per-seed rows: hard-floor
+    outliers dropped per node (om.detect_sod_outliers), then
+    er.fit_observed_substitution_rate_regressor and
+    er.compute_calibrated_parameter, as both stages call them. Returns
+    {'fit', 'nsr', 'ok', 'how', 'rows'}; ok is False, with the reason in
+    'how', when the fit is unusable."""
+    rows = (pd.concat([om.detect_sod_outliers(g.copy())
+                       for _, g in points.groupby('nsr')], ignore_index=True)
+            if not points.empty else points)
+    rows = rows[rows['is_outlier'] == 0] if not rows.empty else rows
+    out = {'fit': None, 'nsr': None, 'ok': False, 'rows': rows}
+    if rows.empty or rows['nsr'].nunique() < 2:
+        return dict(out, how="fit unusable: fewer than 2 nodes with seeds")
+    lo_bound, hi_bound = rows['nsr'].min(), rows['nsr'].max()
+    # the regressor looks the x column up by parameter name and silently
+    # falls back to column 0 (group_key) when it is missing
+    try:
+        fit = er.fit_observed_substitution_rate_regressor(
+            rows.rename(columns={'nsr': nsr_param}), model_type=model_type,
+            parameter_name=nsr_param)
+        nsr = float(er.compute_calibrated_parameter(model_type, fit, target))
+    except Exception as e:
+        return dict(out, how=f"fit unusable: {type(e).__name__}: {e}")
+    r2 = getattr(fit, 'rsquared', float('nan'))
+    exps = ", ".join(f"{k}={v:.4g}" for k, v in fit.params.valuesdict().items())
+    how = f"fit+invert ({model_type}), R2={r2:.4f}, {exps}"
+    if not (np.isfinite(nsr) and nsr > 0):
+        return dict(out, fit=fit, how=f"fit unusable: inverts to {nsr:g}; {how}")
+    if not lo_bound <= nsr <= hi_bound:
+        how += f", EXTRAPOLATED outside [{lo_bound:g}, {hi_bound:g}]"
+    return dict(out, fit=fit, nsr=nsr, ok=True, how=how)
 
 
 def calibrated_nsr_from_probe(group_points, nsr_param, target, rec,
                               model_type):
-    """Stage 1's own calibrated NSR_long, to hand to stage 2. Fit+invert
-    exactly as cal_1 does, but a probe has few nodes, so the result is
-    sanity-checked and falls back to the bracketing pair rather than
-    handing stage 2 an extrapolated number. Returns (value, how)."""
-    lo_bound, hi_bound = group_points['nsr'].min(), group_points['nsr'].max()
-    # fit_observed_substitution_rate_regressor looks the x column up by
-    # parameter name, and falls back to column 0 with only a warning if it
-    # is missing -- which silently fits against group_key.
-    fit_df = group_points.rename(columns={'nsr': nsr_param})
-
-    try:
-        fit = er.fit_observed_substitution_rate_regressor(
-            fit_df, model_type=model_type, parameter_name=nsr_param)
-        nsr = float(er.compute_calibrated_parameter(model_type, fit, target))
-        r2 = getattr(fit, 'rsquared', float('nan'))
-        exps = ", ".join(f"{k}={v:.4g}" for k, v in fit.params.valuesdict().items())
-        if np.isfinite(nsr) and nsr > 0:
-            if lo_bound <= nsr <= hi_bound:
-                return nsr, f"fit+invert ({model_type}), R2={r2:.4f}, {exps}"
-            return nsr, (f"fit+invert ({model_type}), R2={r2:.4f}, {exps}, "
-                         f"EXTRAPOLATED outside [{lo_bound:g}, {hi_bound:g}]")
-    except Exception as e:
-        print(f"  [probe fit failed: {e}]")
-
+    """Fit+invert as cal_1 does, sanity-checked: a probe has few nodes, so
+    an extrapolated answer is labelled and an unusable fit falls back to the
+    bracket. Returns (value, how)."""
+    pf = probe_fit(group_points, nsr_param, target, model_type)
+    if pf['ok']:
+        return pf['nsr'], pf['how']
+    print(f"  [probe {pf['how']}]")
     if rec['ok']:
-        nsr = float(np.sqrt(rec['lo'] * rec['hi']))
-        return nsr, "geometric mean of the bracketing nodes (fit unusable)"
-
+        return float(np.sqrt(rec['lo'] * rec['hi'])), \
+            "geometric mean of the bracketing nodes (fit unusable)"
     closest = group_points.groupby('nsr')['observed_substitution_rate'].mean()
-    nsr = float((closest - target).abs().idxmin())
-    return nsr, "node with mean OSR closest to target (no bracket, fit unusable)"
+    return float((closest - target).abs().idxmin()), \
+        "node with mean OSR closest to target (no bracket, fit unusable)"
 
 
 def format_node_table(df):
@@ -354,9 +560,11 @@ def format_node_table(df):
     for _, r in df.iterrows():
         osr = "-" if pd.isna(r['mean_osr']) else f"{r['mean_osr']:.6f}"
         d = "-" if pd.isna(r['d']) else f"{r['d']:.3g}"
-        flag = "  SATURATED" if pd.notna(r['d']) and r['d'] > SATURATION_D else ""
+        flag = ("  SATURATED" if r['saturated'] else "") + \
+               ("  STARVED" if r['starved'] else "")
+        y = "-" if pd.isna(r['yield']) else f"{r['yield']:.2f}"
         lines.append(f"    {r['nsr']:12.6g} {osr:>12s} "
-                     f"{r['yield']:7.2f} {int(r['n_ok']):3d}/{int(r['n_seeds']):<3d} "
+                     f"{y:>7s} {int(r['n_ok']):3d}/{int(r['n_seeds']):<3d} "
                      f"{d:>10s}{flag}")
         dropped = r.get('reasons') or {}
         if dropped:
@@ -368,71 +576,132 @@ def format_node_table(df):
 # =============================================================================
 # GROUPS -- match key and the window each stage's saturation uses
 # =============================================================================
-def stage_groups(stage, sp, scenario_name, final_time):
+def stage1_cohorts(scenario_arg, sp):
+    """{label: (tau_3_long, R_long)} for the cohorts to probe. 'all' is every
+    cal_1 cohort; otherwise a comma-separated list of scenario names."""
+    if scenario_arg == 'all':
+        pairs = unique_long_tau_r_long_pairs(sp)
+    else:
+        names = [n.strip() for n in scenario_arg.split(',') if n.strip()]
+        known = {s['name']: s for s in SCENARIOS}
+        for n in names:
+            if n not in known or known[n]['long_shedders_ratio'] <= 0:
+                raise SystemExit(f"--scenario {n}: not a long-shedder scenario "
+                                 f"of {SETTINGS_PATH}")
+        pairs = sorted({scenario_pair(n, sp) for n in names})
+    return {group_name_for_pair(p, sp): p for p in pairs}
+
+
+def stage_groups(stage, sp, scenario_arg):
     """({label: match key}, {label: window in days}) for one stage."""
     if stage == 1:
-        key = scenario_pair(scenario_name, sp)
+        cohorts = stage1_cohorts(scenario_arg, sp)
         # Intra-host divergence accumulates over one infection, not the run.
-        return {scenario_name: key}, {scenario_name: key[0] + phase_offset(sp)}
-
-    # One group, every individual standard: the long side is absent, not
-    # frozen, so the only key that identifies it is ratio 0.
+        return cohorts, {l: k[0] + phase_offset(sp) for l, k in cohorts.items()}
+    # One group, every individual standard: ratio 0 identifies it.
     key = (round(float(sp["tau_3_long"]), TAU_ROUND), 0.0)
-    return {CAL2_GROUP_NAME: key}, {CAL2_GROUP_NAME: float(final_time)}
+    return {CAL2_GROUP_NAME: key}, {CAL2_GROUP_NAME: float(CAL2_FINAL_TIME)}
 
 
-# =============================================================================
-# ONE STAGE, END TO END
-# =============================================================================
-def run_stage(stage, args, sp):
-    """Submit, measure, recommend and plot one stage. Returns a dict with
-    the recap lines, the plot path, and (stage 1) the calibrated NSR_long to
-    carry into stage 2."""
+def stage_spec(stage, args):
     nsr_param = ('nucleotide_substitution_rate_long' if stage == 1
                  else 'nucleotide_substitution_rate')
     group_keys = (('tau_3_long', 'R_long') if stage == 1
                   else ('tau_3_long', 'long_shedders_ratio'))
     target = args.target_osr_long if stage == 1 else args.target_osr_std
-    final_time = (args.final_time if args.final_time is not None else
-                  (CAL1_ISOLATED_FIXED_PARAMS['final_time'] if stage == 1
-                   else CAL2_FINAL_TIME))
+    return nsr_param, group_keys, target
 
-    ranges = {'min': args.nsr_min, 'max': args.nsr_max, 'steps': args.steps}
-    overrides = {'final_time': final_time}
+
+def stage_overrides(args):
+    """Only what the user asked for: the stage's own values otherwise."""
+    o = {}
+    if args.final_time is not None:
+        o['final_time'] = args.final_time
     if args.population_size is not None:
-        overrides['population_size'] = args.population_size
+        o['population_size'] = args.population_size
     if args.infected_at_start is not None:
-        overrides['infected_individuals_at_start'] = args.infected_at_start
+        o['infected_individuals_at_start'] = args.infected_at_start
+    return o
 
+
+def stage_settings(stage, windows, groups, args):
+    """settings_func for one probe: stage 1 takes {label: window}, stage 2
+    its single window."""
     if stage == 1:
-        settings_func = build_stage1(ranges, args.n_seeds, overrides,
-                                     args.ih_virus_emergence_rate,
-                                     args.scenario, sp)
-    else:
-        settings_func = build_stage2(ranges, args.n_seeds, overrides,
-                                     args.ih_virus_emergence_rate)
+        return build_stage1({groups[l]: w for l, w in windows.items()},
+                            args.steps, args.n_seeds, stage_overrides(args),
+                            args.ih_virus_emergence_rate, args.consensus)
+    return build_stage2(windows[CAL2_GROUP_NAME], args.steps, args.n_seeds,
+                        stage_overrides(args), args.ih_virus_emergence_rate,
+                        args.consensus)
 
-    groups, windows = stage_groups(stage, sp, args.scenario, final_time)
-    numbered = f"{EXP_NAME}_s{stage}_#{args.test_n}"
-    _, fixed_params, _ = settings_func()
 
-    print("\n=========================================================")
-    print(f" STAGE {stage} -- {'cal_1, intra-host clock' if stage == 1 else 'cal_2, global clock (standard only)'}")
-    print(f" experiment: {numbered}"
-          + (f"   scenario: {args.scenario}" if stage == 1 else ""))
-    print(f" sweep {nsr_param}: {args.nsr_min:g} .. {args.nsr_max:g} "
-          f"({args.steps} nodes), {args.n_seeds} seeds/node")
-    for k, v in fixed_params.items():
-        print(f"   {k}: {v}")
-    print("=========================================================\n")
-
-    set_slurm_resource_env(
-        args.slurm_mem if stage == 1 else args.slurm_mem_stage2,
-        args.slurm_time)
+def run_probe(stage, numbered, settings_func, args):
+    set_slurm_resource_env(args.slurm_mem if stage == 1 else args.slurm_mem_stage2,
+                           args.slurm_time)
     run_experiment(numbered, settings_func,
                    simplicity_runner=RUNNERS[args.runner],
                    archive_experiment=False)
 
+
+POP_KEYS = ('population_size', 'infected_individuals_at_start', 'R', 'R_long')
+SWITCH_KEYS = ('R_after_switch', 'R_switch_threshold',
+               'R_long_after_switch', 'R_long_switch_threshold')
+
+
+def population_lines(stage, settings_func, groups):
+    """{label: the population each group ran with}, from the built settings."""
+    varying, fixed, _ = settings_func()
+    by_key = {v: l for l, v in groups.items()}
+    out = {}
+    for g in varying['_scenario_groups']:
+        label = (by_key.get((round(g['tau_3_long'], TAU_ROUND),
+                             round(g['R_long'], TAU_ROUND)))
+                 if stage == 1 else next(iter(groups)))
+        if label is None:
+            continue
+        v = dict(fixed, **g)
+        parts = [f"{k} {v[k]}" for k in POP_KEYS if v.get(k) is not None]
+        sw = [f"{k} {v[k]}" for k in SWITCH_KEYS if v.get(k) is not None]
+        out[label] = ", ".join(parts + (sw or ['no R switch']))
+    return out
+
+
+def context_lines(stage, settings_func, args):
+    """The population a probe actually ran with, from the built settings."""
+    varying, fixed, _ = settings_func()
+    o = stage_overrides(args)
+    lines = [f"settings file: {SETTINGS_PATH}",
+             "population overrides: " + (", ".join(f"{k}={v}" for k, v in o.items())
+                                         if o else "none (the stage's own values)")]
+    lines += [f"  {k}: {v}" for k, v in fixed.items()]
+    for g in varying['_scenario_groups']:
+        if 'final_time' in g:
+            lines.append(f"  {g['name']}: final_time {g['final_time']}")
+    return lines
+
+
+# =============================================================================
+# ONE PASS (the original mode)
+# =============================================================================
+def run_stage(stage, args, sp):
+    """Submit, measure, recommend and plot one stage over one range."""
+    nsr_param, group_keys, target = stage_spec(stage, args)
+    groups, windows_d = stage_groups(stage, sp, args.scenario)
+    settings_func = stage_settings(
+        stage, {l: (args.nsr_min, args.nsr_max) for l in groups}, groups, args)
+    numbered = f"{EXP_NAME}_s{stage}_#{args.test_n}"
+    ctx = context_lines(stage, settings_func, args)
+
+    print("\n=========================================================")
+    print(f" STAGE {stage} -- {'cal_1, intra-host clock' if stage == 1 else 'cal_2, global clock (standard only)'}")
+    print(f" experiment: {numbered}   groups: {', '.join(groups)}")
+    print(f" sweep {nsr_param}: {args.nsr_min:g} .. {args.nsr_max:g} "
+          f"({args.steps} nodes), {args.n_seeds} seeds/node")
+    print("\n".join(ctx))
+    print("=========================================================\n")
+
+    run_probe(stage, numbered, settings_func, args)
     points_df, attempts_df = collect_points(
         numbered, stage, nsr_param, group_keys, args.min_seq, args.min_len)
 
@@ -442,21 +711,19 @@ def run_stage(stage, args, sp):
         f"measured: {'intra-host clock' if stage == 1 else 'global clock, standard individuals only'}",
         f"target OSR = {target}",
         f"sweep: {args.nsr_min:g} .. {args.nsr_max:g} ({args.steps} nodes), "
-        f"{args.n_seeds} seeds/node, final_time={final_time}",
+        f"{args.n_seeds} seeds/node",
         f"gates: min_seq={args.min_seq}, min_len={args.min_len}, "
         f"min_yield={args.min_yield}, saturation at d>{SATURATION_D}",
+        *ctx, "",
     ]
-    recap.append("")
 
     fig, ax = plt.subplots(figsize=(9, 5.5))
-    result = {'recap': recap, 'plot_path': None, 'nsr_long': None,
-              'recommendations': {},
-              'range_key': 'cal_long' if stage == 1 else 'cal_std'}
+    result = {'recap': recap, 'plot_path': None, 'recommendations': {},
+              'range_key': 'cal_1.nsr_long' if stage == 1 else 'cal_2.nsr_std'}
 
     for label, key in groups.items():
-        window = windows[label]
+        window = windows_d[label]
         recap.append(f"--- {label} (window {window:.1f} d) ---")
-
         nodes = node_table(points_df, attempts_df, key)
         if nodes.empty:
             recap.extend(["  no simulation output for this group", ""])
@@ -465,46 +732,354 @@ def run_stage(stage, args, sp):
 
         rec = recommend_range(nodes, target, window, args.min_yield)
         recap.extend(format_node_table(rec['table']))
-
         if rec['ok']:
             recap.append(f"  brackets target: OSR {rec['osr_lo']:.6f} @ NSR "
                          f"{rec['lo']:g}  ->  {rec['osr_hi']:.6f} @ NSR {rec['hi']:g}")
             recap.append(f"  highest usable node (yield+saturation): {rec['ceiling']:g}")
-            recap.append(f'  RECOMMENDED: {{"min": {rec["lo"]:g}, '
-                         f'"max": {rec["hi"]:g}, "steps": _NSR_STEPS}}')
             result['recommendations'][label] = (rec['lo'], rec['hi'])
             print(f"{label:20s}: brackets target in [{rec['lo']:g}, {rec['hi']:g}]"
                   f"  (usable ceiling {rec['ceiling']:g})")
         else:
             recap.append(f"  NO RECOMMENDATION: {rec['reason']}")
             print(f"{label:20s}: {rec['reason']}")
-
-        group_points = points_df[points_df['group_key'].apply(lambda k: k == key)] \
-            if not points_df.empty else points_df
+        group_points = (points_df[points_df['group_key'].apply(lambda k: k == key)]
+                        if not points_df.empty else points_df)
         if stage == 1 and not group_points.empty:
             nsr_long, how = calibrated_nsr_from_probe(
                 group_points, nsr_param, target, rec, args.model)
-            result['nsr_long'] = nsr_long
             recap.append(f"  inverts to NSR_long {nsr_long:.8f}  [{how}]")
             print(f"{label:20s}: inverts to NSR_long {nsr_long:.8f} ({how})")
         recap.append("")
+        _plot_nodes(ax, rec['table'], label, None, args.min_yield)
 
-        plot_df = rec['table'].dropna(subset=['mean_osr'])
-        if plot_df.empty:
-            continue          # nothing measurable; log axes reject empty data
-        line, = ax.plot(plot_df['nsr'], plot_df['mean_osr'], marker='o',
-                        linewidth=1.5, label=label)
-        starved = plot_df[plot_df['yield'] < args.min_yield]
-        ax.scatter(starved['nsr'], starved['mean_osr'], marker='x', s=90,
-                   color=line.get_color(), zorder=3)
-        saturated = plot_df[plot_df['d'] > SATURATION_D]
-        ax.scatter(saturated['nsr'], saturated['mean_osr'], facecolors='none',
-                   edgecolors=line.get_color(), s=140, zorder=3)
+    result['plot_path'] = _finish_plot(ax, target, nsr_param, numbered,
+                                       f"NSR range finder -- stage {stage}")
+    return result
 
+
+# =============================================================================
+# ZOOM -- passes until each group's bracket is confirmed
+# =============================================================================
+def zoom_start(stage, args):
+    if args.start_min is not None:
+        return (args.start_min, args.start_max)
+    current = NSR_RANGES['cal_long' if stage == 1 else 'cal_std']
+    return initial_window((current['min'], current['max']), args.wide_orders)
+
+
+def dry_run(stage, args, sp):
+    """Print what the first probe of a stage would submit; run nothing."""
+    groups, windows_d = stage_groups(stage, sp, args.scenario)
+    w = zoom_start(stage, args) if args.zoom else (args.nsr_min, args.nsr_max)
+    settings_func = stage_settings(stage, {l: w for l in groups}, groups, args)
+    varying, _, seeds = settings_func()
+    n = sum(args.steps for _ in varying['_scenario_groups']) * seeds
+    print(f"\n--- stage {stage} {'pass 1' if args.zoom else 'probe'}: "
+          f"{n} simulations ({len(groups)} group(s) x {args.steps} nodes x "
+          f"{seeds} seeds){' per pass, at most' if args.zoom else ''} ---")
+    print("\n".join(context_lines(stage, settings_func, args)))
+    nsr_param = stage_spec(stage, args)[0]
+    for g in varying['_scenario_groups']:
+        print(f"  {g['name']}: {nsr_param} "
+              + ", ".join(f"{x:.3g}" for x in g[nsr_param]))
+    for l in groups:
+        print(f"  {l}: saturation window {windows_d[l]:.1f} d")
+
+
+def _of_group(df, key):
+    return df[df['group_key'].apply(lambda k: k == key)] if not df.empty else df
+
+
+def pass_fit(row, nsr_param, target, model_type):
+    """probe_fit over one pass's seeds at its usable nodes."""
+    t, pts = row['table'], row['points']
+    usable = t.loc[t['usable'], 'nsr'].to_numpy() if not t.empty else []
+    if len(usable) < 2 or pts.empty:
+        return {'fit': None, 'nsr': None, 'ok': False, 'rows': pd.DataFrame(),
+                'how': f"fit unusable: {len(usable)} usable node(s), needs 2"}
+    keep = pts['nsr'].apply(lambda n: bool(np.isclose(n, usable).any()))
+    return probe_fit(pts[keep], nsr_param, target, model_type)
+
+
+def run_zoom_stage(stage, args, sp):
+    nsr_param, group_keys, target = stage_spec(stage, args)
+    groups, windows_d = stage_groups(stage, sp, args.scenario)
+    current = NSR_RANGES['cal_long' if stage == 1 else 'cal_std']
+    start = zoom_start(stage, args)
+    state = {l: zoom_state(start) for l in groups}
+    rows, ctx, pop = [], None, None
+
+    print("\n=========================================================")
+    print(f" STAGE {stage} ZOOM -- {', '.join(groups)}; start "
+          f"{start[0]:.3g} .. {start[1]:.3g}, up to {args.max_passes} passes")
+    print("=========================================================")
+
+    for p in range(1, args.max_passes + 1):
+        active = [l for l in groups if state[l]['active']]
+        if not active:
+            break
+        numbered = f"{EXP_NAME}_s{stage}_pass{p}_#{args.test_n}"
+        settings_func = stage_settings(stage, {l: state[l]['window'] for l in active},
+                                       groups, args)
+        if ctx is None:
+            ctx = context_lines(stage, settings_func, args)
+            pop = population_lines(stage, settings_func, groups)
+            print("\n".join(ctx))
+        print(f"\n--- stage {stage} pass {p}: {numbered} ---")
+        for l in active:
+            w = state[l]['window']
+            print(f"  {l:20s} {w[0]:.4g} .. {w[1]:.4g}")
+        run_probe(stage, numbered, settings_func, args)
+        points_df, attempts_df = collect_points(
+            numbered, stage, nsr_param, group_keys, args.min_seq, args.min_len)
+
+        for l in active:
+            nodes = node_table(points_df, attempts_df, groups[l])
+            df = (annotate(nodes, windows_d[l], args.min_yield)
+                  if not nodes.empty else pd.DataFrame())
+            row = zoom_advance(state[l], df, target, args.steps, windows_d[l], p)
+            row = dict(row, group=l, experiment=numbered,
+                       points=_of_group(points_df, groups[l]),
+                       attempts=_of_group(attempts_df, groups[l]))
+            row['fit'] = pass_fit(row, nsr_param, target, args.model)
+            rows.append(row)
+            print(f"  {l:20s} {row['action']}: {row['reason']}")
+
+    finals = {l: f for l in groups
+              if (f := zoom_finish(state[l])) is not None}
+    histories = {l: pd.concat(state[l]['history'], ignore_index=True)
+                 for l in groups if state[l]['history']}
+    combined = combine_ranges(finals, histories) if finals else None
+    plots_dir = dm.get_experiment_plots_dir(f"{EXP_NAME}_s{stage}_pass1_#{args.test_n}")
+    pass_plots = {}
+    for l in groups:
+        if not any(r['group'] == l for r in rows):
+            continue
+        try:   # a drawing bug must not cost the run its recap
+            pass_plots[l] = _plot_passes(
+                stage, l, [r for r in rows if r['group'] == l], finals.get(l),
+                state[l]['status'], target, nsr_param, (pop or {}).get(l, ''),
+                args, plots_dir)
+        except Exception as e:
+            plt.close('all')
+            print(f"  [per-pass plot for {l} failed: {type(e).__name__}: {e}]")
+
+    recap = [f"=== STAGE {stage} ZOOM ({'cal_1, intra-host clock' if stage == 1 else 'cal_2, global clock, standard individuals only'}) ===",
+             f"swept: {nsr_param}   target OSR = {target}",
+             f"start: {start[0]:.4g} .. {start[1]:.4g} "
+             + ("(--start-min/--start-max)" if args.start_min is not None else
+                f"({args.wide_orders:g} orders around the settings file's "
+                f"{current['min']:g} .. {current['max']:g})"),
+             f"{args.steps} nodes/pass, {args.n_seeds} seeds/node, "
+             f"max {args.max_passes} passes",
+             f"gates: min_seq={args.min_seq}, min_len={args.min_len}, "
+             f"min_yield={args.min_yield}, saturation at d>{SATURATION_D}",
+             *(ctx or []), ""]
+    for l in groups:
+        recap.append(f"--- {l} (saturation window {windows_d[l]:.1f} d) ---")
+        for r in (r for r in rows if r['group'] == l):
+            w = r['window']
+            recap.append(f"  pass {r['pass']}  {r['experiment']}  range "
+                         f"{w[0]:.4g} .. {w[1]:.4g}  -> {r['action']}: {r['reason']}")
+            if not r['table'].empty:
+                recap.extend(format_node_table(r['table']))
+            recap.append(f"    fit over usable nodes: {r['fit']['how']}"
+                         + (f" -> NSR {r['fit']['nsr']:.4g}" if r['fit']['ok'] else ""))
+        recap.append(f"  status: {state[l]['status']}")
+        if l in pass_plots:
+            recap.append(f"  per-pass plot: {pass_plots[l]}")
+        if l in finals:
+            f = finals[l]
+            recap.append(f'  RECOMMENDED: {{"min": {f["min"]:.3g}, "max": '
+                         f'{f["max"]:.3g}, "steps": {current["steps"]}}}  '
+                         f'({f["span"]:.2f} orders)')
+            recap.extend(f"    note: {n}" for n in f['notes'])
+        else:
+            recap.append("  NO RECOMMENDATION")
+        recap.append("")
+
+    fig, ax = plt.subplots(figsize=(9, 5.5))
+    for l in groups:
+        if l in histories:
+            _plot_nodes(ax, histories[l], l, finals.get(l), args.min_yield)
+    plot_path = _finish_plot(ax, target, nsr_param,
+                             f"{EXP_NAME}_s{stage}_zoom_#{args.test_n}",
+                             f"NSR range finder zoom -- stage {stage}",
+                             plots_dir)
+    recap += [f"merged plot (every pass, one line per group): {plot_path}", ""]
+
+    return {'recap': recap, 'plot_path': plot_path, 'rows': rows,
+            'plot_paths': list(pass_plots.values()),
+            'finals': finals, 'combined': combined, 'steps': current['steps'],
+            'range_key': 'cal_1.nsr_long' if stage == 1 else 'cal_2.nsr_std',
+            'recommendations': {l: (f['min'], f['max']) for l, f in finals.items()},
+            'stage': stage}
+
+
+# =============================================================================
+# PLOTS AND ARTIFACTS
+# =============================================================================
+def _plot_nodes(ax, table, label, final, min_yield):
+    df = table.dropna(subset=['mean_osr']).sort_values('nsr')
+    if df.empty:
+        return
+    line, = ax.plot(df['nsr'], df['mean_osr'], marker='o', linewidth=1.2,
+                    label=label)
+    c = line.get_color()
+    ax.scatter(df.loc[df['starved'], 'nsr'], df.loc[df['starved'], 'mean_osr'],
+               marker='x', s=90, color=c, zorder=3)
+    ax.scatter(df.loc[df['saturated'], 'nsr'], df.loc[df['saturated'], 'mean_osr'],
+               facecolors='none', edgecolors=c, s=140, zorder=3)
+    if final is not None:
+        ax.axvspan(final['min'], final['max'], color=c, alpha=0.12)
+
+
+def _jitter(n, rng):
+    return 10 ** rng.uniform(-0.015, 0.015, n)
+
+
+def _plot_passes(stage, label, rows, final, status, target, nsr_param, pop,
+                 args, plots_dir):
+    """One figure per group, one panel per pass, shared log axes: every seed's
+    OSR, node means, starved/saturated nodes, the window probed, the bracket,
+    the pipeline's fit over the usable nodes, and the final range."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    import textwrap
+    rng = np.random.default_rng(0)
+    n = len(rows)
+    fig, axes = plt.subplots(1, n, figsize=(max(4.8 * n + 0.6, 10), 6.6), sharex=True,
+                             sharey=True, squeeze=False, layout='constrained')
+    xs, ys = [], [target]
+    for ax, r in zip(axes[0], rows):
+        t, pts, att, pf = r['table'], r['points'], r['attempts'], r['fit']
+        xs += list(r['window'])
+        hidden = 0
+        if r['bracket']:
+            ax.axvspan(r['bracket']['lo'], r['bracket']['hi'], color='tab:green',
+                       alpha=0.18, lw=0, zorder=0)
+        for x in r['window']:
+            ax.axvline(x, color='0.35', ls=':', lw=1.3, zorder=1)
+        ax.axhline(target, color='black', ls='--', lw=1.3, zorder=1)
+        if not pts.empty:
+            x = pts['nsr'].to_numpy()
+            o = pts['observed_substitution_rate'].to_numpy()
+            ok = o > 0
+            hidden += int((~ok).sum())
+            ax.scatter(x[ok] * _jitter(ok.sum(), rng), o[ok], s=12,
+                       color='tab:blue', alpha=0.5, lw=0, zorder=2)
+            ys += list(o[ok])
+        if not att.empty:
+            gx = np.array([nn for nn, g in zip(att['nsr'], att['gated_osr'])
+                           for _ in g])
+            gy = np.array([v for g in att['gated_osr'] for v in g])
+            if len(gy):
+                ok = gy > 0
+                hidden += int((~ok).sum())
+                ax.scatter(gx[ok] * _jitter(ok.sum(), rng), gy[ok], s=18,
+                           marker='v', facecolors='none', edgecolors='0.45',
+                           lw=0.8, zorder=2)
+                ys += list(gy[ok])
+        if not t.empty:
+            m = t[t['mean_osr'] > 0]
+            ax.plot(m['nsr'], m['mean_osr'], color='navy', marker='D', ms=5,
+                    lw=1.2, zorder=4)
+            ys += list(m['mean_osr'])
+            low = t['mean_osr'] <= 0          # off a log axis: drawn at the bottom
+            if low.any():
+                ax.scatter(t.loc[low, 'nsr'], [0.04] * int(low.sum()),
+                           transform=ax.get_xaxis_transform(), marker='D', s=30,
+                           facecolors='none', edgecolors='navy', lw=1.2,
+                           zorder=4, clip_on=False)
+            st = t['starved']
+            on = st & (t['mean_osr'] > 0)
+            ax.scatter(t.loc[on, 'nsr'], t.loc[on, 'mean_osr'], marker='x',
+                       s=120, color='crimson', lw=2, zorder=5)
+            if (st & ~on).any():
+                ax.scatter(t.loc[st & ~on, 'nsr'], [0.04] * int((st & ~on).sum()),
+                           transform=ax.get_xaxis_transform(), marker='x',
+                           s=120, color='crimson', lw=2, zorder=5, clip_on=False)
+            sat = t['saturated']
+            ax.scatter(t.loc[sat, 'nsr'], t.loc[sat, 'mean_osr'], s=200,
+                       facecolors='none', edgecolors='darkorange', lw=1.8,
+                       zorder=5)
+        if pf['fit'] is not None:
+            xr = pf['rows']['nsr']
+            xv = np.geomspace(xr.min(), xr.max(), 200)
+            yv = np.asarray(pf['fit'].eval(x=xv), float)
+            ok = np.isfinite(yv) & (yv > 0)
+            ax.plot(xv[ok], yv[ok], color='tab:orange', lw=2, zorder=3)
+        if pf['ok']:
+            ax.plot(pf['nsr'], target, marker='*', ms=16, color='tab:orange',
+                    mec='black', zorder=6)
+            xs.append(pf['nsr'])
+        if final is not None and r is rows[-1]:
+            ax.axvspan(final['min'], final['max'], facecolor='none',
+                       edgecolor='purple', hatch='//', lw=1.2, zorder=1)
+            xs += [final['min'], final['max']]
+        n_nodes = len(t) if not t.empty else 0
+        n_seeds = int(t['n_seeds'].max()) if not t.empty else args.n_seeds
+        ax.set_title(f"pass {r['pass']}: {n_nodes} nodes x {n_seeds} seeds\n"
+                     f"next: {r['action']}", fontsize=10)
+        note = "fit: " + pf['how'] + (
+            f"; crosses target at NSR {pf['nsr']:.3g}" if pf['ok'] else "")
+        if hidden:
+            note += f"; {hidden} seed(s) with OSR <= 0 not shown"
+        ax.set_xlabel(nsr_param + "\n" + textwrap.fill(note, 52), fontsize=8)
+        ax.grid(True, alpha=0.3, which='both')
+    ax0 = axes[0][0]
+    ax0.set_xscale('log')
+    ax0.set_yscale('log')
+    ys = [y for y in ys if y > 0 and np.isfinite(y)]
+    ax0.set_ylim(min(ys) / 2, max(ys) * 2)
+    ax0.set_xlim(min(xs) / 1.5, max(xs) * 1.5)
+    ax0.set_ylabel("OSR, " + ("intra-host clock" if stage == 1 else
+                              "global clock (standard)"), fontsize=10)
+    rng_txt = (f"final range {final['min']:.3g} .. {final['max']:.3g} "
+               f"({final['span']:.2f} orders)" if final else "no final range")
+    fig.suptitle(
+        f"NSR range finder zoom -- stage {stage} "
+        f"({'cal_1' if stage == 1 else 'cal_2'}), group {label}\n"
+        + textwrap.fill(pop, 130) + f"\nstatus: {status}; {rng_txt}",
+        fontsize=10)
+    handles = [
+        Line2D([], [], ls='', marker='o', ms=4, color='tab:blue', alpha=0.6,
+               label='seed OSR (passed min_seq/min_len)'),
+        Line2D([], [], ls='', marker='v', ms=5, mfc='none', mec='0.45',
+               label='seed dropped by min_seq/min_len (not in mean/fit)'),
+        Line2D([], [], color='navy', marker='D', ms=5, label='node mean OSR'),
+        Line2D([], [], ls='', marker='D', ms=5, mfc='none', mec='navy',
+               label='node mean OSR <= 0 (at the bottom)'),
+        Line2D([], [], ls='', marker='x', ms=9, mew=2, color='crimson',
+               label=f'starved node (yield < {args.min_yield:g}; at the bottom '
+                     'if no mean)'),
+        Line2D([], [], ls='', marker='o', ms=11, mfc='none', mec='darkorange',
+               mew=1.8, label=f'saturated node (d > {SATURATION_D:g})'),
+        Line2D([], [], color='0.35', ls=':', label='window probed this pass'),
+        Patch(color='tab:green', alpha=0.18, label='bracket found this pass'),
+        Line2D([], [], color='black', ls='--', label=f'target OSR {target:g}'),
+        Line2D([], [], color='tab:orange', lw=2, marker='*', ms=12, mec='black',
+               label=f'pipeline fit ({args.model}), usable nodes; '
+                     '* = target crossing'),
+        Patch(facecolor='none', edgecolor='purple', hatch='//',
+              label='final recommended range (last pass)'),
+    ]
+    fig.legend(handles=handles, loc='outside lower center', ncol=2 if n <= 2 else 3,
+               fontsize=8)
+    safe = "".join(c if c.isalnum() or c in '_.+-' else '_' for c in label)
+    os.makedirs(plots_dir, exist_ok=True)
+    path = os.path.join(plots_dir, f"{EXP_NAME}_s{stage}_zoom_#{args.test_n}_"
+                                   f"{safe}_passes.png")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    print(f"Per-pass plot saved to: {path}")
+    return path
+
+
+def _finish_plot(ax, target, nsr_param, stem, title, plots_dir=None):
     ax.axhline(target, color='black', linestyle='--', linewidth=1.5,
                label=f'target {target:g}')
-    if ax.lines and any(len(l.get_xdata()) and l.get_label() != f'target {target:g}'
-                        for l in ax.lines):
+    if len(ax.lines) > 1:
         ax.set_xscale('log')
         ax.set_yscale('log')
     else:
@@ -512,20 +1087,57 @@ def run_stage(stage, args, sp):
                 ha='center', va='center', transform=ax.transAxes)
     ax.set_xlabel(nsr_param)
     ax.set_ylabel("mean observed substitution rate")
-    ax.set_title(f"NSR range finder -- stage {stage} ({numbered})\n"
-                 "x = below min yield, o = saturated")
+    ax.set_title(f"{title} ({stem})\nx = starved, o = saturated, "
+                 "band = recommended range")
     ax.legend(fontsize=8)
     ax.grid(True, alpha=0.3, which='both')
     plt.tight_layout()
-
-    plot_path = os.path.join(dm.get_experiment_plots_dir(numbered),
-                             f"{numbered}_nsr_range_finder.png")
-    plt.savefig(plot_path, dpi=200)
+    plots_dir = plots_dir or dm.get_experiment_plots_dir(stem)
+    os.makedirs(plots_dir, exist_ok=True)
+    path = os.path.join(plots_dir, f"{stem}_nsr_range_finder.png")
+    plt.savefig(path, dpi=200)
     plt.close()
-    result['plot_path'] = plot_path
-    print(f"Plot saved to: {plot_path}")
+    print(f"Plot saved to: {path}")
+    return path
 
-    return result
+
+def paste_lines(stage_results):
+    """The recommended ranges, in the settings file's format."""
+    out = []
+    for r in stage_results:
+        values = list(r['recommendations'].values())
+        if not values:
+            out.append(f"  {r['range_key']}: no recommendation")
+            continue
+        lo, hi = min(v[0] for v in values), max(v[1] for v in values)
+        steps = r.get('steps') or NSR_RANGES['cal_long' if r['range_key'].startswith('cal_1')
+                                             else 'cal_std']['steps']
+        cover = (f"   # covers {', '.join(sorted(r['recommendations']))}"
+                 if len(values) > 1 else '')
+        out.append(f'  {r["range_key"]}: {json.dumps({"min": float(f"{lo:.3g}"), "max": float(f"{hi:.3g}"), "steps": steps})}{cover}')
+        for w in (r.get('combined') or {}).get('warnings', []):
+            out.append(f"    WARNING: {w}")
+    return out
+
+
+def pass_csv_rows(stage_results):
+    rows = []
+    for r in stage_results:
+        for p in r.get('rows', []):
+            base = {'stage': r['stage'], 'pass': p['pass'], 'group': p['group'],
+                    'experiment': p['experiment'], 'range_min': p['window'][0],
+                    'range_max': p['window'][1],
+                    'bracket_lo': p['bracket']['lo'] if p['bracket'] else np.nan,
+                    'bracket_hi': p['bracket']['hi'] if p['bracket'] else np.nan,
+                    'action': p['action'], 'reason': p['reason']}
+            if p['table'].empty:
+                rows.append(base)
+            for _, n in p['table'].iterrows():
+                rows.append(dict(base, nsr=n['nsr'], mean_osr=n['mean_osr'],
+                                 n_ok=n['n_ok'], n_seeds=n['n_seeds'],
+                                 yield_=n['yield'], d=n['d'],
+                                 starved=n['starved'], saturated=n['saturated']))
+    return pd.DataFrame(rows).rename(columns={'yield_': 'yield'})
 
 
 def write_artifacts(test_n, stage_results):
@@ -533,108 +1145,140 @@ def write_artifacts(test_n, stage_results):
     recap = []
     for r in stage_results:
         recap.extend(r['recap'])
-
-    # NSR_RANGES holds ONE range per stage ("cal_long"/"cal_std"), not one
-    # per group, so several groups collapse to the bracket covering them all.
-    paste = []
-    for r in stage_results:
-        values = list(r['recommendations'].values())
-        if values:
-            paste.append((r['range_key'],
-                          min(lo for lo, _ in values),
-                          max(hi for _, hi in values),
-                          sorted(r['recommendations'])))
-    if paste:
-        recap.append("--- paste into impact_long_shedders_config.NSR_RANGES ---")
-        for key, lo, hi, labels in paste:
-            recap.append(f'  "{key}": {{"min": {lo:g}, "max": {hi:g}, '
-                         f'"steps": _NSR_STEPS}}'
-                         + (f'   # covers {", ".join(labels)}'
-                            if len(labels) > 1 else ''))
-        recap.append("")
+    recap.append(f"--- paste into the settings file ({SETTINGS_PATH}) ---")
+    recap.extend(paste_lines(stage_results))
+    recap.append("")
 
     recap_dir = os.path.join(dm.get_data_dir(), "tests")
     os.makedirs(recap_dir, exist_ok=True)
     recap_path = os.path.join(recap_dir, f"test_nsr_range_out_#{test_n}.txt")
     with open(recap_path, "w") as f:
         f.write("\n".join(recap))
+    print("\n" + "\n".join(recap[-(len(stage_results) + 6):]))
     print(f"\nRecap written to: {recap_path}")
+
+    csv_path = None
+    if any(r.get('rows') for r in stage_results):
+        csv_path = os.path.join(recap_dir, f"test_nsr_range_passes_#{test_n}.csv")
+        pass_csv_rows(stage_results).to_csv(csv_path, index=False)
+        print(f"Per-pass table written to: {csv_path}")
 
     zip_path = os.path.join(dm.get_data_dir(),
                             f"{EXP_NAME}_#{test_n}_artifacts.zip")
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.write(recap_path, arcname=os.path.basename(recap_path))
+        for p in (recap_path, csv_path):
+            if p:
+                zf.write(p, arcname=os.path.basename(p))
         for r in stage_results:
-            if r['plot_path'] and os.path.isfile(r['plot_path']):
-                zf.write(r['plot_path'], arcname=os.path.basename(r['plot_path']))
+            for pp in [r['plot_path'], *r.get('plot_paths', [])]:
+                if pp and os.path.isfile(pp):
+                    zf.write(pp, arcname=os.path.basename(pp))
     print(f"Artifacts zipped to: {zip_path}")
-
     return recap_path, zip_path
 
 
 def main():
+    sl = SETTINGS["slurm"]
     parser = argparse.ArgumentParser(
         description="HPC test: find the NSR sweep ranges for cal_1 and "
-                    "cal_2. Runs both stages by default. They are "
-                    "independent: neither reads the other.")
+                    "cal_2. Runs both stages by default; they are independent.")
     parser.add_argument('test_n', type=int)
+    parser.add_argument('--settings', type=str, default=None,
+                        help="Experiment settings file (default: "
+                             f"${es.SETTINGS_ENV} or {os.path.basename(es.DEFAULT_SETTINGS)}).")
     parser.add_argument('--stage', type=str, default='both',
-                        choices=['both', '1', '2'],
-                        help="Default 'both': cal_1 then cal_2, sequentially.")
+                        choices=['both', '1', '2'])
     parser.add_argument('--runner', type=str, default='slurm',
                         choices=['serial', 'multiprocessing', 'slurm'])
-    parser.add_argument('--scenario', type=str, default=DEFAULT_SCENARIO,
-                        choices=[s["name"] for s in SCENARIOS],
-                        help=f"Scenario to probe (default {DEFAULT_SCENARIO}). "
-                            "One group per run keeps the probe cheap; stage 1 "
-                            "resolves it to its (tau_3_long, R_long) pair.")
-    parser.add_argument('--n-seeds', type=int, default=DEFAULT_SEEDS,
-                        help="Seeds per node; this is reconnaissance, not a fit.")
+    parser.add_argument('--scenario', type=str, default=None,
+                        help="Stage 1 cohorts: 'all', or comma-separated "
+                             f"scenario names. Default {DEFAULT_SCENARIO}; "
+                             "'all' with --zoom.")
+    parser.add_argument('--n-seeds', type=int, default=DEFAULT_SEEDS)
     parser.add_argument('--nsr-min', type=float, default=DEFAULT_NSR_MIN)
     parser.add_argument('--nsr-max', type=float, default=DEFAULT_NSR_MAX)
-    parser.add_argument('--steps', type=int, default=DEFAULT_STEPS)
+    parser.add_argument('--steps', type=int, default=DEFAULT_STEPS,
+                        help="Nodes per probe (per pass with --zoom).")
+    parser.add_argument('--zoom', action='store_true',
+                        help="Recursive passes, each re-centred on the last bracket.")
+    parser.add_argument('--max-passes', type=int, default=DEFAULT_MAX_PASSES)
+    parser.add_argument('--wide-orders', type=float, default=DEFAULT_WIDE_ORDERS,
+                        help="Pass 1 width in orders of magnitude, centred on "
+                             "the settings file's range.")
+    parser.add_argument('--start-min', type=float, default=None,
+                        help="Pass 1 window instead (needs --stage 1 or 2).")
+    parser.add_argument('--start-max', type=float, default=None)
+    parser.add_argument('--dry-run', action='store_true',
+                        help="Print each stage's first probe; run nothing.")
     parser.add_argument('--population-size', type=int, default=None,
-                        help="Probe-scale population; default is the stage's "
-                            "own production value.")
+                        help="Override; default is the stage's own value.")
     parser.add_argument('--infected-at-start', type=int, default=None,
-                        help="Probe-scale initial infected; default is the "
-                            "stage's own production value.")
+                        help="Override; default is the stage's own value.")
     parser.add_argument('--final-time', type=int, default=None,
-                        help="Override both stages' window. Default: each "
-                            f"stage's own (cal_1 "
-                            f"{CAL1_ISOLATED_FIXED_PARAMS['final_time']}, "
-                            f"cal_2 {CAL2_FINAL_TIME}).")
-    parser.add_argument('--target-osr-std', type=float, default=0.0013)
-    parser.add_argument('--target-osr-long', type=float, default=0.00205)
+                        help="Override every group's window; default is each "
+                             "stage's (and each cal_1 cohort's) own.")
+    parser.add_argument('--target-osr-std', type=float,
+                        default=SETTINGS['targets']['osr_std'])
+    parser.add_argument('--target-osr-long', type=float,
+                        default=SETTINGS['targets']['osr_long'])
     parser.add_argument('--model', type=str, default='exp',
                         choices=['lin', 'log', 'exp', 'tan'],
-                        help="Fit model used to invert stage 1's probe "
-                            "into a calibrated NSR_long.")
+                        help="Fit model (cal_1/cal_2's default: exp). One-pass: "
+                             "inverts stage 1's probe into an NSR_long; zoom: "
+                             "the fit drawn on every per-pass plot.")
+    parser.add_argument('--consensus', type=str, default=SETTINGS['consensus'],
+                        choices=list(es.CONSENSUS_MODES))
     parser.add_argument('--ih-virus-emergence-rate', type=float,
                         default=USER_FIXED_PARAMS['IH_virus_emergence_rate'])
     parser.add_argument('--min-seq', type=int, default=30)
     parser.add_argument('--min-len', type=int, default=100)
     parser.add_argument('--min-yield', type=float, default=0.25,
-                        help="Min share of seeds a node must keep to be "
-                            "eligible for the recommended range.")
+                        help="Min share of seeds a node must keep to be usable.")
     add_slurm_resource_args(parser)
-    parser.add_argument('--slurm-mem-stage2', type=str, default=STAGE2_SLURM_MEM,
-                        help="Per-task SLURM memory for stage 2 ONLY (default "
-                            f"{STAGE2_SLURM_MEM}); stage 1 uses --slurm-mem.")
+    parser.set_defaults(slurm_mem=sl["mem"],
+                        slurm_time=sl["time"] or os.environ["SIMPLICITY_SLURM_TIME"])
+    parser.add_argument('--slurm-mem-stage2', type=str,
+                        default=sl["mem_cal2"] or sl["mem"],
+                        help="Per-task SLURM memory for stage 2 (default: the "
+                             "settings file's slurm.mem_cal2, else slurm.mem).")
     args = parser.parse_args()
 
-    sp = sm.read_standard_parameters_values()
+    if args.settings and os.path.abspath(args.settings) != SETTINGS_PATH:
+        raise SystemExit(f"--settings {args.settings} was not loaded "
+                         f"(the config read {SETTINGS_PATH})")
+    if args.scenario is None:
+        args.scenario = 'all' if args.zoom else DEFAULT_SCENARIO
     stages = [1, 2] if args.stage == 'both' else [int(args.stage)]
+    if (args.start_min is None) != (args.start_max is None):
+        raise SystemExit("--start-min and --start-max go together")
+    if args.start_min is not None and len(stages) > 1:
+        raise SystemExit("--start-min/--start-max need --stage 1 or --stage 2")
+    if args.zoom and args.steps < 5:
+        # bracket + one spacing each side is 3 spacings: narrower only at 5+
+        raise SystemExit("--zoom needs --steps >= 5")
+
+    sp = sm.read_standard_parameters_values()
+    # before any builder runs: make_settings reads the walltime for max_runtime
+    set_slurm_resource_env(args.slurm_mem, args.slurm_time)
+    # calibration reads four outputs; dm.skipped_outputs() raises if undeclared
+    set_calibration_output_env()
 
     print("\n#########################################################")
-    print(f" NSR range finder, test #{args.test_n} -- stages {stages}")
-    print(f" scenario {args.scenario} (stage 1 only), {args.n_seeds} seeds/node, "
-          f"{args.steps} nodes over {args.nsr_min:g}..{args.nsr_max:g}")
+    print(f" NSR range finder, test #{args.test_n} -- stages {stages}"
+          + (f", zoom up to {args.max_passes} passes" if args.zoom else ""))
+    print(f" settings: {SETTINGS_PATH}")
+    print(f" {args.n_seeds} seeds/node, {args.steps} nodes"
+          + ("" if args.zoom else f" over {args.nsr_min:g}..{args.nsr_max:g}"))
+    print(" population: the stage's own" if not stage_overrides(args) else
+          f" population OVERRIDES: {stage_overrides(args)}")
     print("#########################################################")
 
-    stage_results = [run_stage(stage, args, sp) for stage in stages]
-
-    write_artifacts(args.test_n, stage_results)
+    if args.dry_run:
+        for stage in stages:
+            dry_run(stage, args, sp)
+        return
+    run = run_zoom_stage if args.zoom else run_stage
+    write_artifacts(args.test_n, [run(stage, args, sp) for stage in stages])
 
 
 if __name__ == "__main__":

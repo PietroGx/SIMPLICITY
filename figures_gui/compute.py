@@ -2,7 +2,10 @@
 episodes at one clustering threshold, at DAILY resolution.
 
 One run of this writes one CLADE BUILD: a directory under `cache/`, named for
-its parameters and a hash of the code that produced it.
+its parameters and a hash of the code that produced it. With --pairs it writes
+one build per (smoothing window, prominence) pair from a single clustering of
+each run, since only the episodes depend on those two; sweep.py runs the grid
+that way, one (k, m_T) group per call.
 
 Why this reads the raw run output rather than the clade-explorer export: that
 export downsamples to 120 time points, about 9 days apart. Episode rise times
@@ -298,7 +301,9 @@ def run_daily(ssod, p, mt=None, max_clades=MAX_DAILY_CLADES):
 
 
 def _one(job):
-    scenario, ssod, p = job
+    """One run's record for every (win, prom) in `pairs`, from one clustering:
+    only the episodes depend on win and prom."""
+    scenario, ssod, p, pairs = job
     seed = os.path.basename(ssod)
     sys.setrecursionlimit(300000)
     ctx, err = run_context(ssod, p["k"], p.get("window", "post"),
@@ -329,7 +334,7 @@ def _one(job):
     tinf = ind["t_infection"].astype(float).to_numpy()
     tx_post = cl.transmitted_lineages(ind[tinf >= cutoff]).value_counts().to_dict()
 
-    crec, erec = [], []
+    crec, ys = [], []
     for ci, c in enumerate(cols):
         nd = int(ndef_of.get(c, 0) or 0)
         parent = par_of.get(c)
@@ -363,20 +368,36 @@ def _one(job):
                                   if cl.normalise_host_type(
                                       lin2host.get(rootlin)) == "long"
                                   else LAB["standard"]))
+        ys.append(y)
 
-        if len(t_post) < 3:
-            continue
-        ys = smooth(y, t_post, p["win"])
-        h, eps = episodes_of(ys, p["prom"])
+    base = dict(seed=seed, phi=None if phi is None else round(phi, 2),
+                end=round(end, 2), n_tx_run=n_tx_run,
+                n_infected=int(len(ind)),
+                n_long_hosts=int(sum(
+                    1 for h in ind["type"]
+                    if cl.normalise_host_type(h) == "long")),
+                max_div=max((c["max_div"] for c in crec), default=0))
+    return scenario, seed, {(w, pr): dict(base, clades=crec,
+                                          episodes=_episodes(ys, t_post, w, pr, p["lo"], p["hi"]))
+                            for w, pr in pairs}, None
+
+
+def _episodes(ys, t_post, win, prom, lo, hi):
+    erec = []
+    if len(t_post) < 3:
+        return erec
+    for ci, y in enumerate(ys):
+        sm = smooth(y, t_post, win)
+        h, eps = episodes_of(sm, prom)
         if not eps:
             continue
         rs = [dict(r, cens=c) for r, c in
-              ((rise_of(ys, t_post, a, b, p["lo"], p["hi"]), c) for a, b, c in eps)
+              ((rise_of(sm, t_post, a, b, lo, hi), c) for a, b, c in eps)
               if r is not None]
         if not rs:
             continue
         # the emergence episode is the one containing the clade's own maximum
-        imax = int(np.argmax(ys))
+        imax = int(np.argmax(sm))
         emg = min(rs, key=lambda r: (not (r["a"] <= imax <= r["b"]), -r["amp"]))
         for r in rs:
             erec.append(dict(c=ci,
@@ -388,16 +409,7 @@ def _one(job):
                              amp=round(r["amp"], 5),
                              top=round(r["top"], 5),
                              emg=bool(r is emg), cens=bool(r["cens"])))
-
-    rec = dict(seed=seed, phi=None if phi is None else round(phi, 2),
-               end=round(end, 2), n_tx_run=n_tx_run,
-               n_infected=int(len(ind)),
-               n_long_hosts=int(sum(
-                   1 for h in ind["type"]
-                   if cl.normalise_host_type(h) == "long")),
-               max_div=max((c["max_div"] for c in crec), default=0),
-               clades=crec, episodes=erec)
-    return scenario, seed, rec, None
+    return erec
 
 
 def main():
@@ -411,69 +423,93 @@ def main():
     for name, val in DEFAULTS.items():
         ap.add_argument(f"--{name}", type=type(val), default=val)
     ap.add_argument("--window", choices=WINDOWS, default="post")
+    ap.add_argument("--pairs", type=str, default="",
+                    help="win:prom,...: one build per pair from one clustering; "
+                         "replaces --win/--prom")
     a = ap.parse_args()
 
     p = {n: getattr(a, n) for n in DEFAULTS}
     p["window"] = a.window
-    key = params_key(p)
-    outdir = os.path.join(a.out, key)
-    os.makedirs(outdir, exist_ok=True)
+    pairs = [tuple(float(x) for x in s.split(":")) for s in a.pairs.split(",") if s] \
+        or [(a.win, a.prom)]
+    builds = {wp: dict(p, win=wp[0], prom=wp[1]) for wp in pairs}
+    keys = {wp: params_key(bp) for wp, bp in builds.items()}
+    for key in keys.values():
+        os.makedirs(os.path.join(a.out, key), exist_ok=True)
 
     want = set(x for x in a.scenarios.split(",") if x) or set(SCEN_ORDER)
     present, _ = resolve_scenarios(a.exp_name, a.exp_num, required=SCEN_ORDER)
     jobs = []
     for sc in [s for s in SCEN_ORDER if s in present and s in want]:
         for s in dm.get_seeded_simulation_output_dirs(one_sod(a.exp_name, sc, a.exp_num))[:a.seeds]:
-            jobs.append((sc, s, p))
-    print(f"[clades] {len(jobs)} runs at {key}", flush=True)
+            jobs.append((sc, s, p, pairs))
+    print(f"[clades] {len(jobs)} runs at {len(pairs)} build(s): "
+          + ", ".join(keys.values()), flush=True)
 
-    per, failed = {}, []
+    # a scenario's files are written as soon as its last run returns, so only
+    # the scenarios in flight are held, each once per build
+    left = {}
+    for sc, *_ in jobs:
+        left[sc] = left.get(sc, 0) + 1
+    got, counts, failed, tally = {}, {}, [], {wp: {} for wp in pairs}
     with Pool(a.procs) as pool:
-        for i, (sc, sd, rec, err) in enumerate(pool.imap_unordered(_one, jobs, chunksize=1), 1):
+        for i, (sc, sd, recs, err) in enumerate(pool.imap_unordered(_one, jobs, chunksize=1), 1):
             if err:
                 failed.append((sc, sd, err))
             else:
-                per.setdefault(sc, []).append(rec)
+                got.setdefault(sc, []).append(recs)
+                counts[sc] = counts.get(sc, 0) + 1
+            left[sc] -= 1
+            if not left[sc] and sc in got:
+                for wp in pairs:
+                    rs = sorted((r[wp] for r in got[sc]), key=lambda r: r["seed"])
+                    with open(os.path.join(a.out, keys[wp], f"clades_{sc}.json"), "w") as fh:
+                        json.dump({"scenario": sc, "runs": rs}, fh)
+                    tally[wp][sc] = _tally(rs)
+                del got[sc]
             if i % 10 == 0 or i == len(jobs):
                 print(f"[clades] {i}/{len(jobs)}", flush=True)
 
-    for sc in per:
-        per[sc].sort(key=lambda r: r["seed"])
-        with open(os.path.join(outdir, f"clades_{sc}.json"), "w") as fh:
-            json.dump({"scenario": sc, "runs": per[sc]}, fh)
-
     try:
-        meta = scenario_meta(a.exp_name)
-    except Exception:
+        meta = scenario_meta(a.exp_name, a.exp_num)
+    except Exception as exc:
+        print(f"[clades] scenario_meta unavailable, index.json gets no meta: {exc}")
         meta = {}
-    idx = dict(params=p, key=key, code=code_hash(),
-               scenarios=[s for s in SCEN_ORDER if s in per],
-               counts={s: len(v) for s, v in per.items()}, meta=meta,
-               failed=[{"scenario": s, "seed": d, "why": w} for s, d, w in failed])
-    with open(os.path.join(outdir, "index.json"), "w") as fh:
-        json.dump(idx, fh, indent=1)
+    for wp in pairs:
+        outdir = os.path.join(a.out, keys[wp])
+        idx = dict(params=builds[wp], key=keys[wp], code=code_hash(),
+                   scenarios=[s for s in SCEN_ORDER if s in counts],
+                   counts=counts, meta=meta,
+                   failed=[{"scenario": s, "seed": d, "why": w} for s, d, w in failed])
+        with open(os.path.join(outdir, "index.json"), "w") as fh:
+            json.dump(idx, fh, indent=1)
 
-    print(f"\n[clades] {sum(len(v) for v in per.values())} runs -> {outdir}")
-    for s in idx["scenarios"]:
-        rs = per[s]
-        nc = sum(len(r["clades"]) for r in rs)
-        ne = sum(len(r["episodes"]) for r in rs)
-        # clades as DESIGNATED: rule B already applied the support term during
-        # designation, so this only drops definer-less non-root groups. It is
-        # not the old "at m_T=1%" number, which filtered a divergence-only
-        # partition and discarded the lineages it dropped.
-        oc = oe = 0
-        for r in rs:
-            keep = {c["c"] for c in cl.keep_designated_clades(r["clades"])}
-            oc += len(keep)
-            oe += sum(1 for e in r["episodes"] if e["c"] in keep)
-        print(f"  {s:12s} {len(rs):3d} runs  {nc:7,d} groups  {ne:7,d} episodes"
-              f"   designated: {oc:5,d} clades  {oe:5,d} episodes"
-              f"  {oe/max(oc,1):.2f} per clade")
+        print(f"\n[clades] {sum(counts.values())} runs -> {outdir}")
+        for s in idx["scenarios"]:
+            n, nc, ne, oc, oe = tally[wp][s]
+            print(f"  {s:12s} {n:3d} runs  {nc:7,d} groups  {ne:7,d} episodes"
+                  f"   designated: {oc:5,d} clades  {oe:5,d} episodes"
+                  f"  {oe/max(oc,1):.2f} per clade")
     if failed:
         print(f"\n[clades] {len(failed)} FAILED")
         for s, d, w in failed[:10]:
             print(f"  {s} {d}: {w}")
+
+
+def _tally(rs):
+    """(runs, groups, episodes, designated clades, their episodes) for the log."""
+    nc = sum(len(r["clades"]) for r in rs)
+    ne = sum(len(r["episodes"]) for r in rs)
+    # clades as DESIGNATED: rule B already applied the support term during
+    # designation, so this only drops definer-less non-root groups. It is
+    # not the old "at m_T=1%" number, which filtered a divergence-only
+    # partition and discarded the lineages it dropped.
+    oc = oe = 0
+    for r in rs:
+        keep = {c["c"] for c in cl.keep_designated_clades(r["clades"])}
+        oc += len(keep)
+        oe += sum(1 for e in r["episodes"] if e["c"] in keep)
+    return len(rs), nc, ne, oc, oe
 
 
 if __name__ == "__main__":

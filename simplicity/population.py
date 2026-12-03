@@ -23,6 +23,7 @@ import csv
 import gzip
 import os
 import simplicity.dir_manager        as dm
+import simplicity.settings_manager   as sm
 import simplicity.intra_host_model    as h
 import simplicity.evolution.reference as ref
 import simplicity.phenotype.consensus  as c
@@ -106,7 +107,8 @@ class Population:
                  write_fasta=False,
                  reservoir=None,
                  output_directory=None,
-                 long_shedder_onset=0.0):
+                 long_shedder_onset=0.0,
+                 onset_threshold=None):
 
         # random number generator
         self.rng3 = rng3 # for intra-host model states update
@@ -121,10 +123,12 @@ class Population:
         # Relative weight on who RECEIVES an infection; 1.0 = long shedders
         # are infected in proportion to their share of the susceptible pool.
         self.susceptibility_long = susceptibility_long
-        # long_shedder_onset > 0: every host is created standard and the type is
-        # assigned once, at that time, to hosts not yet infected (_assign_long_shedders)
+        # long_shedder_onset > 0, or onset_threshold set: every host is created
+        # standard and the type is assigned once, at that time or when cumulative
+        # infections reach that count, to hosts not yet infected (_assign_long_shedders)
         self.long_shedder_onset = long_shedder_onset
-        self._onset_pending = long_shedder_onset > 0
+        self.onset_threshold = onset_threshold
+        self._onset_pending = long_shedder_onset > 0 or onset_threshold is not None
 
         # compartments and population groups ---------------------------------
         
@@ -448,7 +452,9 @@ class Population:
     def update_time(self,time):
         # update the time 
         self.time = time
-        if self._onset_pending and time >= self.long_shedder_onset:
+        if self._onset_pending and (time >= self.long_shedder_onset
+                                    if self.onset_threshold is None
+                                    else self.cumulative_infections >= self.onset_threshold):
             self._onset_pending = False
             self._assign_long_shedders()
 
@@ -745,7 +751,10 @@ def create_population(parameters, output_directory=None):
     long_shedders_ratio = parameters['long_shedders_ratio']
     sequence_long_shedders = parameters['sequence_long_shedders']
     susceptibility_long = parameters['susceptibility_long']
+    sm.check_switch_and_onset(parameters)
     long_shedder_onset = parameters.get('long_shedder_onset', 0.0)
+    onset_threshold = (parameters['R_switch_threshold']
+                       if parameters.get('long_shedder_onset_at_switch') else None)
     write_fasta = parameters['write_fasta']
     
     NSR_long = parameters['nucleotide_substitution_rate_long']
@@ -770,7 +779,8 @@ def create_population(parameters, output_directory=None):
                      long_shedders_ratio, sequence_long_shedders,
                      susceptibility_long, write_fasta,
                      output_directory=output_directory,
-                     long_shedder_onset=long_shedder_onset)
+                     long_shedder_onset=long_shedder_onset,
+                     onset_threshold=onset_threshold)
     return pop
         
 

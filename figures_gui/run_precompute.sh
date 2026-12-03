@@ -5,7 +5,8 @@
 #
 # Runs on the LOGIN node. It submits five jobs and returns:
 #
-#   1. the array, one task per build (figures_gui/slurm_precompute.sh)
+#   1. the array, one task per (k, m_T) group of builds: each run is clustered
+#      once and the group's 8 builds written from it (figures_gui/slurm_precompute.sh)
 #   2. the transmission table panel 2 reads, alongside 1 -- it needs only the
 #      run output (figures_gui/slurm_tx.sh)
 #   2b. the per-seed export runs/, alongside 1 (figures_gui/slurm_runs.sh).
@@ -26,7 +27,7 @@
 # job runs, refuses, and prints which grid indices are missing.
 #
 # Before submitting it runs the checks that are cheap on a login node and
-# expensive to get wrong 168 tasks in, then shows what it found and asks. The
+# expensive to get wrong 168 builds in, then shows what it found and asks. The
 # clade-rule check is the one that matters: if the clade definition is broken,
 # every build in the grid is wrong in the same way and nothing downstream will
 # say so.
@@ -36,8 +37,8 @@
 #     bash figures_gui/run_precompute.sh --yes           # no prompt
 #     bash figures_gui/run_precompute.sh --limit 24      # at most 24 at once
 #     bash figures_gui/run_precompute.sh --check-only     # checks, submit nothing
-#     bash figures_gui/run_precompute.sh --calibrate      # time ONE build, then stop
-#     bash figures_gui/run_precompute.sh --resubmit        # only unfinished builds
+#     bash figures_gui/run_precompute.sh --calibrate      # time ONE group, then stop
+#     bash figures_gui/run_precompute.sh --resubmit        # only groups with unfinished builds
 #     bash figures_gui/run_precompute.sh --warm-shards 32  # warm on 32 tasks
 #     bash figures_gui/run_precompute.sh --no-pack        # no pack job
 #     bash figures_gui/run_precompute.sh --dry-run        # print the sbatch chain
@@ -53,8 +54,9 @@
 # `sweep.py --print-paths`, in one place, and the gate/build agreement is
 # printed rather than assumed.
 #
-# --resubmit submits an array covering just the grid indices that sweep.py
-# reports as not done, instead of all 168. Slurm takes an explicit index list
+# --resubmit submits an array covering just the groups that sweep.py
+# --missing-groups reports as holding a build not done; each task then runs only
+# its unfinished builds. Slurm takes an explicit index list
 # but not an unbounded one, so the list is cut into arrays of at most
 # RESUBMIT_CHUNK (default 100, or --chunk N) indices and the pack job depends
 # on all of them with afterany. Note --limit throttles EACH array, so with 3
@@ -64,11 +66,11 @@
 # dependencies instead of submitting; `sbatch` is shadowed so nothing can
 # reach Slurm. A failed check does not stop it.
 #
-# --calibrate submits a single task, waits for it, and reports what a build
-# actually costs on THIS cluster. Until it has been run the cost line is an
-# extrapolation from a developer box, which is the wrong machine with the wrong
-# core count: it read 6 min a build at --procs 2, and a task here gets
-# --cpus-per-task 4. Run it once before committing to 168.
+# --calibrate submits a single task (one group, 8 builds), waits for it, and
+# reports what a task actually costs on THIS cluster. Until it has been run the
+# cost line is an assumption: the one-build-per-task array was timed at 6 min a
+# build at --procs 2 on a developer box, which is the wrong machine with the
+# wrong core count. Run it once before committing to 21.
 #     STAMP=3 SEEDS=50 bash figures_gui/run_precompute.sh
 #
 # The env: this activates `simplicity` itself. scripts/launchers/start_simplicity_session.sh
@@ -89,7 +91,7 @@ CALIBRATE=0
 CAL_IDX=0
 RESUBMIT=0
 CHUNK="${RESUBMIT_CHUNK:-100}"
-TIMES="Data/logs/precompute/timings"
+TIMES="Data/logs/precompute/timings"   # group_<IDX>.txt, one per task
 STAMP="${STAMP:-1}"
 EXP_NAME="${EXP_NAME:-}"
 SEEDS="${SEEDS:-50}"
@@ -158,8 +160,10 @@ ls -d "$STORE"/exp_* "$STORE/cache" >/dev/null 2>&1 && bad "pre-v2.5.21 layout i
 
 # --- the grid, and the hash the builds will carry ------------------------
 WANT=$(python -I figures_gui/sweep.py --list | wc -l)
-[ "$WANT" -gt 0 ] && note "grid size" "$WANT builds" \
-                  || bad  "grid size" "sweep.py --list printed nothing"
+NGROUPS=$(python -I figures_gui/sweep.py --groups | wc -l)
+[ "$WANT" -gt 0 ] && [ "$NGROUPS" -gt 0 ] \
+    && note "grid size" "$WANT builds in $NGROUPS (k, m_T) groups, one task each" \
+    || bad  "grid size" "sweep.py --list or --groups printed nothing"
 
 HASH=$(python - <<'PY'
 import sys
@@ -217,14 +221,29 @@ missing = [s for s in compute.SCEN_ORDER if s not in present]
 if missing:
     print(f"  {'run output':54} MISSING {missing}")
     raise SystemExit(1)
-short = []
+# compute.py builds from the first `seeds` seed directories, finished or not;
+# an unfinished one (no final_time.csv: killed, or a save that raised) fails
+# its read and leaves every build short-runs.
+import simplicity.output_manager as om
+short, unfinished = [], []
 for sc in compute.SCEN_ORDER:
-    n = len(dm.get_seeded_simulation_output_dirs(
-        compute.one_sod(exp_name, sc, stamp)))
-    if n < seeds:
-        short.append(f"{sc}={n}")
+    dirs = dm.get_seeded_simulation_output_dirs(
+        compute.one_sod(exp_name, sc, stamp))[:seeds]
+    bad = []
+    for d in dirs:
+        try:
+            om.read_final_time(d)
+        except Exception:
+            bad.append(d)
+    unfinished += bad
+    if len(dirs) - len(bad) < seeds:
+        short.append(f"{sc}={len(dirs) - len(bad)}")
 print(f"  {'run output':54} 5/5 scenarios, "
-      + ("all >= %d seeds" % seeds if not short else "SHORT: " + ", ".join(short)))
+      + ("all >= %d finished seeds" % seeds if not short else "SHORT: " + ", ".join(short)))
+for d in unfinished:
+    print(f"      unfinished (no readable final_time.csv): {d}")
+if unfinished:
+    print("      compute.py reads them, so every build would come out short: finish them, or lower --seeds.")
 raise SystemExit(1 if short else 0)
 PY
 ) || fail=1
@@ -259,15 +278,16 @@ else
 fi
 rm -f /tmp/fig2_clade_check.$$
 
-# --- how long a build actually takes, if anything has measured it -------
-RATE_MIN=6
-RATE_SRC="assumed, from a developer box at --procs 2 -- run --calibrate"
-if [ -d "$TIMES" ] && [ -n "$(ls -A "$TIMES" 2>/dev/null)" ]; then
-    read -r RATE_MIN NTIME <<<"$(cat "$TIMES"/*.txt 2>/dev/null | awk \
-        '{s+=$2; n++} END {if (n) printf "%.1f %d", s/n/60, n; else printf "6 0"}')"
+# --- how long a task actually takes, if anything has measured it --------
+# Only group_*.txt: the files without the prefix timed one build per task.
+RATE_MIN=8
+RATE_SRC="assumed, scaled from the one-build tasks -- run --calibrate"
+if compgen -G "$TIMES/group_*.txt" >/dev/null; then
+    read -r RATE_MIN NTIME <<<"$(cat "$TIMES"/group_*.txt 2>/dev/null | awk \
+        '{s+=$2; n++} END {if (n) printf "%.1f %d", s/n/60, n; else printf "8 0"}')"
     [ "${NTIME:-0}" -gt 0 ] && RATE_SRC="measured on $NTIME task(s) here"
 fi
-note "minutes per build" "$RATE_MIN  ($RATE_SRC)"
+note "minutes per task (8 builds)" "$RATE_MIN  ($RATE_SRC)"
 
 # --- what is left to build, and what it costs ---------------------------
 # sweep.py --missing is the same done() test the array and pack_cache.sh use,
@@ -279,18 +299,24 @@ note "minutes per build" "$RATE_MIN  ($RATE_SRC)"
 MISS=$(python -I figures_gui/sweep.py --missing \
        --out "$CACHE" --seeds "$SEEDS" \
        --stamp "$STAMP" --exp-name "$EXP_NAME") || MISS="__err__"
+MISSG=$(python -I figures_gui/sweep.py --missing-groups \
+       --out "$CACHE" --seeds "$SEEDS" \
+       --stamp "$STAMP" --exp-name "$EXP_NAME") || MISS="__err__"
 if [ "$MISS" = "__err__" ]; then
     bad "builds still to run" "could not read sweep.py --missing"
     TODO=0
+    TODOG=0
     MISS=""
+    MISSG=""
 else
     TODO=$(printf '%s' "$MISS" | grep -c . || true)
-    note "builds still to run" "$TODO of $WANT  (a finished build is skipped)"
+    TODOG=$(printf '%s' "$MISSG" | grep -c . || true)
+    note "builds still to run" "$TODO of $WANT, in $TODOG of $NGROUPS tasks  (a finished build is skipped)"
     # `|| true`: a new experiment's cache does not exist yet, find exits 1 and
     # pipefail would kill the script after every check had printed green.
     DIRS=$(find "$CACHE" -maxdepth 1 -type d -name "*__${HASH}" 2>/dev/null | wc -l || true)
     note "directories at this hash" "$DIRS  (not the same question as done())"
-    COST=$(awk -v t="$TODO" -v r="$RATE_MIN" 'BEGIN {printf "%.0f", t*r/60}')
+    COST=$(awk -v t="$TODOG" -v r="$RATE_MIN" 'BEGIN {printf "%.0f", t*r/60}')
     note "rough cost" "${COST}h of task time, about $(( TODO * 8 / 1000 )).$(( TODO * 8 % 1000 / 100 )) GB"
 fi
 note "archive afterwards" "Data_Export/figures/$EXP_REL/, one tar.gz per section, parts of <= 1 GB"
@@ -316,38 +342,38 @@ fi
 if [ "$CALIBRATE" -eq 1 ]; then
     mkdir -p Data/logs/precompute
     echo
-    echo "  timing ONE build (grid entry $CAL_IDX). sbatch --wait blocks until"
-    echo "  it finishes, including any queue time -- expect minutes."
-    rm -f "$TIMES/${CAL_IDX}.txt"
+    echo "  timing ONE task (group $CAL_IDX, its 8 builds). sbatch --wait blocks"
+    echo "  until it finishes, including any queue time -- expect minutes."
+    rm -f "$TIMES/group_${CAL_IDX}.txt"
     STAMP="$STAMP" EXP_NAME="$EXP_NAME" SEEDS="$SEEDS" \
         sbatch --wait --array="${CAL_IDX}-${CAL_IDX}" \
         figures_gui/slurm_precompute.sh "$CACHE" || true
-    if [ ! -f "$TIMES/${CAL_IDX}.txt" ]; then
+    if [ ! -f "$TIMES/group_${CAL_IDX}.txt" ]; then
         echo "  no timing was written. Either the task failed -- check"
-        echo "  Data/logs/precompute/ -- or that build already existed,"
+        echo "  Data/logs/precompute/ -- or that group was already built,"
         echo "  in which case pass --calibrate-index N for one not yet built."
         exit 1
     fi
-    read -r _i SECS CPUS HOST < "$TIMES/${CAL_IDX}.txt"
+    read -r _i SECS CPUS HOST < "$TIMES/group_${CAL_IDX}.txt"
     echo
-    awk -v s="$SECS" -v c="$CPUS" -v h="$HOST" -v n="$WANT" 'BEGIN {
-        printf "  one build took %d s (%.1f min) on %s cpus, node %s\n", s, s/60, c, h
-        printf "  the whole grid is therefore about %.0f h of task time\n", n*s/3600
-        printf "  at 24 tasks at once that is roughly %.1f h of wall clock\n", n*s/3600/24
+    awk -v s="$SECS" -v c="$CPUS" -v h="$HOST" -v n="$NGROUPS" 'BEGIN {
+        printf "  one task (8 builds) took %d s (%.1f min) on %s cpus, node %s\n", s, s/60, c, h
+        printf "  the whole grid is therefore about %.1f h of task time, %d tasks\n", n*s/3600, n
+        printf "  with all %d at once, about %.1f h of wall clock\n", n, s/3600
     }'
     echo
     echo "  Re-run without --calibrate to submit; the cost line now uses this."
     exit 0
 fi
 
-# --- which indices go in, and in how many arrays -------------------------
+# --- which groups go in, and in how many arrays --------------------------
 # One spec per sbatch. The full grid is a range; --resubmit is an explicit list
 # cut into chunks, because Slurm takes `--array=12,45,97` but not a list of any
 # length. Each chunk is its own array job and the pack job waits on all of them.
 SPECS=()
 if [ "$RESUBMIT" -eq 1 ]; then
     n=0; cur=""
-    for i in $MISS; do
+    for i in $MISSG; do
         cur="${cur:+$cur,}$i"; n=$(( n + 1 ))
         [ "$n" -ge "$CHUNK" ] && { SPECS+=("$cur"); cur=""; n=0; }
     done
@@ -356,26 +382,19 @@ if [ "$RESUBMIT" -eq 1 ]; then
     if [ "${#SPECS[@]}" -eq 0 ]; then
         echo "  --resubmit: nothing is missing. Submitting tx, runs, explore, warm and pack only."
     else
-        echo "  --resubmit: $TODO missing index(es) in ${#SPECS[@]} array(s)" \
-             "of at most $CHUNK"
-        IDS=$(printf '%s' "$MISS" | tr '\n' ' ')
-        if [ "$TODO" -le 40 ]; then
-            printf '  missing:   %s\n' "$IDS"
-        else
-            printf '  missing:   %s...\n' "${IDS:0:200}"
-            echo "             (all $TODO: sweep.py --missing --out $CACHE" \
-                 "--stamp $STAMP --exp-name $EXP_NAME)"
-        fi
+        echo "  --resubmit: $TODO missing build(s) in $TODOG group(s)," \
+             "${#SPECS[@]} array(s) of at most $CHUNK"
+        printf '  groups:    %s\n' "$(printf '%s' "$MISSG" | tr '\n' ' ')"
     fi
 else
-    SPECS=("0-$(( WANT - 1 ))")
+    SPECS=("0-$(( NGROUPS - 1 ))")
 fi
 
 PKTXT=" and the packing job"
 [ "$PACK" -eq 1 ] || PKTXT=", no packing (--no-pack)"
 if [ "$YES" -ne 1 ]; then
     echo
-    read -r -p "Submit ${#SPECS[@]} array job(s) covering $TODO builds, the transmission table, the per-seed export, $WARM_SHARDS warm task(s)$PKTXT? [y/N] " reply
+    read -r -p "Submit ${#SPECS[@]} array job(s) covering $TODO builds in $TODOG tasks, the transmission table, the per-seed export, $WARM_SHARDS warm task(s)$PKTXT? [y/N] " reply
     case "$reply" in
         y|Y|yes|YES) ;;
         *) echo "  Nothing submitted."; exit 0 ;;
@@ -455,7 +474,7 @@ fi
 WATCH="$(IFS=,; echo "${JOBS[*]}")${PACKJ:+,$PACKJ}"
 echo "  watch:     squeue -j $WATCH"
 echo "  logs:      Data/logs/precompute/"
-echo "  failures:  Data/logs/precompute/failed/<IDX>.txt"
+echo "  failures:  Data/logs/precompute/failed/group_<IDX>.txt"
 echo "  result:    Data_Export/figures/$EXP_REL/*_${HASH}_<date>*.tar.gz + .manifest.txt"
 echo "  if the grid is short the pack job exits 3 and names the indices;"
 echo "  then: bash figures_gui/run_precompute.sh --resubmit"

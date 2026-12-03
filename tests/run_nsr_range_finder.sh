@@ -8,6 +8,17 @@
 #   bash tests/run_nsr_range_finder.sh --steps 8 --seeds 20
 #   bash tests/run_nsr_range_finder.sh --no-watch       # submit and return
 #   bash tests/run_nsr_range_finder.sh --dry-run        # print the probes only
+#   bash tests/run_nsr_range_finder.sh --settings scripts/experiments_settings/X.json
+#
+# --zoom replaces the four one-pass probes with ONE recursive probe: every cal_1
+# cohort, then cal_2, each pass re-centred on the last bracket, until confirmed
+# or --max-passes (default 3); pass 1 spans --wide-orders (default 3) orders of
+# magnitude around the settings file's range. Prints cal_1.nsr_long and
+# cal_2.nsr_std ready for the settings file. Both modes run at each stage's own
+# population from --settings (default $SIMPLICITY_EXPERIMENT_SETTINGS, else the
+# default file); only seeds and nodes are cut.
+#
+#   bash tests/run_nsr_range_finder.sh --zoom --settings scripts/experiments_settings/X.json
 #
 # Anything after `--` goes to test_nsr_range_finder.py unchanged, e.g. a
 # cheap shakedown:  --runner serial --steps 2 --seeds 1 -- --population-size 60
@@ -53,6 +64,10 @@ RUNNER="slurm"
 DRY=0
 EXTRA=()
 WATCH=0
+ZOOM=0
+MAX_PASSES=3
+WIDE_ORDERS=3
+SETTINGS=""
 [ -t 1 ] && WATCH=1
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -62,6 +77,10 @@ while [ $# -gt 0 ]; do
         --only)     ONLY="$2"; shift 2 ;;
         --runner)   RUNNER="$2"; shift 2 ;;
         --dry-run)  DRY=1; shift ;;
+        --zoom)     ZOOM=1; shift ;;
+        --max-passes)  MAX_PASSES="$2"; shift 2 ;;
+        --wide-orders) WIDE_ORDERS="$2"; shift 2 ;;
+        --settings) SETTINGS="$2"; shift 2 ;;
         --watch)    WATCH=1; shift ;;
         --no-watch) WATCH=0; shift ;;
         --)         shift; EXTRA=("$@"); break ;;
@@ -72,6 +91,11 @@ case "$ONLY" in ""|stage1|stage2) ;;
     *) echo "--only takes stage1 or stage2, got '$ONLY'" >&2; exit 2 ;;
 esac
 
+if [ -n "$SETTINGS" ]; then              # before the cd: relative to the caller
+    [ -f "$SETTINGS" ] || { echo "no settings file: $SETTINGS" >&2; exit 2; }
+    SETTINGS="$(cd "$(dirname "$SETTINGS")" && pwd)/$(basename "$SETTINGS")"
+    export SIMPLICITY_EXPERIMENT_SETTINGS="$SETTINGS"
+fi
 cd "$(dirname "$0")/.." || exit 1      # the repo root; running from tests/
 REPO="$PWD"                            # would scatter a stray Data/
 . tests/_suite.sh
@@ -89,10 +113,14 @@ if [ -z "${SLURM_JOB_ID:-}" ] && [ "$RUNNER" = "slurm" ] && [ "$DRY" = "0" ]; th
     OUT="$REPO/Data/logs/tests/nsr_range_${STAMP}_%j.log"
     FORWARD="--base $BASE --steps $STEPS --seeds $SEEDS"
     [ -n "$ONLY" ] && FORWARD="$FORWARD --only $ONLY"
+    [ -n "$SETTINGS" ] && FORWARD="$FORWARD --settings '$SETTINGS'"
+    [ "$ZOOM" = "1" ] && FORWARD="$FORWARD --zoom --max-passes $MAX_PASSES --wide-orders $WIDE_ORDERS"
+    # zoom blocks pass after pass, each a full Slurm array
+    TIME_DEFAULT="12:00:00"; [ "$ZOOM" = "1" ] && TIME_DEFAULT="3-00:00:00"
     [ "${#EXTRA[@]}" -gt 0 ] && FORWARD="$FORWARD -- ${EXTRA[*]}"
     JOB=$(sbatch --parsable \
         --job-name=nsr_range_finder \
-        --time="${SIMPLICITY_RANGE_TIME:-12:00:00}" \
+        --time="${SIMPLICITY_RANGE_TIME:-$TIME_DEFAULT}" \
         --mem="${SIMPLICITY_RANGE_MEM:-8G}" \
         --cpus-per-task=1 \
         --output="$OUT" --error="$OUT" \
@@ -138,46 +166,61 @@ if [ -z "${SLURM_JOB_ID:-}" ] && [ "$RUNNER" = "slurm" ] && [ "$DRY" = "0" ]; th
 fi
 
 # ------------------------------------------------------------------ run path
-# The bounds a run would actually use, straight from the config.
+# The bounds a run would actually use, straight from the settings file.
 BOUNDS="$("$PY" - <<'PY'
 import sys
 sys.path[:0] = ['.', 'scripts', 'scripts/experiments_pipeline']
-from impact_long_shedders_config import NSR_RANGES as R
+from impact_long_shedders_config import NSR_RANGES as R, SETTINGS_PATH
 print(R['cal_long']['min'], R['cal_long']['max'],
-      R['cal_std']['min'], R['cal_std']['max'])
+      R['cal_std']['min'], R['cal_std']['max'], SETTINGS_PATH)
 PY
 )" || { echo "error: could not read NSR_RANGES from the config." >&2; exit 1; }
-read -r S1_MIN S1_MAX S2_MIN S2_MAX <<<"$BOUNDS"
+read -r S1_MIN S1_MAX S2_MIN S2_MAX SETTINGS_USED <<<"$BOUNDS"
 
-# stage|scenario|min|max   -- scenario is unused by stage 2 and not passed
-PROBES=(
-    "1|SOT|$S1_MIN|$S1_MAX"
-    "1|HIV_low|$S1_MIN|$S1_MAX"
-    "1|edge_case|$S1_MIN|$S1_MAX"
-    "2||$S2_MIN|$S2_MAX"
-)
+# stage|scenario|min|max   -- scenario is unused by stage 2 and not passed.
+# zoom: one probe; stage "both"/1/2, every cal_1 cohort, bounds from the file.
+if [ "$ZOOM" = "1" ]; then
+    ZSTAGE=both
+    [ "$ONLY" = "stage1" ] && ZSTAGE=1
+    [ "$ONLY" = "stage2" ] && ZSTAGE=2
+    PROBES=("$ZSTAGE|zoom||")
+else
+    PROBES=(
+        "1|SOT|$S1_MIN|$S1_MAX"
+        "1|HIV_low|$S1_MIN|$S1_MAX"
+        "1|edge_case|$S1_MIN|$S1_MAX"
+        "2||$S2_MIN|$S2_MAX"
+    )
+fi
 
 echo "interpreter : $PY"
 echo "node        : $(hostname)"
 echo "slurm job   : ${SLURM_JOB_ID:-none}"
 echo "runner      : $RUNNER"
+echo "settings    : $SETTINGS_USED"
 echo "grid        : $STEPS nodes, $SEEDS seeds/node"
-echo "cal_long    : $S1_MIN .. $S1_MAX   (NSR_RANGES['cal_long'])"
-echo "cal_std     : $S2_MIN .. $S2_MAX   (NSR_RANGES['cal_std'])"
+echo "cal_long    : $S1_MIN .. $S1_MAX   (cal_1.nsr_long)"
+echo "cal_std     : $S2_MIN .. $S2_MAX   (cal_2.nsr_std)"
+[ "$ZOOM" = "1" ] && echo "zoom        : up to $MAX_PASSES passes, pass 1 $WIDE_ORDERS orders of magnitude"
 echo "started     : $(date -Is)"
 
 OK=(); BAD=(); RECAPS=()
 N=$BASE
 for probe in "${PROBES[@]}"; do
     IFS='|' read -r stage scenario lo hi <<<"$probe"
-    [ "$ONLY" = "stage1" ] && [ "$stage" != "1" ] && continue
-    [ "$ONLY" = "stage2" ] && [ "$stage" != "2" ] && continue
+    [ "$ONLY" = "stage1" ] && [ "$stage" = "2" ] && continue
+    [ "$ONLY" = "stage2" ] && [ "$stage" = "1" ] && continue
 
     label="stage $stage${scenario:+ / $scenario}"
     args=(tests/test_nsr_range_finder.py "$N" --stage "$stage"
-          --runner "$RUNNER" --nsr-min "$lo" --nsr-max "$hi"
-          --steps "$STEPS" --n-seeds "$SEEDS")
-    [ -n "$scenario" ] && args+=(--scenario "$scenario")
+          --runner "$RUNNER" --steps "$STEPS" --n-seeds "$SEEDS")
+    if [ "$scenario" = "zoom" ]; then
+        args+=(--zoom --max-passes "$MAX_PASSES" --wide-orders "$WIDE_ORDERS")
+    else
+        args+=(--nsr-min "$lo" --nsr-max "$hi")
+        [ -n "$scenario" ] && args+=(--scenario "$scenario")
+    fi
+    [ -n "$SETTINGS" ] && args+=(--settings "$SETTINGS")
     [ "${#EXTRA[@]}" -gt 0 ] && args+=("${EXTRA[@]}")
 
     echo
@@ -186,6 +229,7 @@ for probe in "${PROBES[@]}"; do
     echo "================================================================"
     if [ "$DRY" = "1" ]; then
         echo "  would run: $PY ${args[*]}"
+        "$PY" "${args[@]}" --dry-run | sed 's/^/  | /'
         OK+=("#$N  $label  (dry run)")
         RECAPS+=("Data/tests/test_nsr_range_out_#$N.txt")
         N=$((N + 1))

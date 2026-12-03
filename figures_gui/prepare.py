@@ -18,13 +18,14 @@ afterany. Anything after `--` goes to it unchanged (--limit, --resubmit, ...).
                                          S3's levels at the operating point (the
                                          cluster does every (k, m_T) of the grid, for S2)
     grid     compute.py at the operating point (compute.DEFAULTS);
-             --all-builds: sweep.py, the whole grid (about a day on 4 cores)
+             --all-builds: sweep.py, the whole grid, one compute.py per (k, m_T) group
     warm     warm_panels.py              after grid, tx and explore
     pack     pack_cache.sh --here        after the rest, only with --pack;
              --partial unless --all-builds
 
-A step whose prerequisite failed is skipped, not run on half an input. Exit 0
-only if every step that ran succeeded.
+A step whose prerequisite failed is skipped, not run on half an input; every
+step needs check (--skip check to go on without it). Exit 0 only if every step
+that ran succeeded. runs exits nonzero when any seed failed to export.
 
 Figure 1 is not a step: it reads patient data that is not on the cluster and
 must never be packed, so the studio builds it locally when its tab is opened.
@@ -39,7 +40,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PY = sys.executable
 STEPS = ("check", "tx", "runs", "explore", "grid", "warm", "pack")
-NEEDS = {"warm": ("grid", "tx", "explore"), "pack": ("tx", "runs", "explore", "grid", "warm")}
+# a failed check blocks everything, as under --slurm; --skip check to run anyway
+NEEDS = {"tx": ("check",), "runs": ("check",), "explore": ("check",), "grid": ("check",),
+         "warm": ("check", "grid", "tx", "explore"), "pack": ("check", "tx", "runs", "explore", "grid", "warm")}
 
 
 def paths(store, stamp, exp_name):

@@ -46,6 +46,7 @@ import json
 import time
 import zipfile
 import argparse
+import shlex
 import subprocess
 from datetime import datetime
 
@@ -65,7 +66,7 @@ from impact_long_shedders_config import (
     CALIBRATION_SKIPPED_OUTPUTS, EXPERIMENT_SKIPPED_OUTPUTS,
     TABLE_FILENAME, SCENARIOS, CAL1_ISOLATED_FIXED_PARAMS, USER_FIXED_PARAMS,
     add_slurm_resource_args, CONSENSUS_MODES, DEFAULT_CONSENSUS, exp_name,
-    run_dir, run_exp_name, sanity_plot_path, run_export_dirs,
+    run_dir, run_exp_name, sanity_plot_path, run_export_dirs, calibration_dir,
     SETTINGS, SETTINGS_PATH, setup_dir, check_stamp, new_stamp,
 )
 
@@ -312,18 +313,17 @@ def write_artifacts_archive(archive_path, stamp, log_file, consensus_modes):
     # every path through the config's helpers: the calibration fits used to be
     # spelled with a bare EXP_NAME, so an argmax run looked for them under the
     # distribution directory and reported both as missing.
-    candidates = [log_file]
+    # The fits are in the calibration experiment whatever the mode (cal_1, cal_2).
+    plots = os.path.join(calibration_dir(stamp), "05_Plots")
+    stem = os.path.basename(calibration_dir(stamp))
+    candidates = [log_file,
+                  os.path.join(plots, f"{stem}_long_nsr_calibration_fit.png"),
+                  os.path.join(plots, f"{stem}_std_nsr_calibration_fit.png")]
     for mode in consensus_modes:
         candidates.append(os.path.join(setup_dir(stamp, mode),
                                        es.RUN_SETTINGS_FILENAME))
         candidates.append(os.path.join(setup_dir(stamp, mode), CODE_VERSION_FILENAME))
-        plots = os.path.join(run_dir(stamp, mode), "05_Plots")
-        stem = run_exp_name(stamp, mode)
-        candidates += [
-            os.path.join(plots, f"{stem}_long_nsr_calibration_fit.png"),
-            os.path.join(plots, f"{stem}_std_nsr_calibration_fit.png"),
-            sanity_plot_path(stamp, mode),
-        ]
+        candidates.append(sanity_plot_path(stamp, mode))
     with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in candidates:
             if os.path.isfile(path):
@@ -373,9 +373,9 @@ def compress_results(stamp, log_fh, consensus, keep_slurm_logs=True):
     cmd = [script]
     for d in run_export_dirs(stamp, consensus):
         cmd += ["--dir", d]
-    cmd += ["--tag", f"{EXP_NAME}_#{stamp}", "--slurm"]
-    env = dict(os.environ,
-               SIMPLICITY_KEEP_SLURM_LOGS="1" if keep_slurm_logs else "0")
+    cmd += ["--tag", run_exp_name(stamp, consensus), "--slurm"]
+    keep = "1" if keep_slurm_logs else "0"
+    env = dict(os.environ, SIMPLICITY_KEEP_SLURM_LOGS=keep)
     header = f"\n$ {' '.join(cmd)}"
     _log(log_fh, header)
     result = subprocess.run(cmd, stdout=subprocess.PIPE,
@@ -387,7 +387,8 @@ def compress_results(stamp, log_fh, consensus, keep_slurm_logs=True):
         # not raised: a packing failure must not read as a failed pipeline
         _log(log_fh, f"[warn] packaging exited {result.returncode}; "
                      f"the run itself is unaffected. Pack it by hand with:\n"
-                     f"  {' '.join(cmd)}")
+                     f"  SIMPLICITY_KEEP_SLURM_LOGS={keep} "
+                     f"{' '.join(shlex.quote(c) for c in cmd)}")
         return None
     return result.stdout.strip()
 
@@ -438,7 +439,7 @@ def main():
                             "jobs under --runner slurm, here otherwise. Figure 1 "
                             "is not among them; the studio builds it locally.")
     parser.add_argument('--pack-results', action='store_true',
-                        help="Pack the run's Data/*_#<stamp> directories into "
+                        help="Pack the run's directories (run_export_dirs) into "
                             "Data_Export/*.tar.xz (a Slurm job); with "
                             "--prepare-figures, also the figure files into "
                             "Data_Export/figures/. Off by default since v2.5.27.")

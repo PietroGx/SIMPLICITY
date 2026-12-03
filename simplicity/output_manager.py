@@ -198,147 +198,144 @@ def save_sequencing_dataset(simulation_output, output_path, sequence_long_shedde
     if not os.path.exists(output_path):
         os.makedirs(output_path)
 
-    try:
-        # 1. Setup Paths
-        fasta_file_path = os.path.join(output_path, 'sequencing_data.fasta')
-        fasta_long_path = os.path.join(output_path, 'sequencing_data_long.fasta')
-        data_regression_file_path = os.path.join(output_path, 'sequencing_data_regression.csv')
-        data_file_path = os.path.join(output_path, 'sequencing_data.csv')
+    # No catch: a seed that fails here must not reach save_final_time and look
+    # complete without its sequencing_data_regression.csv.
+    # 1. Setup Paths
+    fasta_file_path = os.path.join(output_path, 'sequencing_data.fasta')
+    fasta_long_path = os.path.join(output_path, 'sequencing_data_long.fasta')
+    data_regression_file_path = os.path.join(output_path, 'sequencing_data_regression.csv')
+    data_file_path = os.path.join(output_path, 'sequencing_data.csv')
 
-        # List to collect data for the regression CSV (combine surveillance + long shedders)
-        sequencing_data_regression_dic = []
+    # List to collect data for the regression CSV (combine surveillance + long shedders)
+    sequencing_data_regression_dic = []
 
-        # ==============================================================================
-        # Process Random Surveillance Data 
-        # ==============================================================================
-        # the COMPLETE record -- every diagnosed host, every distinct
-        # genome. The run no longer draws a sample; sq.subsample /
-        # reconstruct_sequencing_data take any ratio from this afterwards.
-        sequencing_data = sq.complete_sequencing_rows(simulation_output)
-        
-        if sequencing_data:
-            fasta_file = open(fasta_file_path, 'w') if write_fasta else None
-            try:
-                for individual_sequencing_data in sequencing_data:
-                    # Extract details
-                    ind_index    = individual_sequencing_data['individual_index']
-                    ih_lin_index = individual_sequencing_data['intra-host_lineage_index']
-                    seq_time     = individual_sequencing_data['sequencing_time']
-                    lin_name     = individual_sequencing_data['lineage_name']
-                    sequence     = individual_sequencing_data['sequence']
-                    ind_type     = individual_sequencing_data['individual_type']
-                    
-                    if fasta_file is not None:
-                        sequences_id = f'>{ind_index}_{ih_lin_index}_time_{seq_time:.2f}_lin_{lin_name}'
-                        fasta_file.write(f"{sequences_id}\n")
-                        decoded_genome = decode_genome(sequence)
-                        genome_str = decoded_genome.replace("'", "")
-                        fasta_file.write(f"{genome_str}\n")
-
-                    # Add to Regression Dict. individual_index makes a
-                    # host-level subsample expressible on this file alone --
-                    # a sequencing ratio keeps or drops a HOST, never a row.
-                    # sampling_event says which act produced the row:
-                    # individual_type names the person, not how they were
-                    # sampled, and a long shedder can reach this file either
-                    # way (see PART B).
-                    sequencing_data_regression_dic.append({
-                        'individual_index': ind_index,
-                        'sampling_event': 'diagnosis',
-                        'Sequencing_time': round(seq_time / 365.25, 4), # Years
-                        'Distance_from_root': dis.hamming(sequence) / len(dis.reference),
-                        'individual_type': ind_type
-                    })
-            finally:
-                if fasta_file is not None:
-                    fasta_file.close()
-            
-            # Save Sequencing Metadata CSV. Skippable on its own: nothing in
-            # the repo reads sequencing_data.csv (sequencing.py reconstructs
-            # the same rows from individuals_data + phylogenetic_data), while
-            # sequencing_data_regression.csv right below it is what both
-            # calibration fits and the sanity plots are built on.
-            if not dm.skipping('sequencing_data'):
-                with open(data_file_path, mode='w', newline='') as file:
-                    fieldnames = sequencing_data[0].keys()
-                    writer = csv.DictWriter(file, fieldnames=fieldnames)
-                    writer.writeheader()
-                    writer.writerows(sequencing_data)
-
-        # ==============================================================================
-        # Process All Long Shedders (Optional)
-        # ==============================================================================
-        long_shedder_entries = [] # Buffer
-        
-        if sequence_long_shedders:
-            
-            # Iterate through all individuals to find long shedders
-            for i, ind_data in simulation_output.individuals.items():
+    # ==============================================================================
+    # Process Random Surveillance Data 
+    # ==============================================================================
+    # the COMPLETE record -- every diagnosed host, every distinct
+    # genome. The run no longer draws a sample; sq.subsample /
+    # reconstruct_sequencing_data take any ratio from this afterwards.
+    sequencing_data = sq.complete_sequencing_rows(simulation_output)
+    
+    if sequencing_data:
+        fasta_file = open(fasta_file_path, 'w') if write_fasta else None
+        try:
+            for individual_sequencing_data in sequencing_data:
+                # Extract details
+                ind_index    = individual_sequencing_data['individual_index']
+                ih_lin_index = individual_sequencing_data['intra-host_lineage_index']
+                seq_time     = individual_sequencing_data['sequencing_time']
+                lin_name     = individual_sequencing_data['lineage_name']
+                sequence     = individual_sequencing_data['sequence']
+                ind_type     = individual_sequencing_data['individual_type']
                 
-                # Filter: Only Long Shedders who were infected and completed their infection course before the end of a simulation
-                if ind_data['type'] == 'long_shedder' and ind_data['state'] == 'recovered':
-                    
-                    # 1. Determine Sequencing Time
-                    if ind_data['t_not_infectious'] is not None:
-                        seq_time = ind_data['t_not_infectious']
-                    else:
-                        seq_time = simulation_output.time 
-                    
-                    # 2. Iterate through ALL lineages, one entry per DISTINCT
-                    #    genome -- IH_lineages is a multiset and duplicated
-                    #    slots carry identical genomes (see diagnosis()).
-                    if not ind_data['IH_lineages']:
-                        continue
+                if fasta_file is not None:
+                    sequences_id = f'>{ind_index}_{ih_lin_index}_time_{seq_time:.2f}_lin_{lin_name}'
+                    fasta_file.write(f"{sequences_id}\n")
+                    decoded_genome = decode_genome(sequence)
+                    genome_str = decoded_genome.replace("'", "")
+                    fasta_file.write(f"{genome_str}\n")
 
-                    seen_genomes = set()
-                    for lineage_name in ind_data['IH_lineages']:
-                        # Retrieve the genome sequence
-                        sequence_list = simulation_output.get_lineage_genome(lineage_name)
-                        genome_key = tuple(sorted(sequence_list.items()))
-                        if genome_key in seen_genomes:
-                            continue
-                        seen_genomes.add(genome_key)
-
-                        if write_fasta:
-                            header = f">{i}_long_shedder_time_{seq_time:.2f}_lin_{lineage_name}"
-                            decoded_genome = decode_genome(sequence_list)
-                            genome_str = decoded_genome.replace("'", "")
-                            long_shedder_entries.append(f"{header}\n{genome_str}\n")
-                        
-                        # Add to Regression Dict. 'census', not 'diagnosis':
-                        # these hosts RECOVERED without ever being diagnosed
-                        # (diagnosis leaves infected_i, so the two states are
-                        # disjoint), so they are in the file because they
-                        # exist, not because surveillance found them. Mixing
-                        # the two is what put figure 1's old panel G at
-                        # 0.00022 s/s/y against a true 0.00202.
-                        sequencing_data_regression_dic.append({
-                            'individual_index': i,
-                            'sampling_event': 'census',
-                            'Sequencing_time': round(seq_time / 365.25, 4),
-                            'Distance_from_root': dis.hamming(sequence_list) / len(dis.reference),
-                            'individual_type': 'long_shedder'
-                        })
-
-            # Only write the Long Shedder FASTA file if we actually found data
-            if long_shedder_entries:
-                with open(fasta_long_path, 'w') as fasta_long:
-                    fasta_long.writelines(long_shedder_entries)
-
-        # ==============================================================================
-        # PART C: Save Regression CSV (Combined)
-        # ==============================================================================
-        if sequencing_data_regression_dic:
-            with open(data_regression_file_path, mode='w', newline='') as file:
-                fieldnames = sequencing_data_regression_dic[0].keys()  
+                # Add to Regression Dict. individual_index makes a
+                # host-level subsample expressible on this file alone --
+                # a sequencing ratio keeps or drops a HOST, never a row.
+                # sampling_event says which act produced the row:
+                # individual_type names the person, not how they were
+                # sampled, and a long shedder can reach this file either
+                # way (see PART B).
+                sequencing_data_regression_dic.append({
+                    'individual_index': ind_index,
+                    'sampling_event': 'diagnosis',
+                    'Sequencing_time': round(seq_time / 365.25, 4), # Years
+                    'Distance_from_root': dis.hamming(sequence) / len(dis.reference),
+                    'individual_type': ind_type
+                })
+        finally:
+            if fasta_file is not None:
+                fasta_file.close()
+        
+        # Save Sequencing Metadata CSV. Skippable on its own: nothing in
+        # the repo reads sequencing_data.csv (sequencing.py reconstructs
+        # the same rows from individuals_data + phylogenetic_data), while
+        # sequencing_data_regression.csv right below it is what both
+        # calibration fits and the sanity plots are built on.
+        if not dm.skipping('sequencing_data'):
+            with open(data_file_path, mode='w', newline='') as file:
+                fieldnames = sequencing_data[0].keys()
                 writer = csv.DictWriter(file, fieldnames=fieldnames)
                 writer.writeheader()
-                writer.writerows(sequencing_data_regression_dic)
+                writer.writerows(sequencing_data)
 
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print(f"Warning: An error occurred while saving sequencing datasets: {e}")
+    # ==============================================================================
+    # Process All Long Shedders (Optional)
+    # ==============================================================================
+    long_shedder_entries = [] # Buffer
+    
+    if sequence_long_shedders:
+        
+        # Iterate through all individuals to find long shedders
+        for i, ind_data in simulation_output.individuals.items():
+            
+            # Filter: Only Long Shedders who were infected and completed their infection course before the end of a simulation
+            if ind_data['type'] == 'long_shedder' and ind_data['state'] == 'recovered':
+                
+                # 1. Determine Sequencing Time
+                if ind_data['t_not_infectious'] is not None:
+                    seq_time = ind_data['t_not_infectious']
+                else:
+                    seq_time = simulation_output.time 
+                
+                # 2. Iterate through ALL lineages, one entry per DISTINCT
+                #    genome -- IH_lineages is a multiset and duplicated
+                #    slots carry identical genomes (see diagnosis()).
+                if not ind_data['IH_lineages']:
+                    continue
+
+                seen_genomes = set()
+                for lineage_name in ind_data['IH_lineages']:
+                    # Retrieve the genome sequence
+                    sequence_list = simulation_output.get_lineage_genome(lineage_name)
+                    genome_key = tuple(sorted(sequence_list.items()))
+                    if genome_key in seen_genomes:
+                        continue
+                    seen_genomes.add(genome_key)
+
+                    if write_fasta:
+                        header = f">{i}_long_shedder_time_{seq_time:.2f}_lin_{lineage_name}"
+                        decoded_genome = decode_genome(sequence_list)
+                        genome_str = decoded_genome.replace("'", "")
+                        long_shedder_entries.append(f"{header}\n{genome_str}\n")
+                    
+                    # Add to Regression Dict. 'census', not 'diagnosis':
+                    # these hosts RECOVERED without ever being diagnosed
+                    # (diagnosis leaves infected_i, so the two states are
+                    # disjoint), so they are in the file because they
+                    # exist, not because surveillance found them. Mixing
+                    # the two is what put figure 1's old panel G at
+                    # 0.00022 s/s/y against a true 0.00202.
+                    sequencing_data_regression_dic.append({
+                        'individual_index': i,
+                        'sampling_event': 'census',
+                        'Sequencing_time': round(seq_time / 365.25, 4),
+                        'Distance_from_root': dis.hamming(sequence_list) / len(dis.reference),
+                        'individual_type': 'long_shedder'
+                    })
+
+        # Only write the Long Shedder FASTA file if we actually found data
+        if long_shedder_entries:
+            with open(fasta_long_path, 'w') as fasta_long:
+                fasta_long.writelines(long_shedder_entries)
+
+    # ==============================================================================
+    # PART C: Save Regression CSV (Combined)
+    # ==============================================================================
+    if sequencing_data_regression_dic:
+        with open(data_regression_file_path, mode='w', newline='') as file:
+            fieldnames = sequencing_data_regression_dic[0].keys()  
+            writer = csv.DictWriter(file, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(sequencing_data_regression_dic)
+
 
 def read_sequencing_data_regression(seeded_simulation_output_dir):
     sequencing_data_file_path = os.path.join(seeded_simulation_output_dir,

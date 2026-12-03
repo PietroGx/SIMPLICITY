@@ -163,7 +163,7 @@ One command runs every step after the simulations, on the cluster or here:
 ```bash
 python -I figures_gui/prepare.py --stamp 2 --slurm [--pack] [--dry-run]    # Slurm jobs
 python -I figures_gui/prepare.py --stamp 2 --local [--procs 2] [--pack]    # here, in order
-#   --local: --only tx,runs  --skip check  --all-builds (the whole grid, ~a day on 4 cores)
+#   --local: --only tx,runs  --skip check  --all-builds (the whole grid, 21 groups)
 #   --slurm: anything after `--` goes to run_precompute.sh (--limit N, --resubmit, ...)
 ```
 
@@ -181,7 +181,7 @@ packs both the run data and the figure data unless `--no-compress`.
 | tx | `export_transmissions.py` | `slurm_tx.sh` (30 min, 8G, 4 cpu) | -- |
 | runs | `export_clade_explorer.py` | `slurm_runs.sh` (1 h, 16G, 4 cpu) | -- |
 | explore | `warm_explore.py` at the operating point, its Figure 5 panel and S3's levels | `slurm_explore.sh` at every (k, m_T) of the grid (2 h, 16G, 4 cpu), then one task for the Figure 5 panels at each pair and at S4's levels (6 h) | -- |
-| grid | `compute.py` at the operating point; `--all-builds`: `sweep.py` | `slurm_precompute.sh`, one build a task (1 h, 16G, 4 cpu) | -- |
+| grid | `compute.py` at the operating point; `--all-builds`: `sweep.py` | `slurm_precompute.sh`, one (k, m_T) group of 8 builds a task, 21 tasks (3 h, 16G, 4 cpu) | -- |
 | warm | `warm_panels.py` | `slurm_warm.sh`, 32 shards (1 h, 8G, 4 cpu) | grid, tx, explore |
 | pack | `pack_cache.sh --here` (`--partial` unless `--all-builds`) | `pack_cache.sh` (3 h, 16G, 8 cpu) | everything, afterany |
 

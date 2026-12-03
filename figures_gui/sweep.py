@@ -9,12 +9,15 @@ cannot be driven from the Export page. This runs them sequentially:
 A set whose directory already carries the current code hash and the full run
 count is skipped, so an interrupted sweep resumes where it stopped.
 
-The grid is 3 k x 7 m_T x 4 windows x 2 prominences = 168 builds, which is
-about 38 hours sequentially. That is an HPC job, not a local one:
-`figures_gui/slurm_precompute.sh` runs it as a Slurm array, one build per
-task. Use `--list` to see the grid and `--only N` to run one entry.
+The grid is 3 k x 7 m_T x 4 windows x 2 prominences = 168 builds. Clustering
+depends only on (k, m_T), so the builds are run as 21 GROUPS: one compute.py
+call per group clusters each run once and writes the group's 8 builds
+(`--pairs`). `figures_gui/slurm_precompute.sh` runs one group per Slurm array
+task. `--list` prints the builds, `--groups` the groups; `--only N` runs build
+N, `--group N` the unfinished builds of group N.
 
-`--missing` and `--status` answer "which builds are finished?" for the shell,
+`--missing`, `--missing-groups` and `--status` answer "which builds are
+finished?" for the shell,
 so that question has one implementation (`state()`) rather than one here and a
 directory count in `pack_cache.sh`.
 
@@ -75,6 +78,17 @@ def out_conflict(out, stamp, exp_name):
                 f"pass --store STORE instead (builds go to "
                 f"STORE/{mine}/{layout.EXPLORATION}/cache) or an --out under {mine}/")
     return None
+
+
+def groups():
+    """The (k, m_T) of each array task, in a fixed order: the partition a task
+    clusters once for all of its builds. The contract with
+    `slurm_precompute.sh`, as grid() is for single builds."""
+    return [dict(k=k, mt=m) for k, m in itertools.product(K, MT)]
+
+
+def group_of(p):
+    return groups().index(dict(k=p["k"], mt=p["mt"]))
 
 
 def grid():
@@ -160,12 +174,22 @@ def main():
                     help="print the grid, one parameter set per line, and exit. "
                          "slurm_precompute.sh indexes this.")
     ap.add_argument("--only", type=int, default=None,
-                    help="run just grid entry N (0-based). One Slurm array "
-                         "task is one entry.")
+                    help="run just grid entry N (0-based).")
+    ap.add_argument("--groups", action="store_true",
+                    help="print the (k, m_T) groups, one per line, and exit. "
+                         "slurm_precompute.sh indexes this.")
+    ap.add_argument("--group", type=int, default=None,
+                    help="run the unfinished builds of group N (0-based), "
+                         "clustering each run once. One Slurm array task is "
+                         "one group.")
     ap.add_argument("--missing", action="store_true",
                     help="print the grid index of every build that is not "
                          "done(), one per line, and exit 0. This is what "
                          "pack_cache.sh and --resubmit read.")
+    ap.add_argument("--missing-groups", action="store_true",
+                    help="print the group index of every group holding a build "
+                         "that is not done(), one per line, and exit 0. "
+                         "--resubmit reads this.")
     ap.add_argument("--status", action="store_true",
                     help="print the tally per state, the old directory count "
                          "beside it, and a line per unfinished build.")
@@ -189,12 +213,16 @@ def main():
 
     want = a.seeds * len(compute.SCEN_ORDER)
     g = grid()
-    if a.missing or a.status:
+    if a.missing or a.missing_groups or a.status:
         st = states(a.out, want, g)
         miss = [i for i, s in enumerate(st) if s != "ok"]
         if a.missing:
             for i in miss:
                 print(i)
+            return 0
+        if a.missing_groups:
+            for gi in sorted({group_of(g[i]) for i in miss}):
+                print(gi)
             return 0
         print(f"grid {len(g)} builds, code {compute.code_hash()}, "
               f"want {want} runs each, out {a.out}")
@@ -206,18 +234,28 @@ def main():
         print(f"  finished {len(g)-len(miss)} of {len(g)}, "
               f"missing {len(miss)}")
         for i in miss:
-            print(f"    {i:4d} {st[i]:10s} {compute.params_key(g[i])}")
+            print(f"    {i:4d} {st[i]:10s} {compute.params_key(g[i])}  "
+                  f"group {group_of(g[i])}")
         return 0
     if a.list:
         for p in g:
             print(f"{p['k']} {p['mt']:g} {p['win']:g} {p['prom']:g} "
                   f"{p['lo']:g} {p['hi']:g} {p['window']}")
         return 0
+    if a.groups:
+        for q in groups():
+            print(f"{q['k']} {q['mt']:g}")
+        return 0
     if a.only is not None:
         if not 0 <= a.only < len(g):
             print(f"--only {a.only} outside 0..{len(g)-1}")
             return 2
         g = [g[a.only]]
+    if a.group is not None:
+        if not 0 <= a.group < len(groups()):
+            print(f"--group {a.group} outside 0..{len(groups())-1}")
+            return 2
+        g = [p for p in g if group_of(p) == a.group]
     todo = [p for p in g
             if not done(os.path.join(a.out, compute.params_key(p)), want)]
 
@@ -230,23 +268,28 @@ def main():
     if a.dry_run:
         return 0
 
+    # one compute.py call per (k, m_T) group: each run is clustered once and
+    # every unfinished build of the group is written from it
+    batches = {}
+    for p in todo:
+        batches.setdefault(group_of(p), []).append(p)
     t0, fails = time.time(), []
-    for i, p in enumerate(todo, 1):
-        key = compute.params_key(p)
-        print(f"\n=== [{i}/{len(todo)}] {key}   elapsed {(time.time()-t0)/60:.0f} min",
-              flush=True)
+    for i, (gi, ps) in enumerate(batches.items(), 1):
+        p = ps[0]
+        print(f"\n=== [{i}/{len(batches)}] group {gi}: k={p['k']} m_T={p['mt']:g}, "
+              f"{len(ps)} build(s)   elapsed {(time.time()-t0)/60:.0f} min", flush=True)
         argv = [sys.executable, "-I", os.path.join(HERE, "compute.py"),
                 "--out", a.out, "--procs", str(a.procs), "--seeds", str(a.seeds),
                 "--exp-num", str(a.stamp), "--exp-name", a.exp_name,
                 "--window", p["window"], "--k", str(p["k"]),
                 "--mt", str(p["mt"]),
-                "--win", str(p["win"]), "--prom", str(p["prom"]),
+                "--pairs", ",".join(f"{q['win']}:{q['prom']}" for q in ps),
                 "--lo", str(p["lo"]), "--hi", str(p["hi"])]
         s = time.time()
         rc = subprocess.call(argv, cwd=ROOT)
-        print(f"--- {key} rc={rc} in {(time.time()-s)/60:.1f} min", flush=True)
+        print(f"--- group {gi} rc={rc} in {(time.time()-s)/60:.1f} min", flush=True)
         if rc != 0:
-            fails.append((key, rc))
+            fails += [(compute.params_key(q), rc) for q in ps]
 
     print(f"\nsweep done in {(time.time()-t0)/60:.0f} min, "
           f"{len(todo)-len(fails)}/{len(todo)} built")

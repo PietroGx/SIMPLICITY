@@ -35,7 +35,7 @@ from impact_long_shedders_config import (
     build_exp_phase_settings, exp_group, add_slurm_resource_args,
     set_slurm_resource_env, print_fixed_params,
     set_experiment_output_env,
-    CONSENSUS_MODES, DEFAULT_CONSENSUS, exp_name,
+    CONSENSUS_MODES, DEFAULT_CONSENSUS, exp_name, table_flag,
 )
 
 REQUIRED_COLUMNS = [
@@ -72,7 +72,7 @@ def describe(row):
     print(f"   R            : {float(row['R'])}")
     if _set(row, "R_after_switch") is not None:
         print(f"   R switch     : R -> {float(row['R_after_switch'])} at "
-              f"{int(row['R_switch_infections'])} cumulative infections")
+              f"{int(row['R_switch_threshold'])} cumulative infections")
     print(f"   k_v          : {float(row['IH_virus_emergence_rate'])}")
     print(f"   standard NSR : {float(row['nucleotide_substitution_rate']):.8f}")
     if float(row["long_shedders_ratio"]) > 0.0:
@@ -82,7 +82,11 @@ def describe(row):
         print(f"   LS ratio     : {float(row['long_shedders_ratio'])}")
         if _set(row, "R_long_after_switch") is not None:
             print(f"   R_long switch: R_long -> {float(row['R_long_after_switch'])} at "
-                  f"{int(row['R_long_switch_infections'])} cumulative infections")
+                  f"{int(row['R_long_switch_threshold'])} cumulative infections")
+        if table_flag(_set(row, "long_shedder_onset_at_switch")):
+            print(f"   LS onset     : at R_switch_threshold "
+                  f"{int(row['R_switch_threshold'])} cumulative infections "
+                  f"(all hosts standard before)")
         if (_set(row, "long_shedder_onset") or 0.0) > 0:
             print(f"   LS onset     : day {float(row['long_shedder_onset'])} "
                   f"(all hosts standard before)")

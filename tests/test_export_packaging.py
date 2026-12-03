@@ -74,16 +74,16 @@ def plant(root, name, *files):
 
 # ===========================================================================
 def test_export_dirs():
-    print('\n=== run_export_dirs names the one directory a run writes')
+    print('\n=== run_export_dirs names the directories a run writes')
     data = dm.get_data_dir()
+    cal = os.path.join(data, 'impact_long_shedders_#7')
     for mode, root in (
-            ('distribution', os.path.join(data, 'impact_long_shedders_#7')),
+            ('distribution', cal),
             ('argmax', os.path.join(data, 'impact_long_shedders_amx_#7'))):
         dirs = cfg.run_export_dirs(7, mode)
-        check(f'{mode}: one directory', len(dirs), 1)
-        # it used to name the experiment with a bare EXP_NAME, so an argmax
-        # run exported a distribution directory that was never written
-        check(f'{mode}: the run directory', dirs[0], root)
+        # cal_1 and cal_2 write the bare-EXP_NAME experiment in every mode;
+        # argmax production writes _amx. It used to name only the latter.
+        check(f'{mode}: calibration then production', dirs, list(dict.fromkeys([cal, root])))
         check(f'{mode}: setup data is inside it',
               cfg.setup_dir(7, mode).startswith(root + os.sep), True)
         check(f'{mode}: so is the sanity grid',
@@ -98,7 +98,7 @@ def test_export_dirs():
 # ===========================================================================
 def test_artifacts_archive():
     print('\n=== the artifacts zip collects the mode that ran, and only that')
-    root = tempfile.mkdtemp(prefix='simp_export_')
+    root = tempfile.mkdtemp(prefix='test_export_packaging_')
     # dm.set_data_dir, not os.chdir: dm.DEFAULT_DATA_DIR is the cwd's Data/ as
     # captured at import and does not follow a later chdir, so the config's
     # helpers would still name the LIVE Data/impact_long_shedders_#3 -- the
@@ -111,13 +111,17 @@ def test_artifacts_archive():
         exp = cfg.run_exp_name(num)
         # BOTH modes fully on disk, so the mode asked for is the only thing
         # that can decide which artifacts are picked up. Each mode's sanity
-        # grid now nests inside that mode's own run directory.
+        # grid nests inside that mode's own run directory; the calibration
+        # fits are where cal_1 and cal_2 write them, the bare-EXP_NAME
+        # experiment, in every mode.
+        plant(root, exp,
+              f'05_Plots/{exp}_long_nsr_calibration_fit.png',
+              f'05_Plots/{exp}_std_nsr_calibration_fit.png')
         for mode in cfg.CONSENSUS_MODES:
             run = cfg.run_exp_name(num, mode)
             plant(root, run,
-                  f'05_Plots/{run}_long_nsr_calibration_fit.png',
-                  f'05_Plots/{run}_std_nsr_calibration_fit.png',
-                  f'setup_data/{pipeline.es.RUN_SETTINGS_FILENAME}')
+                  f'setup_data/{pipeline.es.RUN_SETTINGS_FILENAME}',
+                  f'setup_data/{pipeline.CODE_VERSION_FILENAME}')
             rel = os.path.relpath(cfg.sanity_plot_path(num, mode),
                                   dm.get_data_dir())
             plant(root, os.path.dirname(rel), os.path.basename(rel))
@@ -130,7 +134,7 @@ def test_artifacts_archive():
             zpath = os.path.join(root, f'artifacts_{mode}.zip')
             pipeline.write_artifacts_archive(zpath, num, log, [mode])
             names = sorted(zipfile.ZipFile(zpath).namelist())
-            check(f'{mode}: five artifacts', len(names), 5)
+            check(f'{mode}: six artifacts', len(names), 6)
             check(f'{mode}: the run\'s settings file is in',
                   pipeline.es.RUN_SETTINGS_FILENAME in names, True)
             check(f'{mode}: its own grid is in',
@@ -191,7 +195,7 @@ def test_compress_command():
             check(f'{mode}: --dir list is run_export_dirs',
                   dirs, cfg.run_export_dirs(4, mode))
             check(f'{mode}: tagged with the experiment',
-                  cmd[cmd.index('--tag') + 1], f'{cfg.EXP_NAME}_#4')
+                  cmd[cmd.index('--tag') + 1], f'{cfg.exp_name(mode)}_#4')
             check(f'{mode}: submitted to slurm', '--slurm' in cmd, True)
             # the old call was [script, "Data", "_#4", "--slurm"]
             check(f'{mode}: no bare suffix argument', '_#4' in cmd, False)
@@ -217,6 +221,8 @@ def test_compress_command():
         check('and the log says how to pack it by hand',
               '--dir' in log.getvalue() and 'packaging exited 1' in log.getvalue(),
               True)
+        check('with the slurm logs kept',
+              'SIMPLICITY_KEEP_SLURM_LOGS=1 ' in log.getvalue(), True)
     finally:
         pipeline.subprocess.run = real_run
 
@@ -246,7 +252,7 @@ def test_packer_end_to_end():
     if shutil.which('pixz') is None:
         print('  [SKIP] pixz not installed; the shell packer cannot run here')
         return
-    root = tempfile.mkdtemp(prefix='simp_pack_')
+    root = tempfile.mkdtemp(prefix='test_export_packaging_pack_')
     cwd = os.getcwd()
     saved_data = dm.get_data_dir()
     try:
@@ -292,11 +298,125 @@ def test_packer_end_to_end():
 
 
 # ===========================================================================
+RECON_SCRIPT = os.path.join(REPO, 'scripts', 'reconstruct_simplicity_data.sh')
+
+
+def _pack(cmd, **env):
+    return subprocess.run(['bash', 'scripts/package_simplicity_data.sh'] + cmd,
+                          capture_output=True, text=True,
+                          env=dict(os.environ, **env))
+
+
+def test_packer_checks():
+    print('\n=== the packer fails loudly, splits a large directory, and round-trips')
+    if shutil.which('pixz') is None:
+        print('  [SKIP] pixz not installed; the shell packer cannot run here')
+        return
+    root = tempfile.mkdtemp(prefix='test_export_packaging_checks_')
+    cwd = os.getcwd()
+    try:
+        os.chdir(root)
+        os.makedirs('scripts')
+        shutil.copy(PKG_SCRIPT, 'scripts/')
+        shutil.copy(RECON_SCRIPT, 'scripts/')
+        big = plant(root, 'test_pack_big_#1', 'slurm/task_1.out',
+                    *[f'g{i}/f{j}.csv' for i in range(4) for j in range(5)])
+        for d, _, fs in os.walk(big):
+            for f in fs:
+                with open(os.path.join(d, f), 'w') as fh:
+                    fh.write(os.urandom(600).hex())
+        n_src = sum(1 + len(fs) for _, _, fs in os.walk(big))
+
+        print('  -- an unreadable file fails the pack, and slurm/ survives it')
+        bad = os.path.join(big, 'g0', 'f0.csv')
+        os.chmod(bad, 0)
+        r = _pack(['--dir', big, '--tag', 'test_unreadable'])
+        check('exit nonzero', r.returncode != 0, True)
+        check('no SUCCESS line', 'SUCCESS' in r.stdout, False)
+        check('slurm/ kept: its archive failed', os.path.isdir(os.path.join(big, 'slurm')), True)
+        check('no .tar.xz left for it', [n for n in os.listdir('Data_Export')
+                                         if n.endswith('.tar.xz')], [])
+        os.chmod(bad, 0o644)
+        shutil.rmtree('Data_Export')
+
+        print('  -- patient data or Figure 1 output in the selection is refused')
+        for leak in ('RealWorldData/patient_global_clock.csv', 'fig1/fig1.json',
+                     'Figure_1_x_#1.png', 'storyline/fig1.png'):
+            d = plant(root, 'test_pack_leak_#1', leak)
+            r = _pack(['--dir', d, '--tag', 'test_leak'])
+            check(f'{leak}: refused', (r.returncode != 0, 'REFUSING' in r.stdout,
+                                       os.path.isdir('Data_Export')), (True, True, False))
+            shutil.rmtree(d)
+
+        print('  -- one directory over the part size splits; each part verifies')
+        want = {os.path.relpath(os.path.join(d, f), root): open(os.path.join(d, f)).read()
+                for d, _, fs in os.walk(big) for f in fs}
+        r = _pack(['--dir', big, '--tag', 'test_split'],
+                  SIMPLICITY_PACK_PART_BYTES='8000')
+        check('exit 0', r.returncode, 0)
+        parts = sorted(n for n in os.listdir('Data_Export') if n.endswith('.tar.xz'))
+        check('several parts', len(parts) > 2, True)
+        members = []
+        for a in parts:
+            out = subprocess.run(['tar', '-I', 'pixz', '-tf', os.path.join('Data_Export', a)],
+                                 capture_output=True, text=True).stdout.split()
+            members += out
+        check('every source entry in exactly one part', len(members), n_src)
+        check('slurm/ archived, then removed once verified',
+              (any('/slurm/task_1.out' in m for m in members),
+               os.path.isdir(os.path.join(big, 'slurm'))), (True, False))
+
+        print('  -- reconstruct restores the split set, slurm/ included')
+        shutil.rmtree(os.path.join(root, 'Data'))
+        stale = os.path.join('Data_Export', 'simplicity_export_test_old_20000101_part1.tar.xz')
+        shutil.copy(os.path.join('Data_Export', parts[0]), stale)
+        r = subprocess.run(['bash', 'scripts/reconstruct_simplicity_data.sh'],
+                           capture_output=True, text=True)
+        check('two sets present: refused without naming one', r.returncode != 0
+              and not os.path.exists('Data'), True)
+        os.remove(stale)
+        r = subprocess.run(['bash', 'scripts/reconstruct_simplicity_data.sh', 'test_split'],
+                           capture_output=True, text=True)
+        check('reconstruct exit 0', r.returncode, 0)
+        got = {os.path.relpath(os.path.join(d, f), root): open(os.path.join(d, f)).read()
+               for d, _, fs in os.walk(os.path.join(root, 'Data')) for f in fs}
+        check('every file back, byte for byte', got == want, True)
+        with open(os.path.join('Data_Export', parts[0]), 'r+b') as fh:
+            fh.seek(200)
+            fh.write(b'\0' * 64)
+        r = subprocess.run(['bash', 'scripts/reconstruct_simplicity_data.sh', 'test_split'],
+                           capture_output=True, text=True)
+        check('a corrupt part fails reconstruct', r.returncode != 0, True)
+
+        print('  -- --slurm: absolute paths, and a failed sbatch is a failure')
+        fake = os.path.join(root, 'test_bin')
+        os.makedirs(fake)
+        with open(os.path.join(fake, 'sbatch'), 'w') as fh:
+            fh.write('#!/bin/bash\nprintf "%s\\n" "$@" > "$TEST_SBATCH_ARGS"\nexit ${TEST_SBATCH_RC:-0}\n')
+        os.chmod(os.path.join(fake, 'sbatch'), 0o755)
+        env = dict(PATH=f"{fake}:{os.environ['PATH']}",
+                   TEST_SBATCH_ARGS=os.path.join(root, 'test_sbatch_args.txt'))
+        r = _pack(['--dir', big, '--slurm'], **env)
+        args = open(env['TEST_SBATCH_ARGS']).read()
+        check('submitted: exit 0', r.returncode, 0)
+        check('log paths absolute', all(l.split('=', 1)[1].startswith('/') for l in
+                                        args.splitlines() if l.startswith(('--output', '--error'))), True)
+        check('wrapped script absolute', os.path.join(root, 'scripts', 'package_simplicity_data.sh')
+              in args, True)
+        r = _pack(['--dir', big, '--slurm'], TEST_SBATCH_RC='1', **env)
+        check('sbatch failing: exit nonzero', r.returncode != 0, True)
+    finally:
+        os.chdir(cwd)
+        shutil.rmtree(root, ignore_errors=True)
+
+
+# ===========================================================================
 if __name__ == '__main__':
     test_export_dirs()
     test_artifacts_archive()
     test_compress_command()
     test_packer_end_to_end()
+    test_packer_checks()
     print('\n' + '=' * 70)
     if failures:
         print(f'{len(failures)} FAILED')

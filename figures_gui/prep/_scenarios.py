@@ -42,7 +42,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 from impact_long_shedders_config import (
     exp_group, scenario_experiment, scenario_output_dirs, scenario_label,
-    resolve_stamp)
+    resolve_stamp, setup_dir, consensus_of)
+import experiment_settings as es
 
 # The DEFAULT consensus mode owns the bare name. v2.4.92 made that
 # distribution; before it, a bare name meant argmax and "_dist" meant
@@ -76,17 +77,28 @@ def scenario_names(exp_name=EXP_NAME):
     return [s["name"] for s in module.SCENARIOS]
 
 
-def scenario_meta(exp_name):
-    """{scenario: {duration, ratio}} from the pipeline config -- infection
-    duration (days) and long-shedder prevalence, used to explain the
-    conversion-efficiency gradient."""
+def scenario_meta(exp_name, stamp=None):
+    """{scenario: {duration, ratio}} -- infection duration (days) and
+    long-shedder prevalence, used to explain the conversion-efficiency
+    gradient. With a stamp, from the settings that run recorded
+    (setup_data/experiment_settings.json); without one, or when the run
+    recorded none, from the active settings file, which may not be the run's."""
     module_name = _CONFIG_MODULES.get(exp_name)
     if module_name is None:
         return {}
-    module = __import__(module_name)
+    scenarios = None
+    if stamp is not None:
+        path = os.path.join(setup_dir(stamp, consensus_of(exp_name)), es.RUN_SETTINGS_FILENAME)
+        if os.path.isfile(path):
+            scenarios = es.load(path)["scenarios"]
+        else:
+            print(f"[scenarios][warn] no {path}: scenario durations and ratios come "
+                  f"from the active settings, {es.settings_path()}", file=sys.stderr)
+    if scenarios is None:
+        scenarios = __import__(module_name).SCENARIOS
     return {s["name"]: {"duration": s.get("inf_duration_long"),
                         "ratio": s.get("long_shedders_ratio", 0.0)}
-            for s in module.SCENARIOS}
+            for s in scenarios}
 
 
 def has_output(exp_name, scenario, stamp):

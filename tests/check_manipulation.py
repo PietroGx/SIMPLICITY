@@ -115,7 +115,7 @@ def section_a(rows):
 def _regimes(f):
     """(R, R_long) in force over each stretch of cumulative infections, keyed
     by a label naming it. One entry when neither type switches."""
-    sw = sorted({int(f[k]) for k in ("R_switch_infections", "R_long_switch_infections")
+    sw = sorted({int(f[k]) for k in ("R_switch_threshold", "R_long_switch_threshold")
                  if f.get(k) is not None})
     out = {}
     for lo, hi in zip([0] + sw, sw + [None]):
@@ -123,8 +123,8 @@ def _regimes(f):
             t = f.get(threshold_key)
             return float(f[value_key]) if t is not None and lo >= int(t) else float(f[base])
         label = f"cumulative infections [{lo}, {hi if hi is not None else 'end'})"
-        out[label] = (at("R_after_switch", "R_switch_infections", "R"),
-                      at("R_long_after_switch", "R_long_switch_infections", "R_long"))
+        out[label] = (at("R_after_switch", "R_switch_threshold", "R"),
+                      at("R_long_after_switch", "R_long_switch_threshold", "R_long"))
     return out
 
 

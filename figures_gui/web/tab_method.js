@@ -134,7 +134,7 @@ const MTH_SECTIONS = [
       [mthT`r`, "the root of the clade ℓ's parent belongs to"],
       [mthT`k,\ m_T`, "shared-mutation threshold and minimum transmissions, a fraction; m_T = 0 drops the second term"],
       [mthT`\text{parent}(h) = \text{root}`, "a seeded infection: no transmitter, so not a transmission event (<code>transmitted_lineages</code>, since v2.5.24)"]],
-     "simplicity/clustering.py:188-230, 269-288 · figures_gui/compute.py:139-145 · figures_gui/web/rundata.js:113-142"]]},
+     "simplicity/clustering.py:188-230, 269-288 · figures_gui/compute.py:142-148 · figures_gui/web/rundata.js:113-142"]]},
   {h: "Phylogeny", items: [
     ["Each lineage drawn as an elbow from its parent; tips stacked in depth-first order.",
      [mthT`x_\ell = \text{Time\_emergence}(\ell)\ \ \text{or}\ \ |M(\ell)|,\qquad y_{\text{tip}} = 0,1,2,\dots,\qquad y_{\text{node}} = \operatorname{mean}_{c \in \text{children}}\, y_c`],
@@ -210,13 +210,13 @@ const MTH_SECTIONS = [
      [mthT`f_\ell(t) = \frac{1}{H_t}\sum_{h} \frac{\mathbf 1[\ell \in L_h(t)]}{|L_h(t)|},\qquad F_c(t) = \sum_{\ell \in c} f_\ell(t)`,
       mthT`B_c = \int_{t \ge \varphi} F_c(t)\,dt \quad (\text{trapezoid rule on the daily record})`],
      [[mthT`H_t,\ L_h(t)`, "infected undiagnosed hosts on day t, and the distinct lineages host h carries"]],
-     "simplicity/population.py:598-643 · figures_gui/compute.py:168-174, 347-350"]]},
+     "simplicity/population.py:598-643 · figures_gui/compute.py:171-177, 352-355"]]},
   {h: "Origin groups (the bar segments)", items: [
     ["A clade's group is set by the long-born share of its own defining mutations: n is the clade's n_defining, not the clustering k.",
      [mthT`x_c = \frac{j_c}{n_c},\qquad \text{group}(c) = \begin{cases}\text{founding} & \text{no parent, or } n_c = 0\\ \text{standard only} & x_c = 0\\ \text{mostly standard} & 0 < x_c \le \tfrac12\\ \text{mostly long} & \tfrac12 < x_c < 1\\ \text{only long} & x_c = 1\end{cases}`],
      [[mthT`j_c`, "defining mutations whose host_type starts with “long”"],
       [mthT`n_c`, "n_defining, the clade's own count"]],
-     "figures_gui/panels.py:377-379 · figures_gui/compute.py:337-341"]]},
+     "figures_gui/panels.py:377-379 · figures_gui/compute.py:342-346"]]},
   {h: "The three bars", items: [
     ["Hosts: long shedders among the simulation's infected individuals.",
      [mthT`\text{hosts} = \frac{1}{S}\sum_s \frac{N_{\text{long},s}}{N_{\text{infected},s}}`],
@@ -225,7 +225,7 @@ const MTH_SECTIONS = [
     ["Infections: every transmission event split by the clade of the lineage it passed on; seeded infections are not events and are left out (since v2.5.24); from φ when the build carries ntx_post and the burn-in box is ticked.",
      [mthT`\text{inf}_g = \frac{1}{S}\sum_s \frac{\sum_{c \in g} T_c}{\sum_{c} T_c},\qquad T_c = \#\{\,h : \text{inherited\_lineage}(h) \in c,\ \text{parent}(h) \ne \text{root}\,\}`],
      [[mthT`g`, "an origin group; any long = mostly standard + mostly long + only long, the headline's second number"]],
-     "figures_gui/panels.py:366-384 · figures_gui/compute.py:154, 328-344"],
+     "figures_gui/panels.py:366-384 · figures_gui/compute.py:157, 333-349"],
     ["Frequency AUC: each group's share of the simulation's total.",
      [mthT`\text{AUC}_g = \frac{1}{S}\sum_s \frac{\sum_{c \in g} B_c}{\sum_c B_c}`],
      [[mthT`\text{interval}`, "every segment carries the bootstrap above; a segment is drawn at least 5 px wide"]],
@@ -242,7 +242,7 @@ const MTH_SECTIONS = [
     ["Every clade except the founding one with at least one defining mutation, among the 200 with the highest peak in the simulation's daily record.",
      [mthT`c \in \text{candidates} \iff \text{parent}(c) \ne \varnothing\ \wedge\ n_c > 0`],
      [],
-     "figures_gui/explore.py:329-349 · figures_gui/compute.py:223, 280-284"]]},
+     "figures_gui/explore.py:329-349 · figures_gui/compute.py:226, 283-287"]]},
   {h: "Smoothing", items: [
     ["A centred moving average, its window in days, edges shrinking rather than wrapping (kernel box, the default).",
      [mthT`\tilde y_i = \frac{1}{|J_i|}\sum_{j \in J_i} y_j,\qquad J_i = \big[\max(0,\,i - \lfloor w/2 \rfloor),\ \min(n-1,\,i + \lfloor w/2 \rfloor)\big],\qquad w = \operatorname{odd}\!\big(\operatorname{round}(W/\delta)\big)`],
