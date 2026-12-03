@@ -60,6 +60,7 @@
 # ============================================================================
 
 import os
+import re
 import sys
 import json
 import zipfile
@@ -1140,6 +1141,13 @@ def pass_csv_rows(stage_results):
     return pd.DataFrame(rows).rename(columns={'yield_': 'yield'})
 
 
+def test_tag(s):
+    """A test number or a launch stamp; it ends up in experiment names after `#`."""
+    if not re.fullmatch(r"\d+|\d{8}-\d{4}(-\d+)?", s):
+        raise argparse.ArgumentTypeError(f"not a test number or stamp: {s!r}")
+    return s
+
+
 def write_artifacts(test_n, stage_results):
     """One recap covering every stage run, zipped with each stage's plot."""
     recap = []
@@ -1182,7 +1190,8 @@ def main():
     parser = argparse.ArgumentParser(
         description="HPC test: find the NSR sweep ranges for cal_1 and "
                     "cal_2. Runs both stages by default; they are independent.")
-    parser.add_argument('test_n', type=int)
+    parser.add_argument('test_n', type=test_tag,
+                        help="test number, or a stamp YYYYMMDD-HHMM[-k] (run_nsr_range_finder.sh's default)")
     parser.add_argument('--settings', type=str, default=None,
                         help="Experiment settings file (default: "
                              f"${es.SETTINGS_ENV} or {os.path.basename(es.DEFAULT_SETTINGS)}).")

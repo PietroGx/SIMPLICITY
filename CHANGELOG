@@ -5,6 +5,22 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.13 — 2026-12-04 — pietro gerletti
+
+### NSR range finder: named by a launch stamp by default
+
+- tests/run_nsr_range_finder.sh: with no `--base`, a probe is named by the
+  minute it was launched, `#YYYYMMDD-HHMM` (several probes in one job:
+  `#<stamp>-1`, `-2`, ...), as pipeline experiments are; `--base N` still gives
+  test numbers #N, #N+1, .... Anything else is refused before submitting (the
+  first HPC1 attempt passed a literal `N`, which died in the job with no log).
+  A probe whose `Data/nsr_range_finder_test_*_#<tag>` already exists is
+  refused instead of written into.
+- tests/test_nsr_range_finder.py: the test tag is a number or a stamp
+  (`test_tag`).
+
+------------------------------------------------------------------------
+
 ## Version 2.6.12 — 2026-12-03 — pietro gerletti
 
 ### Settings tool: R-equality warnings follow the long-shedder onset; tabs; timeline

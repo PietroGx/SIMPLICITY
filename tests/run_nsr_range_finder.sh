@@ -4,6 +4,8 @@
 #
 #   bash tests/run_nsr_range_finder.sh                  # all four
 #   bash tests/run_nsr_range_finder.sh --base 10        # number them #10..#13
+#   (default: a stamp, the minute it was launched, e.g. #20261204-0015;
+#    several probes get #<stamp>-1, -2, ...)
 #   bash tests/run_nsr_range_finder.sh --only stage1
 #   bash tests/run_nsr_range_finder.sh --steps 8 --seeds 20
 #   bash tests/run_nsr_range_finder.sh --no-watch       # submit and return
@@ -56,7 +58,7 @@
 # stop the rest.
 set -uo pipefail
 
-BASE=1
+BASE=""
 STEPS=6
 SEEDS=10
 ONLY=""
@@ -87,6 +89,10 @@ while [ $# -gt 0 ]; do
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
+[ -z "$BASE" ] && BASE="$(date +%Y%m%d-%H%M)"
+if [[ ! "$BASE" =~ ^[0-9]+$ && ! "$BASE" =~ ^[0-9]{8}-[0-9]{4}$ ]]; then
+    echo "--base takes a test number or a stamp YYYYMMDD-HHMM, got '$BASE'" >&2; exit 2
+fi
 case "$ONLY" in ""|stage1|stage2) ;;
     *) echo "--only takes stage1 or stage2, got '$ONLY'" >&2; exit 2 ;;
 esac
@@ -205,13 +211,27 @@ echo "cal_std     : $S2_MIN .. $S2_MAX   (cal_2.nsr_std)"
 echo "started     : $(date -Is)"
 
 OK=(); BAD=(); RECAPS=()
-N=$BASE
+NPROBE=0; NRUN=0
+for probe in "${PROBES[@]}"; do
+    IFS='|' read -r stage _ _ _ <<<"$probe"
+    [ "$ONLY" = "stage1" ] && [ "$stage" = "2" ] && continue
+    [ "$ONLY" = "stage2" ] && [ "$stage" = "1" ] && continue
+    NRUN=$((NRUN + 1))
+done
 for probe in "${PROBES[@]}"; do
     IFS='|' read -r stage scenario lo hi <<<"$probe"
     [ "$ONLY" = "stage1" ] && [ "$stage" = "2" ] && continue
     [ "$ONLY" = "stage2" ] && [ "$stage" = "1" ] && continue
 
     label="stage $stage${scenario:+ / $scenario}"
+    NPROBE=$((NPROBE + 1))
+    if [[ "$BASE" =~ ^[0-9]+$ ]]; then N=$((BASE + NPROBE - 1))
+    elif [ "$NRUN" -gt 1 ]; then N="$BASE-$NPROBE"
+    else N="$BASE"; fi
+    if [ "$DRY" = "0" ] && compgen -G "Data/nsr_range_finder_test_*_#$N" >/dev/null; then
+        echo "error: Data/nsr_range_finder_test_*_#$N already exists; pass another --base" >&2
+        BAD+=("#$N  $label  (name taken)"); continue
+    fi
     args=(tests/test_nsr_range_finder.py "$N" --stage "$stage"
           --runner "$RUNNER" --steps "$STEPS" --n-seeds "$SEEDS")
     if [ "$scenario" = "zoom" ]; then
@@ -232,7 +252,6 @@ for probe in "${PROBES[@]}"; do
         "$PY" "${args[@]}" --dry-run | sed 's/^/  | /'
         OK+=("#$N  $label  (dry run)")
         RECAPS+=("Data/tests/test_nsr_range_out_#$N.txt")
-        N=$((N + 1))
         continue
     fi
     start=$SECONDS
@@ -242,7 +261,6 @@ for probe in "${PROBES[@]}"; do
         BAD+=("#$N  $label  (exit $?, $((SECONDS - start))s)")
     fi
     RECAPS+=("Data/tests/test_nsr_range_out_#$N.txt")
-    N=$((N + 1))
 done
 
 echo
