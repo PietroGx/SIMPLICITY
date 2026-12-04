@@ -5,6 +5,21 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.27 — 2026-12-04 — pietro gerletti
+
+### Warm-up: the daily panel's seeds come from the build, not range(50)
+
+The smoke test (#20261204-2046) passed stage 1 but stage 2 reported FAIL: all
+4 `fig2_warm` shards exited 1 with `ValueError: seed index N outside 0..1`
+(1,260 failed keys per shard). `warm_panels.plan` queued the daily panel for
+seed indices `range(50)` regardless of the experiment; with 2 seeds every index
+from 2 up failed, and the full Test_R_switch (10 seeds) would have failed
+indices 10–49 the same way. The plan now takes each scenario's seed count from
+the build it already lists (`panels._load_builds` on the first build on disk,
+the same runs list the daily panel indexes). The pack job's own warm pass, which
+filled the gaps this time, is unchanged. No hash moves: `warm_panels.py` is not
+hashed (build 378a7672e3e2).
+
 ## Version 2.6.26 — 2026-12-04 — pietro gerletti
 
 ### The smoke test: the whole production path in ~10-15 minutes

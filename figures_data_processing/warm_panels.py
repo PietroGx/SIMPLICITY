@@ -15,7 +15,7 @@ Measured cold, run #2, 168 builds:
     panel 3     0.18 s   key [build, m_T, m_F]           1,344 keys
     episodes    0.04 s   key [build, m_T, m_F]           1,344 keys
     across      1.0 s    key [build, present]              168 keys
-    daily       0.8-3.3s key [k, scenario, seed, m_T]    5,250 keys
+    daily       0.8-3.3s key [k, scenario, seed, m_T]    one per seed the build holds
 
 m_T is both a build parameter and an argument, and the two always move
 together: the build is NAMED by m_T. So panels 1 and 3 are warmed at each
@@ -112,11 +112,13 @@ def plan(store, kinds):
         jobs += [("episodes", _q(p, mf=mf)) for p in ps for mf in MF_VALUES]
     if "across" in kinds:
         jobs += [("across", _q(p)) for p in ps]
-    if "daily" in kinds:
+    if "daily" in kinds and ps:
+        n_seeds = {sc: len(r) for sc, r in
+                   panels._load_builds(store, panels.clean_params(ps[0]))[1].items()}
         jobs += [("daily", dict(BASE, k=str(k), scenario=sc, seed=str(i),
                                 mt=str(mt)))
                  for k in ks for mt in mts
-                 for sc in panels.SCEN_ORDER for i in range(50)]
+                 for sc in panels.SCEN_ORDER for i in range(n_seeds.get(sc, 0))]
     return ps, jobs
 
 
