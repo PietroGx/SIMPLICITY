@@ -37,6 +37,7 @@ import simplicity.dir_manager as dm
 import simplicity.output_manager as om
 import simplicity.settings_manager as sm
 import simplicity.tuning.evolutionary_rate as er
+import simplicity.tuning.ih_clock_store as ics
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import experiment_settings as es                                     # noqa: E402
@@ -159,6 +160,9 @@ def context_lines(settings_func, overrides=None):
 # =============================================================================
 # MEASUREMENT -- each stage measures its own clock
 # =============================================================================
+IH_TALLY = {}
+
+
 def measure_stage1(ssod, min_seq, min_len):
     """Intra-host clock, as cal_1 fits it. Returns (osr, reason)."""
     try:
@@ -173,10 +177,10 @@ def measure_stage1(ssod, min_seq, min_len):
         return None, 'short run'
     if len(seq_data) < min_seq:
         return None, 'too few sequences'
-    ih_points = er.extract_ih_regression_data(ssod)
-    if ih_points.empty:
+    x, y, n = ics.ih_clock_runs(ssod, IH_TALLY)
+    if not n.sum():
         return None, 'no intra-host points'
-    return float(er.tempest_regression(ih_points).coef_[0]), 'ok'
+    return ics.slope(x, y, n), 'ok'
 
 
 def measure_stage2(ssod, min_seq, min_len):
@@ -205,12 +209,13 @@ def ungated_osr(stage, ssod):
     only: never in a mean, a yield or a fit. None when not measurable."""
     try:
         if stage == 1:
-            pts = er.extract_ih_regression_data(ssod)
-            if not (pts['Sequencing_time'] > 0).any():
+            x, y, n = ics.ih_clock_runs(ssod, IH_TALLY)
+            if n.sum() < 2 or not (x > 0).any():
                 return None
-        else:
-            pts = om.read_sequencing_data_regression(ssod)
-            pts = pts[pts['individual_type'] == 'standard']
+            osr = ics.slope(x, y, n)
+            return osr if np.isfinite(osr) else None
+        pts = om.read_sequencing_data_regression(ssod)
+        pts = pts[pts['individual_type'] == 'standard']
         if len(pts) < 2:
             return None
         osr = float(er.tempest_regression(pts).coef_[0])
@@ -230,6 +235,7 @@ def collect_points(experiment, stage, groups, min_seq, min_len):
             for label, group in groups.items()
             for sod in dm.get_simulation_output_dirs(experiment, group=group)]
     n_sims, t0 = sum(len(x[2]) for x in sods), time.time()
+    IH_TALLY.clear()
     cfg.progress(f"reading {n_sims} simulations' {STAGES[stage]['clock']} ...")
     for label, sod, seeded_dirs in sods:
         nsr_val = float(sm.get_parameter_value_from_simulation_output_dir(sod, nsr_param))
@@ -254,7 +260,9 @@ def collect_points(experiment, stage, groups, min_seq, min_len):
                         gated.append(g)
         attempts.append({'group': label, 'nsr': nsr_val, 'n_seeds': len(seeded_dirs),
                          'reasons': reasons, 'gated_osr': gated})
-    cfg.progress(f"read {n_sims} simulations in {time.time() - t0:.0f} s")
+    src = (f" ({IH_TALLY.get('stored', 0)} from {ics.FILENAME}, "
+           f"{IH_TALLY.get('computed', 0)} recomputed)" if IH_TALLY else "")
+    cfg.progress(f"read {n_sims} simulations in {time.time() - t0:.0f} s{src}")
     return pd.DataFrame(points), pd.DataFrame(attempts)
 
 

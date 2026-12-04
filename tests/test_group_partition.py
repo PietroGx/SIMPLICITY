@@ -74,6 +74,7 @@ import simplicity.output_manager as om
 import simplicity.runme as runme
 import simplicity.settings_manager as sm
 import simplicity.tuning.evolutionary_rate as er
+import simplicity.tuning.ih_clock_store as ics
 
 failures = []
 
@@ -245,6 +246,8 @@ def install_stubs(nsr_parameter):
         'read_sequencing_data_regression': om.read_sequencing_data_regression,
         'extract_ih_regression_data': er.extract_ih_regression_data,
         'tempest_regression': er.tempest_regression,
+        'ih_clock_runs': ics.ih_clock_runs,
+        'slope': ics.slope,
     }
 
     def osr_of(ssod):
@@ -270,6 +273,11 @@ def install_stubs(nsr_parameter):
     om.read_sequencing_data_regression = frame
     er.extract_ih_regression_data = frame
     er.tempest_regression = lambda df: Fit(float(df['_osr'].iloc[0]))
+    # cal_1 since v2.6.24: runs (x, y, n) and a weighted slope; x carries the OSR
+    ics.ih_clock_runs = lambda ssod, tally=None: (
+        tally.__setitem__('computed', 1) if tally is not None else None,
+        (np.array([osr_of(ssod)]), np.array([0.001]), np.array([40])))[1]
+    ics.slope = lambda x, y, n: float(x[0])
 
     def restore():
         global SLOPE_SCALE
@@ -278,6 +286,8 @@ def install_stubs(nsr_parameter):
         om.read_sequencing_data_regression = real['read_sequencing_data_regression']
         er.extract_ih_regression_data = real['extract_ih_regression_data']
         er.tempest_regression = real['tempest_regression']
+        ics.ih_clock_runs = real['ih_clock_runs']
+        ics.slope = real['slope']
 
     return restore
 

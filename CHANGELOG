@@ -5,6 +5,87 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.24 — 2026-12-04 — pietro gerletti
+
+### The intra-host clock is measured in the simulation task; the cal_1 fit no longer exhausts the login node
+
+- Why. On Curta (short Test_R_switch run, #20261204-1926) each cal_1
+  range-finder task ran ~1 min on a compute node (peak <= 1.16 GB), and between
+  loops the orchestrator on the login node read the finished seeds serially
+  (nsr_range_finder.collect_points -> measure_stage1 ->
+  er.extract_ih_regression_data): 8-14 min for 34 seeds, with 5x the seeds in
+  the full run. cal_1's real fit (long_nsr_calibration_plot.py, up to 4 fit
+  workers on the login node) read the same way, and stage 1 then died in it:
+  workers hung in er.tempest_regression's lstsq, OpenBLAS failed
+  `pthread_create` against RLIMIT_NPROC 4096 (it starts one thread per core,
+  40, in each process), and `os.fork()` ended the run with BlockingIOError.
+- simplicity/tuning/ih_clock_store.py (new). `write(ssod)` runs
+  `er.extract_ih_regression_data(ssod)` with its defaults and stores it in the
+  seeded output dir as `ih_clock_points.npz` (GLOSSARY.md): the rows as runs of
+  identical consecutive rows (x, y, run length; order kept, so the DataFrame
+  decodes row for row), and their dependencies: format, IH_SAMPLING_INTERVAL_DAYS,
+  weight mode, a code hash (AST digest, docstrings and comments out, of
+  extract_ih_regression_data, ih_points_by_host, _copies_at,
+  _long_shedder_hosts, _host_founder, om.read_individuals_data /
+  read_phylogenetic_data / read_final_time / _parse_serialized_column /
+  _np_safe_literal_eval, dis.hamming_iw and the encoder), the reference's length
+  and hash, and the byte sizes of individuals_data.csv, phylogenetic_data.csv,
+  final_time.csv. Written to `.partial` then renamed; any exception prints one
+  line and writes nothing. `ih_clock_runs(ssod, tally)` / `ih_regression_data`
+  serve it only when every recorded value equals the current one, else
+  recompute exactly as before. Gates (min_seq, min_len) stay at read time.
+  A separate module, not evolutionary_rate.py as first proposed: fig1.py and
+  fig1_model.py hash evolutionary_rate.py whole, and an edit there would have
+  orphaned their builds. evolutionary_rate.py is unchanged.
+- simplicity/runners/unit_run.py: after `simulation.run()`, when
+  `long_shedders_ratio` > 0, the simulation object is released and
+  `ih_clock_store.write` runs inside the task.
+- Weighted fit. The cal_1 row (long_nsr_calibration_plot._seed_osr_row) and
+  nsr_range_finder.measure_stage1 / ungated_osr now fit the through-origin
+  slope over the runs, sum(w x y) / sum(w x^2) (0.0 when every x is 0, as
+  lstsq's minimum-norm answer), and take n_points, muts_median (exact weighted
+  median) and muts_max from them, instead of lstsq over every repeated row.
+  tempest_regression and its other callers are unchanged.
+  plot_sot_sanity_regressions.py (a Slurm job) reads through
+  `ih_regression_data`, its fit unchanged. scripts/nsr_sensitivity_analysis.py
+  and figures_data_processing/ still call extract_ih_regression_data directly.
+- Progress lines: the range finder's `read N simulations in T s (S from
+  ih_clock_points.npz, C recomputed)`; cal_1's fit `reading N simulations'
+  intra-host clock ...` / `read N simulations in T s; of the M measured, S from
+  ih_clock_points.npz, C recomputed`.
+- BLAS threads and the fit pool. run_impact_long_shedders_pipeline.py sets
+  OPENBLAS_NUM_THREADS, OMP_NUM_THREADS, MKL_NUM_THREADS to 1 (setdefault,
+  before numpy loads), so every stage process, fit worker and submitted task
+  (sbatch exports the environment; the tasks ask for 1 CPU) runs one BLAS
+  thread. seed_task_mapper keeps fork (a monkeypatched er/om must reach the
+  workers) but holds BLAS to one thread across the fork (threadpoolctl, also
+  in each worker's initializer) and closes and joins the pool on a normal exit.
+- tests/test_ih_clock_store.py (new, 40 checks, 42 with `--timing-dirs`): 4 real cal_1-style seeds
+  (build_cal1_settings; 300 hosts, 365 and 40 days, NSR_long 2e-4, 1e-3, 5e-3)
+  run through unit_run.run_seeded_simulation in forked children. Stored ==
+  fresh (assert_frame_equal, exact, dtypes) on all, 136 to 4,757 points; the
+  cal_1 row and measure_stage1 identical (==) with and without the file; the
+  weighted path against v2.6.23's lstsq path: OSR within 1e-12 relative (last
+  digit), n_points, muts_median, muts_max exact; 200 synthetic cases likewise
+  (20 with every x = 0). Staleness: interval, code hash, reference, a
+  monkeypatched extraction, final_time.csv one byte longer, a truncated file,
+  a missing file -> recomputed; a raising extraction -> no file, no .partial.
+  Six pools in a row leave no worker or thread behind.
+  tests/test_group_partition.py stubs the new seam (ih_clock_runs, slope).
+- Measured locally. Task: store 0.02-0.2 s, peak RSS unchanged (196-206 MB
+  before and after). On 8 copies of #2's calib_long__edge_case seeds (30 MB
+  of inputs, pre-v2.6.18 format): recompute 4.1 s, stored 0.05 s; the store
+  added 11-13 MB above the process (60 MB for an 8.6 MB individuals_data.csv
+  in an earlier run), 340 KB of files. Fit at 2.39 M repeated rows (60 k runs,
+  synthetic): lstsq + median 62 ms, weighted 3 ms; the reading, not the fit,
+  was the login node's cost. Not measured: the store's peak on a Curta-size
+  seed; it runs after the simulation is released, so it adds to the task's
+  peak only where its own exceeds the simulation's.
+- cal_2 left alone: measure_stage2 and the cal_2 fit read final_time.csv and
+  sequencing_data_regression.csv only, 6 ms a seed on #2's calib_std seeds.
+- Hashes: build 378a7672e3e2 unchanged; fig1/fig1_model unchanged
+  (evolutionary_rate.py untouched).
+
 ## Version 2.6.23 — 2026-12-04 — pietro gerletti
 
 ### The launcher: the settings file is the run, a short screen, live progress

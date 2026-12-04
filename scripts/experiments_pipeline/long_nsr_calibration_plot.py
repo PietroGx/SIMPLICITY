@@ -40,6 +40,8 @@ import contextlib
 import multiprocessing as mp
 import os
 import sys
+import time
+import threadpoolctl
 import matplotlib
 matplotlib.use("Agg")  # headless / cluster-safe
 import matplotlib.pyplot as plt
@@ -50,6 +52,7 @@ import simplicity.dir_manager as dm
 import simplicity.settings_manager as sm
 import simplicity.output_manager as om
 import simplicity.tuning.evolutionary_rate as er
+import simplicity.tuning.ih_clock_store as ics
 import simplicity.phenotype.distance as dis
 
 _REF_LEN = len(dis.reference)
@@ -154,10 +157,19 @@ def seed_task_mapper(workers, n_tasks):
         yield lambda fn, tasks: iter(map(fn, tasks))
         return
     # fork, so a worker resolves om./er. through the module it inherited and a
-    # caller that monkeypatched either still measures what it installed.
-    with mp.get_context('fork').Pool(processes=n) as pool:
+    # caller that monkeypatched either still measures what it installed. BLAS
+    # held to one thread across the fork, and the pool joined on the way out
+    # (CHANGELOG 2.6.24: a multi-threaded OpenBLAS forked into workers hung).
+    with threadpoolctl.threadpool_limits(1), \
+            mp.get_context('fork').Pool(processes=n, initializer=_one_blas_thread) as pool:
         print(f"  [workers] {n} process(es) over {n_tasks} seed task(s)")
         yield lambda fn, tasks: pool.imap(fn, tasks)
+        pool.close()
+        pool.join()
+
+
+def _one_blas_thread():
+    threadpoolctl.threadpool_limits(1)
 
 
 def read_seed_outcomes(outcomes, n_seeds):
@@ -193,21 +205,21 @@ def _seed_osr_row(task):
         # root-to-tip rate.
         if not (final_time >= min_len and len(seq_data) >= min_seq):
             return 'empty', None
-        ih_points = er.extract_ih_regression_data(ssod)
-        if ih_points.empty:
+        # the points as runs of repeated rows, fit weighted (CHANGELOG 2.6.24)
+        tally = {}
+        x, y, n = ics.ih_clock_runs(ssod, tally)
+        if not n.sum():
             return 'empty', None
         return 'row', {
+            'ih_source': next(iter(tally)),
             'group': group_name,
             'nucleotide_substitution_rate_long': nsr_val,
-            'observed_substitution_rate':
-                er.tempest_regression(ih_points).coef_[0],
+            'observed_substitution_rate': ics.slope(x, y, n),
             'simulation': sim_name,
             'seed': os.path.basename(ssod),
-            'n_points': len(ih_points),
-            'muts_median': float(
-                ih_points['Distance_from_root'].median()) * _REF_LEN,
-            'muts_max': float(
-                ih_points['Distance_from_root'].max()) * _REF_LEN,
+            'n_points': int(n.sum()),
+            'muts_median': ics.weighted_median(y, n) * _REF_LEN,
+            'muts_max': float(y[n > 0].max()) * _REF_LEN,
         }
     except EXPECTED_SEED_SKIPS as exc:
         return 'skip', type(exc).__name__
@@ -223,7 +235,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Constants only: importing the scenario LIST from here is what once put one
 # pipeline's label on another's group (see _cal1_groups).
 from impact_long_shedders_config import (TAU_ROUND, DEFAULT_COLORS,
-                                         groups_of_phase)
+                                         groups_of_phase, progress)
 
 
 def cal1_group_names(experiment_name):
@@ -555,10 +567,16 @@ def plot_and_fit_long_nsr_calibration(experiment_name, target_osr_long,
     group_frames = {}
     audit_frames = []
     skipped_all = {}
+    sources = {}
+    progress(f"reading {len(tasks)} simulations' intra-host clock ...")
+    t0 = time.time()
     with seed_task_mapper(calibration_workers(workers), len(tasks)) as mapper:
         outcomes = mapper(_seed_osr_row, tasks)
         for group_name, sod, n_seeds in plan:
             sod_rows, skips = read_seed_outcomes(outcomes, n_seeds)
+            for r in sod_rows:
+                src = r.pop('ih_source')
+                sources[src] = sources.get(src, 0) + 1
             report_seed_usage(f"  [{group_name}]", sod, len(sod_rows),
                               n_seeds, skips)
             merge_seed_skips(skipped_all, skips)
@@ -569,6 +587,9 @@ def plot_and_fit_long_nsr_calibration(experiment_name, target_osr_long,
                 group_frames.setdefault(group_name, []).append(
                     sod_df[sod_df['is_outlier'] == 0])
 
+    progress(f"read {len(tasks)} simulations in {time.time() - t0:.0f} s; of the "
+             f"{sum(sources.values())} measured, {sources.get('stored', 0)} from "
+             f"{ics.FILENAME}, {sources.get('computed', 0)} recomputed")
     per_group = {name: pd.concat(frames, ignore_index=True)
                  for name, frames in group_frames.items()}
 

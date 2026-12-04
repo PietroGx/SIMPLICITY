@@ -52,3 +52,14 @@ def run_seeded_simulation(experiment_name: str, group: str, index: int) -> None:
                                        progress_file_path=progress_file_path)
     simulation.run()
     ## </simplicity core>
+
+    # intra-host clock measured here, not on the login node (CHANGELOG 2.6.24)
+    if parameters.get('long_shedders_ratio', 0) > 0:
+        import gc
+        del simulation
+        gc.collect()
+        try:
+            import simplicity.tuning.ih_clock_store as ics
+            ics.write(output_directory)
+        except Exception as exc:
+            print(f"[intra-host clock] not stored for {sim_id}: {type(exc).__name__}: {exc}")

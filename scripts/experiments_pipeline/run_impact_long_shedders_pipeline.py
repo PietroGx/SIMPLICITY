@@ -40,6 +40,10 @@
 # ============================================================================
 
 import os
+# one BLAS thread in every login-node process of the run and every task it
+# submits, set before numpy loads (CHANGELOG 2.6.24)
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 import re
 import sys
 import json

@@ -56,6 +56,7 @@ import matplotlib.pyplot as plt
 import simplicity.dir_manager as dm
 import simplicity.output_manager as om
 import simplicity.tuning.evolutionary_rate as er
+import simplicity.tuning.ih_clock_store as ics
 from impact_long_shedders_config import (
     scenario_output_dirs, scenario_label, sanity_plot_path, sanity_dir_name,
     consensus_of, resolve_stamp, LATEST)
@@ -181,7 +182,7 @@ def load_intrahost_long_data(exp_name, scenario, stamp, min_seq=30, min_len=100)
                 continue
 
             try:
-                ih_points = er.extract_ih_regression_data(ssod)
+                ih_points = ics.ih_regression_data(ssod)
             except EXPECTED_SEED_SKIPS as exc:
                 record_seed_skip(skips, exc)
                 continue
