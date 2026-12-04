@@ -55,7 +55,7 @@ STARTS = ("trough", "frac", "base")
 ANCHORS = ("emergence", "transmission")
 # which clades the burn-in day lets through. trunc (the build's): measure from
 # the burn-in day and drop a clade already circulating then. start (Figure 5 and
-# the detection tabs, web/episodes.js exploreQuery): measure on the whole record
+# the detection tabs, SIMPLICITY-suite tools/studio/web/episodes.js exploreQuery): measure on the whole record
 # and keep a clade whose breakout STARTS after the burn-in day -- the browser
 # applies that test, since it picks the breakout
 GATES = ("trunc", "start")
@@ -72,7 +72,7 @@ LOG_FLOOR = 1e-6          # added before log10, so an absent clade is -6, not -i
 
 # the build's rules, the default for a query that omits one; win, prom and lo
 # come from the build axes. Figure 5 sends gate=start and dip=low instead
-# (web/episodes.js exploreQuery), so FIG5 names the origin, not the figure
+# (SIMPLICITY-suite tools/studio/web/episodes.js exploreQuery), so FIG5 names the origin, not the figure
 FIG5 = dict(kernel="box", space="lin", prom_abs=0.0, sep=0.0, width=0.0,
             cens=True, start="trough", trough=cp.TROUGH_PROM, anchor="emergence",
             gate="trunc", dip="any", promref="peak")

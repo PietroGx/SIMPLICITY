@@ -144,7 +144,7 @@ def _init(store, stamp, exp_name):
     global STORE
     STORE = store
     # panels reads the RAW run output for the daily record, and defaults to
-    # experiment 1; server.main() rebinds these per process and so must this.
+    # experiment 1; the studio server (SIMPLICITY-suite) rebinds these per process and so must this.
     panels.EXP_NUM = stamp   # panels.py keeps the name: its AST is its cache key
     panels.EXP_NAME = exp_name
 

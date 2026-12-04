@@ -240,7 +240,7 @@ def run_daily(ssod, p, mt=None, max_clades=MAX_DAILY_CLADES):
     The browser used to measure episodes on runs/, the clade-explorer export,
     which samples 120 time points about 9.2 days apart -- so a 30-day rise was
     three samples and every crossing day was quantised. This serves the same
-    daily record `_one` measures on, which is what lets web/episodes.js and
+    daily record `_one` measures on, which is what lets the studio's episodes.js (SIMPLICITY-suite tools/studio/web) and
     `_one` report one number instead of two.
 
     Each clade carries `root`, the index of its root lineage in ph row order,

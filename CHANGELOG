@@ -5,6 +5,51 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.21 — 2026-12-04 — pietro gerletti
+
+### The studio and the settings tool removed; they live in SIMPLICITY-suite
+
+- The GUI moved to the separate SIMPLICITY-suite project
+  (~/Documents/SIMPLICITY-suite): the studio in `tools/studio` (its server,
+  pages and browser checks), the experiment settings tool in `tools/settings`.
+  The suite keeps its own copies and imports SIMPLICITY's data code from a
+  checkout.
+- Removed (44 tracked files): figures_gui/server.py; figures_gui/web/ (29
+  files, suite.html included); figures_gui/check_app.js, check_episodes.js,
+  fakedom.js, test_sa_tabs.js; scripts/experiment_settings_gui/ (server.py and
+  web/: app.js, index.html, style.css).
+- Tests removed with them, because each runs against a removed server or page:
+  tests/check_studio_api.py (the studio API, needs server.py up),
+  tests/test_settings_tool_warnings.py (imports
+  scripts/experiment_settings_gui/server.py; the suite has
+  tools/settings/checks/check_warnings.py), tests/test_suite_experiment_gate.py
+  (server.py's experiment picker and GATE), figures_gui/test_censored_episodes.py
+  (runs web/episodes.js in node against clade_preprocess.episodes_of),
+  figures_gui/test_preset_queries.py (loads web/ with fakedom.js against
+  warm_explore.preset_query), figures_gui/test_fraction_refactor.py (a one-off
+  against a live server on :8601 and a scratchpad baseline). The two parity
+  checks (episodes.js against episodes_of, presets.js against preset_query)
+  have no counterpart in the suite yet.
+- Stays, because the suite imports it from the checkout or the cluster runs it:
+  figures_gui compute, explore, fig1, fig1_model, layout, panels, sweep,
+  codehash, procpool, prep/, detection_presets.json, sa_levels.json, the
+  prepare/export/warm/pack/Slurm scripts, check_explore.py;
+  scripts/experiments_pipeline/experiment_settings.py and
+  impact_long_shedders_config.py (the settings backend); simplicity/.
+- No remaining module imported server.py or read web/. Comments and docstrings
+  that named the removed files now point at the suite (compute.py, panels.py,
+  explore.py, warm_explore.py, warm_panels.py, sweep.py, sa_levels.json's
+  `_note`). Hashes unchanged: compute.code_hash `c5502e4250cf`,
+  panels.code_hash `82e5c7686488`, tx `154631523dfd`, fig1 `bfb769004d17`,
+  fig1_model `565329263c69`.
+- README.md, figures_gui/README.md (run/tab/publishing sections removed, checks
+  list trimmed), scripts/launchers/run_pipeline_and_grid.sh's header comment,
+  BACKLOG.md and GLOSSARY.md ("The studio", "SIMPLICITY suite") updated.
+- The 2.6.20 note that the settings GUI has no field for `slurm.qos` now
+  concerns the suite's tools/settings.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.20 — 2026-12-04 — pietro gerletti
 
 ### Slurm QOS passed explicitly on every sbatch

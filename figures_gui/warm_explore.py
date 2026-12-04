@@ -17,7 +17,7 @@ not precomputed: it costs milliseconds and its rules are what you explore.
     python -I figures_gui/warm_explore.py --stamp 2 --procs 3
     python -I figures_gui/warm_explore.py --stamp 2 --k 7 --mt 0.01 --shard 3/8
 
-k and m_T default to the studio's operating point (web/settings.js).
+k and m_T default to the studio's operating point (SIMPLICITY-suite tools/studio/web/settings.js).
 --pairs all does every (k, m_T) of the build grid instead, which S2 (the
 clustering sensitivity tab) measures Figure 5 at: 21 pairs, 21 times the work.
 After the runs, the Figure 5 panel is warmed under the default rules and under
@@ -52,13 +52,14 @@ FIG5_Q = dict(  # the detection tabs' defaults, which Figure 5 measures with
               start="trough", trough=str(explore.FIG5["trough"]), anchor="emergence",
               gate="start", dip="low")
 # S7/S8's levels whose answer is a different /api/explore_panel request, and the
-# query parameter each one sets (web/episodes.js exploreQuery)
+# query parameter each one sets (SIMPLICITY-suite tools/studio/web/episodes.js exploreQuery)
 SA_SERVER = {"sdWin": "win", "sdProm": "prom", "brkN": "nmin"}
-# The saved rule sets (server.py writes them, web/presets.js loads them), and
-# what web/episodes.js exploreQuery sends for each of their keys. brkF, brkH,
+# The saved rule sets (the studio server writes them, its web/presets.js loads them;
+# both in SIMPLICITY-suite tools/studio), and
+# what its web/episodes.js exploreQuery sends for each of their keys. brkF, brkH,
 # sdPick and originRule act in the browser: they ask nothing new of the server.
 PRESETS = os.path.join(HERE, "detection_presets.json")
-PRESET_LEGACY = {"sdPromRef": "clade"}      # web/presets.js: a set saved before the key existed
+PRESET_LEGACY = {"sdPromRef": "clade"}      # the studio's presets.js: a set saved before the key existed
 PRESET_Q = {"k": "k", "mt": "mt", "burnin": "burnin", "sdKernel": "kernel", "sdWin": "win",
             "sdProm": "prom", "sdPromRef": "promref", "sdWidth": "width", "sdCens": "cens",
             "sdStart": "start", "sdTrough": "trough", "sdFrac": "frac", "sdGate": "gate",

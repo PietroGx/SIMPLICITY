@@ -75,7 +75,7 @@ it invalidates output produced before it.
   r-switch release (CHANGELOG top section, "Prevalence after onset and total
   prevalence"): the design value is labelled after onset (`prevalence_scope`),
   and the measured total prevalence is served beside it (`prevalence_total`).
-  Open: the suite's studio pages must show both (text in that CHANGELOG
+  Open (moved to the suite, v2.6.21): the suite's studio pages must show both (text in that CHANGELOG
   entry), and `tx/` must be re-exported for the onset record (below).
   `figures_gui/panels.py:434` (`_prev`) passes the config's ratio through as
   the scenario's prevalence, and the studio labels it against infected hosts.
@@ -106,8 +106,10 @@ it invalidates output produced before it.
   `python -I figures_gui/prepare.py --stamp 2 --slurm --pack`, which also
   re-exports `runs/` (v2.5.27: its host counts no longer include the 90
   starting infected, so the browser's clades match the build's). Then run
-  `figures_gui/check_explore.py`, `figures_gui/test_censored_episodes.py --real`
-  and `check_app.js` against the studio. **Recalibration required** for every
+  `figures_gui/check_explore.py`, then the suite's studio checks
+  (`check_app.js`, `check_episodes.js`; the studio moved to SIMPLICITY-suite
+  `tools/studio` in v2.6.21, and `test_censored_episodes.py` was removed with
+  its `web/episodes.js`). **Recalibration required** for every
   figure-2 number taken from a build before v2.5.25. Figure 1 rebuilds itself
   locally when its tab is opened (v2.5.27).
 

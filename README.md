@@ -123,7 +123,7 @@ Each simulation generates:
 
 ```plaintext
 SIMPLICITY/
-├── figures_gui/            # The studio: explores the simulations and draws/exports the paper's figures
+├── figures_gui/            # The figures' data code: clade builds, panels, cluster prep and packing
 ├── scripts/                # Experiments and calibration tools
 │   └── archive/            # Legacy code from the original publication
 ├── simplicity/             # Core framework modules
@@ -137,13 +137,17 @@ SIMPLICITY/
 ---
 ## 📊 Figures (`figures_gui/`)
 
-The paper's figures are made in one place, the studio in `figures_gui/`. It
-reads an experiment's simulation output plus a precomputed cache of clade builds:
+The paper's figures are drawn by the studio, which lives in the separate
+SIMPLICITY-suite project (`tools/studio`, with the experiment settings tool in
+`tools/settings`) and imports `figures_gui/` from a SIMPLICITY checkout.
+`figures_gui/` computes what the studio reads: an experiment's simulation
+output plus a precomputed cache of clade builds:
 
 ```bash
 bash figures_gui/run_precompute.sh            # on the HPC login node: builds and packs the cache
-python -I figures_gui/server.py --stamp N     # serves the studio on http://127.0.0.1:8600/
 ```
+
+In the studio:
 
 * **Data exploration** tabs set every data rule (clade definition, burn-in,
   outbreak detection) and save/load named sets of them.

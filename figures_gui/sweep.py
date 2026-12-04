@@ -1,6 +1,6 @@
 """Build clade builds over a grid of parameter sets, one at a time.
 
-The server's job lock refuses a second pass rather than queueing it, so a grid
+The studio server's job lock (SIMPLICITY-suite) refuses a second pass rather than queueing it, so a grid
 cannot be driven from the Export page. This runs them sequentially:
 
     tmux new -s sweep

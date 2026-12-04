@@ -1136,7 +1136,7 @@ def build_run(store, q):
     """The clade build's own record for ONE simulation: its clades and its episodes,
     exactly as the pass wrote them.
 
-    Added for figures_gui/check_episodes.js, which pins the browser's episode
+    Added for check_episodes.js (now SIMPLICITY-suite tools/studio/checks), which pins the browser's episode
     detection to compute.py's. Every other endpoint aggregates, so there was no
     way to compare the two implementations simulation by simulation -- and an aggregate can
     agree while the per-clade numbers do not.

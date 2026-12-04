@@ -11,7 +11,7 @@
 #     bash scripts/launchers/run_pipeline_and_grid.sh --settings F --yes
 #
 # F is an experiment settings file in scripts/experiments_settings/, written by
-# hand or by scripts/experiment_settings_gui/. It defines the run: population,
+# hand or by the SIMPLICITY-suite settings tool. It defines the run: population,
 # scenarios, windows, NSR ranges, targets, seeds, consensus and Slurm resources.
 # The flags below override single values; the pipeline records what it actually
 # ran with in the experiment's setup_data/. The experiment is named by its stamp,
