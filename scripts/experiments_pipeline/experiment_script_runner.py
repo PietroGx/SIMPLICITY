@@ -21,7 +21,12 @@ Created on Mon Feb 24 17:54:52 2025
 
 @author: pietro
 """
+import json
+import math
+
 from simplicity.runme import run_experiment, run_experiment_phase
+from simplicity.runners.unit_run import run_seeded_simulation
+import simplicity.settings_manager as sm
 import simplicity.runners.serial
 import simplicity.runners.multiprocessing
 import simplicity.runners.slurm
@@ -36,6 +41,51 @@ def _runner_module(runner: str):
         return simplicity.runners.slurm
     raise ValueError('Runner must be either "serial" or "multiprocessing" '
                      'or "slurm"')
+
+
+def _same(a, b):
+    if isinstance(a, float) or isinstance(b, float):
+        return (isinstance(a, (int, float)) and isinstance(b, (int, float))
+                and math.isclose(a, b, rel_tol=1e-9, abs_tol=0.0))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(_same, a, b))
+    return a == b
+
+
+def declared_phase(numbered, settings_func):
+    """On a resume (SIMPLICITY_RESUME=1): this phase's groups when the
+    experiment already declares every one of them with the same simulations
+    and seeds, None when it declares none of them (a phase not reached yet).
+    A partial or different declaration is refused: resuming it would attach
+    finished output to other parameters."""
+    if not simplicity.runners.slurm.resuming():
+        return None
+    try:
+        existing = sm.read_experiment_settings_file(numbered)
+    except (OSError, ValueError):
+        return None
+    varying, fixed, n_seeds = settings_func()
+    fresh = json.loads(json.dumps(sm.generate_experiment_settings(varying, fixed)))
+    groups = list(dict.fromkeys(r['group'] for r in fresh))
+    seeds = {g['name']: g['n_seeds'] for g in existing['groups']}
+    present = [g for g in groups if g in seeds]
+    if not present:
+        return None
+    old = [(r['group'], r['parameters']) for r in existing['simulations'] if r['group'] in groups]
+    new = [(r['group'], r['parameters']) for r in fresh]
+    why = (f"declares only {len(present)} of its {len(groups)} groups" if len(present) != len(groups)
+           else f"records {[seeds[g] for g in groups]} seeds per group, the phase now builds {n_seeds}"
+           if any(seeds[g] != n_seeds for g in groups)
+           else "records other simulations for these groups" if not _same(old, new) else None)
+    if why:
+        raise RuntimeError(f"[resume] cannot resume phase {groups} of {numbered}: the experiment "
+                           f"{why}. The code, the settings or an upstream fit changed since "
+                           f"the first launch; launch a new --stamp.")
+    print(f"[resume] {numbered}: phase {groups} already declared, identical; "
+          f"running what is unfinished")
+    return groups
 
 
 def run_experiment_phase_script(runner: str,
@@ -54,10 +104,15 @@ def run_experiment_phase_script(runner: str,
     print('##########################################')
     print('')
     try:
-        groups = run_experiment_phase(numbered,
-                                      user_set_experiment_settings,
-                                      simplicity_runner=runner_module,
-                                      append=append)
+        groups = declared_phase(numbered, user_set_experiment_settings)
+        if groups is not None:
+            runner_module.run_seeded_simulations(numbered, run_seeded_simulation,
+                                                 groups=groups)
+        else:
+            groups = run_experiment_phase(numbered,
+                                          user_set_experiment_settings,
+                                          simplicity_runner=runner_module,
+                                          append=append)
     except Exception as e:
         # same reasoning as run_experiment_script below: a later stage would
         # otherwise fit against data that was never produced

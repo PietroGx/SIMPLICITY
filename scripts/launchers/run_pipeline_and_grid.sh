@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # ============================================================================
-# run_pipeline_and_grid.sh -- one overnight command: the impact_long_shedders
-# production pipeline, then the clade-build grid over the run it just produced.
+# run_pipeline_and_grid.sh -- one command for a production run: the
+# impact_long_shedders pipeline, then the clade-build grid over its output.
 #
-# Runs on the LOGIN node, INSIDE tmux, from the repo root:
+# Runs on the LOGIN node, from the repo root, and only checks and submits:
 #
 #     bash scripts/launchers/run_pipeline_and_grid.sh F --check-only
-#     bash scripts/launchers/run_pipeline_and_grid.sh F            # check, ask, run
+#     bash scripts/launchers/run_pipeline_and_grid.sh F            # check, ask, submit
 #     bash scripts/launchers/run_pipeline_and_grid.sh F --seeds 2  # a short test
+#     bash scripts/launchers/run_pipeline_and_grid.sh F --stamp S  # resume run S
 #
 # F is an experiment settings file in scripts/experiments_settings/ (--settings F
 # works too), written by hand or by the SIMPLICITY-suite settings tool. The file
@@ -17,24 +18,34 @@
 # The experiment is named by its stamp, the minute this launcher started
 # (GLOSSARY.md: stamp).
 #
-# stage 1  scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py
-#          --settings F --stamp S --runner slurm, plus only the overrides typed
-#          here: the pipeline reads everything else from F. It submits each
-#          stage's array and BLOCKS until done, so this process is the run.
-#          Hence tmux: a login session that dies takes the orchestrator with
-#          it, and nohup leaves nothing to reattach to. Its console shows
-#          milestones (stage start/end, array submissions, range-finder loops,
-#          warnings, errors); everything is in its own log,
-#          Data/logs/pipeline/impact_long_shedders_pipeline_#<stamp>.log.
-# stage 2  figures_data_processing/prepare.py --slurm --yes for THIS run's stamp and
-#          experiment: run_precompute.sh's checks, then the grid array, tx,
-#          runs, explore, warm and (unless --no-compress) the afterany pack job.
-#          ONLY if stage 1 exited 0. Returns without blocking.
+# Two sbatch calls, then it exits. Nothing computational runs here.
+# job 1  the orchestrator job (GLOSSARY.md): scripts/launchers/orchestrator_job.sh
+#        running stage 1, scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py
+#        --settings F --stamp S --runner slurm plus only the overrides typed
+#        here. It submits each stage's array from the compute node and blocks
+#        until done; the fits, health reports, plots and packing run in it.
+#        slurm.orchestrator_cpus/_mem/_time in F (default 4, 8G, 3-00:00:00;
+#        Curta allows 14 days). Its console (progress lines) goes to
+#        Data/logs/pipeline/impact_long_shedders_orchestrator_#<stamp>.out,
+#        everything to Data/logs/pipeline/impact_long_shedders_pipeline_#<stamp>.log.
+# job 2  figures_data_processing/prepare.py --slurm --yes for THIS run's stamp and
+#        experiment, in a 1-CPU job with --dependency=afterok:<job 1>: so only
+#        if stage 1 exits 0. run_precompute.sh's checks, then the grid array,
+#        tx, runs, explore, warm and (unless --no-compress) the pack job.
+#        Console in Data/logs/pipeline/impact_long_shedders_prepare_#<stamp>.out.
+#
+# Resume: --stamp S naming a run that exists continues it (stage 1 gets
+# --resume): completed simulations are kept, the rest re-run, every phase
+# refused if it would now build other parameters. Refused while any job of
+# #S is still queued, when the run is sealed, or when the typed overrides
+# differ from what S recorded. scancel <job 1> stops the run: the job cancels
+# the arrays it submitted, job 2 is dropped (never satisfied), and what
+# completed stays for a resume.
 #
 # Every check runs before anything is submitted; one failure submits nothing.
 # The screen shows a summary: passing checks as a count, a failing or warning
-# check in full. The full checks table, the resolved settings and both stage
-# commands go to this launcher's log,
+# check in full. The full checks table, the resolved settings, both stage
+# commands and both sbatch lines go to this launcher's log,
 # Data/logs/pipeline/<name>_pipeline_and_grid_#<stamp>_<time>.log (--verbose
 # prints them on screen too). --check-only writes no log.
 #
@@ -57,6 +68,8 @@ DEFAULT_STORE="$ROOT/Data/figures"
 # empty = take it from the settings file
 SETTINGS=""
 STAMP=""
+STAMP_TYPED=0
+RESUME=0
 SEEDS_ALL=""
 CAL_SEEDS=""
 EXP_SEEDS=""
@@ -82,7 +95,7 @@ TYPED=()      # the overrides as typed, for the screen
 PASS1=()      # the typed overrides stage 1 takes as they are
 
 usage() {
-    sed -n '2,44p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,57p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     cat <<'EOF2'
 Usage: run_pipeline_and_grid.sh F [flags]       (or --settings F)
 
@@ -90,7 +103,8 @@ Usage: run_pipeline_and_grid.sh F [flags]       (or --settings F)
   --yes, -y             skip the confirmation prompt
   --verbose             print the full checks table, resolved settings and
                         stage commands on screen too (always in the log)
-  --stamp S             names the experiment, must be free [now, YYYYMMDD-HHMM]
+  --stamp S             names the experiment [now, YYYYMMDD-HHMM]; a stamp
+                        whose run exists is resumed (see above)
   --seeds N             a short test: calibration, experiment, range-finder
                         and grid-gate seeds all N (each flag below wins over it)
 
@@ -106,8 +120,8 @@ Single-value overrides (default: the settings file):
   --slurm-qos QOS       --qos on every sbatch, both stages [file, else $SBATCH_QOS]
 
 Launcher behaviour:
-  --cal-workers N       SIMPLICITY_CALIBRATION_WORKERS for the login-node
-                        per-seed fit, ~1.6 GB each              [auto, cap 4]
+  --cal-workers N       SIMPLICITY_CALIBRATION_WORKERS, the per-seed fit's
+                        processes in job 1, ~1.6 GB each [its CPUs, cap 4]
   --grid-seeds N        seeds run_precompute.sh's gate demands  [experiment seeds]
   --store PATH          figure store for the grid               [<repo>/Data/figures]
   --limit N             throttle the grid array                 [none]
@@ -121,7 +135,7 @@ typed() { TYPED+=("$@"); }
 while [ $# -gt 0 ]; do
     case "$1" in
         --settings)         SETTINGS="$2"; shift ;;
-        --stamp)            STAMP="$2"; shift ;;
+        --stamp)            STAMP="$2"; STAMP_TYPED=1; shift ;;
         --seeds)            SEEDS_ALL="$2"; typed "$1" "$2"; shift ;;
         --cal-seeds)        CAL_SEEDS="$2"; typed "$1" "$2"; shift ;;
         --exp-seeds)        EXP_SEEDS="$2"; typed "$1" "$2"; shift ;;
@@ -181,7 +195,8 @@ for v in (os.path.relpath(os.path.abspath(sys.argv[1])),
           blank(s["slurm"]["qos"]),
           int(s["auto_calibration"]["enabled"]), s["auto_calibration"]["max_loops"],
           s["auto_calibration"]["steps"], s["auto_calibration"]["seeds"],
-          len(es.cal1_groups(s["scenarios"]))):
+          len(es.cal1_groups(s["scenarios"])),
+          *(s["slurm"][k] for k in es.ORCHESTRATOR_KEYS)):
     print(v)
 PY
 ) || { echo "error: the settings file or --stamp was refused (above). Nothing launched." >&2; exit 2; }
@@ -197,6 +212,8 @@ SLURM_TIME="${SLURM_TIME:-${S[7]}}"
 [ "$SLURM_QOS_SET" -eq 1 ] || SLURM_QOS="${S[8]:-${SBATCH_QOS:-}}"
 AUTO="${AUTO:-${S[9]}}"
 AUTO_LOOPS="${S[10]}"; AUTO_STEPS="${S[11]}"; N_GROUPS="${S[13]}"
+ORCH_CPUS="${S[14]}"; ORCH_MEM="${S[15]}"; ORCH_TIME="${S[16]}"
+QOS=(); [ -z "$SLURM_QOS" ] || QOS=(--qos="$SLURM_QOS")
 if [ -z "$AUTO_SEEDS_ARG" ] && [ -n "$SEEDS_ALL" ] && [ "$AUTO" = "1" ]; then
     [ "$SEEDS_ALL" -ge 2 ] || { echo "--seeds $SEEDS_ALL: the range finder needs >= 2 (auto calibration is on); pass --seeds 2 or --no-auto" >&2; exit 2; }
     AUTO_SEEDS_ARG="$SEEDS_ALL"
@@ -222,14 +239,11 @@ bad()  { loud "$1" "$2"; fail=1; }
 warn() { loud "$1" "$2"; nwarn=$((nwarn + 1)); }
 more() { DETAIL+="$1"$'\n'; echo "$1"; }
 
-# --- the session this must survive in -----------------------------------
+# --- the session: not needed for the run, which is a Slurm job -----------
 if [ -n "${TMUX:-}" ]; then
-    note "tmux" "$(tmux display-message -p '#S' 2>/dev/null || echo yes)"
+    note "tmux" "$(tmux display-message -p '#S' 2>/dev/null || echo yes) (not needed: the run is a job)"
 else
-    bad "tmux" "NOT in tmux (\$TMUX unset)"
-    more "      Stage 1 blocks for hours on the login node: a session that"
-    more "      dies takes it with it. Use:"
-    more "        bash scripts/launchers/start_simplicity_session.sh"
+    note "tmux" "not in tmux (not needed: the run is a job)"
 fi
 
 # --- the env and the tools ----------------------------------------------
@@ -328,6 +342,9 @@ TAKEN=$(printf '%s\n' "$IDENT" | sed -n 's/^taken //p')
 if [ -z "$RUN_NAME" ]; then
     bad "stamp $STAMP free" "could not resolve the names to write"
     while read -r l; do more "      $l"; done <<<"$IDENT"
+elif { [ -n "${ident_fail:-}" ] || [ -n "$TAKEN" ]; } && [ "$STAMP_TYPED" -eq 1 ]; then
+    RESUME=1
+    warn "RESUME #$STAMP" "exists ($TAKEN): completed simulations kept, the rest re-run"
 elif [ -n "${ident_fail:-}" ] || [ -n "$TAKEN" ]; then
     bad "stamp $STAMP free" "TAKEN: $TAKEN"
     more "      Launched twice this minute? Wait a minute, or pass --stamp."
@@ -361,6 +378,62 @@ STAGE1=(python "$PIPELINE" --settings "$SETTINGS" --stamp "$STAMP" --runner slur
 STAGE1+=("${PASS1[@]}")
 [ "$NO_COMPRESS" -eq 1 ] || STAGE1+=(--pack-results)
 [ "$DROP_SLURM_LOGS" -eq 0 ] || STAGE1+=(--drop-slurm-logs)
+[ "$RESUME" -eq 0 ] || STAGE1+=(--resume)
+
+# --- a resume: nothing of #S still queued, not sealed, same settings ------
+if [ "$RESUME" -eq 1 ]; then
+    if ! command -v squeue >/dev/null 2>&1; then
+        bad "queue of #$STAMP" "squeue not on PATH: cannot tell whether #$STAMP still runs"
+    elif ! QUEUED=$(squeue -u "$USER" -h -o '%A %j' 2>/dev/null); then
+        bad "queue of #$STAMP" "squeue failed: cannot tell whether #$STAMP still runs"
+    else
+        QUEUED=$(printf '%s\n' "$QUEUED" | awk -v s="#$STAMP" 'index($2, s)')
+        if [ -n "$QUEUED" ]; then
+            bad "queue of #$STAMP" "$(printf '%s\n' "$QUEUED" | wc -l) job(s) of this run still queued"
+            while read -r l; do more "      $l"; done <<<"$QUEUED"
+            more "      Wait for them, or: scancel $(printf '%s\n' "$QUEUED" | awk '{printf "%s ", $1}')"
+        else
+            note "queue of #$STAMP" "no job of this run queued"
+        fi
+    fi
+    RES=$(python - "${STAGE1[@]:2}" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, "scripts/experiments_pipeline")
+import simplicity.dir_manager as dm
+import run_impact_long_shedders_pipeline as p
+a = p.parse_args(sys.argv[1:])
+mode = a.consensus[0]
+for name in dict.fromkeys([f"{p.EXP_NAME}_#{a.stamp}", p.run_exp_name(a.stamp, mode)]):
+    try:
+        dm.assert_experiment_writable(name)
+    except RuntimeError:
+        print(f"sealed {name} is complete and sealed: nothing to resume")
+        raise SystemExit(1)
+diff = p.settings_conflict(p.effective_settings(a, mode), a.stamp, mode)
+if diff:
+    print(f"settings differ from {p.recorded_settings_path(a.stamp, mode)} in: {', '.join(diff)}"
+          " (type the first launch's overrides, or pass that file as F)")
+    raise SystemExit(1)
+print(f"ok {p.recorded_settings_path(a.stamp, mode)}")
+PY
+) && rc=0 || rc=$?
+    LAST="${RES##*$'\n'}"
+    if [ "$rc" -eq 0 ]; then note "resume settings" "match ${LAST#ok }"; else bad "resume" "$LAST"; fi
+fi
+
+# --- the two jobs: stage 1 in the orchestrator job, stage 2 after it -------
+ORCH_OUT="$ROOT/Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_orchestrator_#$STAMP.out"
+PREP_OUT="$ROOT/Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_prepare_#$STAMP.out"
+JOB=(--chdir="$ROOT" --export="ALL,SIMPLICITY_ROOT=$ROOT" --open-mode=append)
+SB1=(sbatch --parsable "${QOS[@]}" --job-name="orchestrator_#$STAMP"
+     --cpus-per-task="$ORCH_CPUS" --mem="$ORCH_MEM" --time="$ORCH_TIME"
+     --output="$ORCH_OUT" "${JOB[@]}"
+     scripts/launchers/orchestrator_job.sh --cancel-stamp "$STAMP" --)
+SB2=(sbatch --parsable "${QOS[@]}" --job-name="prepare_#$STAMP"
+     --dependency=afterok:JOB1 --kill-on-invalid-dep=yes
+     --cpus-per-task=1 --mem="$ORCH_MEM" --time=04:00:00
+     --output="$PREP_OUT" "${JOB[@]}"
+     scripts/launchers/orchestrator_job.sh --)
 
 STAGE2=(python -I figures_data_processing/prepare.py --slurm --yes --stamp "$STAMP"
         --exp-name "$GRID_EXP_NAME" --seeds "$GRID_SEEDS")
@@ -379,7 +452,9 @@ row "slurm mem (cal_1 + experiment)" "$SLURM_MEM  (edge_case peaks ~1.57 GB)"
 row "slurm mem cal_2" "${SLURM_MEM_CAL2:-as cal_1}  (cal_2 profiles at 301 MB)"
 row "slurm time" "${SLURM_TIME:-pipeline default (SIMPLICITY_SLURM_TIME)}"
 row "slurm qos (every sbatch)" "${SLURM_QOS:-none (no --qos passed)}"
-row "login-node fit workers" "${CAL_WORKERS:-auto, cap 4}  (~1.6 GB each, edge_case seeds)"
+row "orchestrator job" "$ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME  (slurm.orchestrator_*)"
+row "fit workers (in the job)" "${CAL_WORKERS:-its CPUs, cap 4}  (~1.6 GB each, edge_case seeds)"
+row "resume" "$([ "$RESUME" -eq 1 ] && echo "YES: #$STAMP exists, stage 1 --resume" || echo no)"
 if [ "$AUTO" = "1" ]; then
     row "calibration" "auto: up to $AUTO_LOOPS range-finder loops per group, $AUTO_STEPS NSR points x $AUTO_SEEDS seeds each"
     row "" "$N_GROUPS cal_1 groups + cal_2: at most $(( (N_GROUPS + 1) * AUTO_LOOPS * AUTO_STEPS * AUTO_SEEDS )) loop simulations, before the sweeps"
@@ -394,6 +469,8 @@ row "overrides" "${TYPED[*]:-none}"
 DETAIL+=$'\n'"  plan"$'\n'
 DETAIL+="    stage 1  PYTHONUNBUFFERED=1 ${STAGE1[*]}"$'\n'
 DETAIL+="    stage 2  SIMPLICITY_SLURM_QOS=$SLURM_QOS ${STAGE2[*]}   (only if stage 1 exits 0)"$'\n'
+DETAIL+="    job 1    ${SB1[*]} ${STAGE1[*]}"$'\n'
+DETAIL+="    job 2    ${SB2[*]} env SIMPLICITY_SLURM_QOS=$SLURM_QOS ${STAGE2[*]}"$'\n'
 
 # --- the screen ------------------------------------------------------------
 PIPE_LOG="Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_pipeline_#$STAMP.log"
@@ -408,12 +485,15 @@ SCREEN="$(
     fi
     printf '%-10s %s\n' slurm "$SLURM_MEM${SLURM_MEM_CAL2:+ (cal_2 $SLURM_MEM_CAL2)}${SLURM_TIME:+, time $SLURM_TIME}, qos ${SLURM_QOS:-none}"
     printf '%-10s %s\n' figures "$WANT builds, gate $GRID_SEEDS seeds, $([ "$NO_COMPRESS" -eq 1 ] && echo 'NO pack' || echo 'pack after')$([ "$DROP_SLURM_LOGS" -eq 1 ] && echo ', slurm logs DELETED')"
+    printf '%-10s %s\n' jobs "orchestrator $ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME; prepare after it (afterok)"
+    [ "$RESUME" -eq 0 ] || printf '%-10s %s\n' RESUME "#$STAMP: completed simulations kept, the rest re-run"
     [ "${#TYPED[@]}" -eq 0 ] || printf '%-10s %s\n' overrides "${TYPED[*]}"
     printf '%-10s %s\n' checks "$npass passed$([ "$nwarn" -eq 0 ] || echo ", $nwarn warning(s) above")$([ "$fail" -eq 0 ] || echo ', FAILED above: nothing will launch')"
     if [ "$CHECK_ONLY" -eq 1 ]; then
         printf '%-10s %s\n' log "none (--check-only)"
     else
         printf '%-10s %s\n' log "$LOG"
+        printf '%-10s %s\n' "" "progress: ${ORCH_OUT#$ROOT/}"
         printf '%-10s %s\n' "" "stage 1 detail: $PIPE_LOG"
     fi
 )"
@@ -428,8 +508,8 @@ fi
 [ "$CHECK_ONLY" -eq 0 ] || exit 0
 
 if [ "$YES" -ne 1 ]; then
-    read -r -p "Run? [y/N] " reply
-    echo "Run? [y/N] $reply" >> "$LOG"
+    read -r -p "Submit? [y/N] " reply
+    echo "Submit? [y/N] $reply" >> "$LOG"
     case "$reply" in
         y|Y|yes|YES) ;;
         *) echo "Nothing launched." | tee -a "$LOG"; exit 0 ;;
@@ -439,34 +519,31 @@ fi
 # from here on everything goes to the screen and the log
 exec > >(tee -a "$LOG") 2>&1
 [ -z "$CAL_WORKERS" ] || export SIMPLICITY_CALIBRATION_WORKERS="$CAL_WORKERS"
+mkdir -p "$(dirname "$ORCH_OUT")"
 
 echo
-log_line "stage 1 START  ${STAGE1[*]}"
-T0=$SECONDS
-set +e
-PYTHONUNBUFFERED=1 "${STAGE1[@]}"
-RC1=$?
-set -e
-log_line "stage 1 END    exit $RC1 after $(( (SECONDS - T0) / 60 )) min"
-
-if [ "$RC1" -ne 0 ]; then
-    log_line "stage 2 SKIPPED -- stage 1 exited $RC1, so there is no finished run" \
-          "to build the grid from. Nothing was submitted for the grid."
-    echo "  log: $LOG"
-    exit "$RC1"
+log_line "job 1 (orchestrator, stage 1): ${SB1[*]} ${STAGE1[*]}"
+if ! OUT1=$("${SB1[@]}" "${STAGE1[@]}"); then
+    log_line "sbatch refused the orchestrator job. Nothing submitted."
+    exit 1
 fi
+J1="${OUT1%%;*}"
+SB2=("${SB2[@]/afterok:JOB1/afterok:$J1}")
+log_line "job 1 = $J1"
+log_line "job 2 (prepare, stage 2): ${SB2[*]} env SIMPLICITY_SLURM_QOS=$SLURM_QOS ${STAGE2[*]}"
+if ! OUT2=$("${SB2[@]}" env SIMPLICITY_SLURM_QOS="$SLURM_QOS" "${STAGE2[@]}"); then
+    log_line "sbatch refused the prepare job. Stage 1 runs anyway (job $J1); submit stage 2"
+    log_line "after it, or scancel $J1."
+    exit 1
+fi
+J2="${OUT2%%;*}"
+log_line "job 2 = $J2"
 
 echo
-log_line "stage 2 START  ${STAGE2[*]}"
-T1=$SECONDS
-set +e
-SIMPLICITY_SLURM_QOS="$SLURM_QOS" "${STAGE2[@]}"
-RC2=$?
-set -e
-log_line "stage 2 END    exit $RC2 after $(( (SECONDS - T1) / 60 )) min"
-
-echo
-log_line "done. stage 1 exit $RC1, stage 2 exit $RC2"
-echo "  log:   $LOG"
-echo "  watch: squeue -u $USER      (stage 2's array + pack job)"
-exit "$RC2"
+echo "  orchestrator job $J1   stage 1$([ "$RESUME" -eq 0 ] || echo ", resuming #$STAMP")"
+echo "  prepare job      $J2   stage 2, starts only if $J1 succeeds"
+echo "  progress:  tail -f ${ORCH_OUT#$ROOT/}"
+echo "  full log:  tail -f $PIPE_LOG"
+echo "  queue:     squeue -u $USER"
+echo "  stop:      scancel $J1   (cancels its arrays, drops $J2; resume: --stamp $STAMP)"
+echo "  launcher log: $LOG"

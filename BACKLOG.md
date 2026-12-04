@@ -31,6 +31,21 @@ it invalidates output produced before it.
     (CHANGELOG 2.6.18). Check the cluster's disk budget for cal_1 before
     launching.
 
+- [ ] **First cluster run of the orchestrator job (v2.6.25).** Check on
+  Curta with Test_R_switch `--seeds 2`:
+  - [ ] sbatch accepts both jobs (`--qos`, `--open-mode=append`,
+    `--kill-on-invalid-dep=yes`, `--chdir`), and arrays submitted from inside
+    the job get `--qos` and run.
+  - [ ] the conda python resolves inside the job (`--export=ALL` carries PATH).
+  - [ ] progress reaches `impact_long_shedders_orchestrator_#S.out` line by line.
+  - [ ] the cal fits use 4 workers with one BLAS thread each, no fork failure,
+    peak memory under 8G (`sacct -j <job> -o MaxRSS`).
+  - [ ] `scancel <orchestrator>` cancels its arrays (KillWait long enough for
+    the trap) and the prepare job is dropped.
+  - [ ] a resume with `--stamp S` after a scancel mid-cal_1: completed
+    repeats kept, the loops' decisions unchanged, no refusal.
+  - [ ] the prepare job runs run_precompute.sh's checks inside 8G / 4 h.
+
 ## Bugs
 
 - [x] **`scripts/archive_paper_runs.sh` ships the patient data.** Resolved

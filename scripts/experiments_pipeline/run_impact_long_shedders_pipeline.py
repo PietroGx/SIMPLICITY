@@ -90,7 +90,7 @@ SANITY_PLOT_POLL_INTERVAL_S = 15
 # --console progress: what of a stage's output reaches the console besides
 # PROGRESS lines. Everything goes to the log either way.
 _QUEUED_RE = re.compile(r'queued (\d+) repeats as one held Slurm array')
-_CONSOLE_RE = re.compile(r'Traceback|Error|\[FAILED\]|\[warn\]|WARNING|\[!!|\[reconciled\]')
+_CONSOLE_RE = re.compile(r'Traceback|Error|\[FAILED\]|\[warn\]|WARNING|\[!!|\[reconciled\]|\[resume\]')
 CONSOLE = "progress"
 FAILURE_TAIL = 40
 
@@ -279,8 +279,8 @@ def effective_settings(args, consensus):
     s["targets"] = {"osr_std": args.target_osr_std, "osr_long": args.target_osr_long}
     s["seeds"] = {"cal": args.cal_seeds, "exp": args.exp_seeds}
     s["consensus"] = consensus
-    s["slurm"] = {"mem": args.slurm_mem, "mem_cal2": args.slurm_mem_cal2,
-                  "time": args.slurm_time, "qos": getattr(args, "slurm_qos", None) or None}
+    s["slurm"].update(mem=args.slurm_mem, mem_cal2=args.slurm_mem_cal2,
+                      time=args.slurm_time, qos=getattr(args, "slurm_qos", None) or None)
     if getattr(args, "auto", None) is not None:
         s["auto_calibration"]["enabled"] = args.auto
     if getattr(args, "auto_seeds", None) is not None:
@@ -288,15 +288,38 @@ def effective_settings(args, consensus):
     return es.check(s, "effective settings")
 
 
+def _identity(s):
+    """The settings that define a run: all but the orchestrator job's resources."""
+    s = json.loads(json.dumps(s))
+    for k in es.ORCHESTRATOR_KEYS:
+        s["slurm"].pop(k, None)
+    return s
+
+
+def recorded_settings_path(stamp, consensus):
+    return os.path.join(setup_dir(stamp, consensus), es.RUN_SETTINGS_FILENAME)
+
+
+def settings_conflict(s, stamp, consensus):
+    """The top-level keys in which `s` differs from what this run recorded,
+    [] when it matches or has recorded nothing."""
+    path = recorded_settings_path(stamp, consensus)
+    if not os.path.exists(path):
+        return []
+    prior, now = _identity(es.load(path)), _identity(s)
+    return sorted(k for k in now if prior.get(k) != now[k])
+
+
 def record_settings(s, stamp, consensus):
     """Write the run's settings into its setup_data/ and point every stage at
-    that copy. A second invocation into the same run (--skip-cal1) must not
-    change them: the calibration already on disk was built from the first."""
-    path = os.path.join(setup_dir(stamp, consensus), es.RUN_SETTINGS_FILENAME)
+    that copy. A second invocation into the same run (--resume, --skip-cal1)
+    must not change them: the calibration already on disk was built from the
+    first. The orchestrator job's resources may change (a resume with more
+    time); the record keeps the first launch's."""
+    path = recorded_settings_path(stamp, consensus)
     if os.path.exists(path):
-        prior = es.load(path)
-        if prior != s:
-            diff = sorted(k for k in s if prior.get(k) != s[k])
+        diff = settings_conflict(s, stamp, consensus)
+        if diff:
             raise SystemExit(
                 f"{path} records different settings for this run (differs in: "
                 f"{', '.join(diff)}). One run, one set of settings: use a new "
@@ -434,7 +457,7 @@ def compress_results(stamp, log_fh, consensus, keep_slurm_logs=True):
     return result.stdout.strip()
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Run the full impact_long_shedders pipeline: each "
                     "cohort calibrated alone, population clock left free.")
@@ -446,7 +469,12 @@ def main():
                         help="Names the experiment, shared by every stage. "
                              "Default: a new one, the current minute "
                              "(YYYYMMDD-HHMM). Pass an existing one to resume "
-                             "it, e.g. with --skip-cal1.")
+                             "it, with --resume or --skip-cal1.")
+    parser.add_argument('--resume', action='store_true',
+                        help="Continue this --stamp's run: every simulation already "
+                             "completed is kept, the rest are run (SIMPLICITY_RESUME=1); "
+                             "a phase already declared is run again only where "
+                             "unfinished, and refused if its parameters changed.")
     parser.add_argument('--runner', type=str,
                         choices=['serial', 'multiprocessing', 'slurm'], default='slurm')
     parser.add_argument('--target-osr-std', type=float,
@@ -515,7 +543,15 @@ def main():
                         help="Slurm QOS passed as --qos to every sbatch of the run "
                              "(default: the settings file's slurm.qos, else $SBATCH_QOS, "
                              "else none).")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main():
+    args = parse_args()
+    if args.resume:
+        if args.stamp is None:
+            raise SystemExit("--resume needs the --stamp of the run to continue.")
+        os.environ["SIMPLICITY_RESUME"] = "1"
     global CONSOLE
     CONSOLE = args.console
     os.environ["SIMPLICITY_SLURM_QOS"] = args.slurm_qos

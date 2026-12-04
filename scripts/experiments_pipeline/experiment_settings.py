@@ -58,7 +58,10 @@ RANGE_KEYS = ("min", "max", "steps")
 # before they existed load unchanged; with_defaults fills them in.
 OPTIONAL = {"population": {"R_after_switch": None, "R_switch_threshold": None},
             "cal_1": {"infected_individuals_at_start": None, "nsr_long_groups": {}},
-            "slurm": {"qos": None}}
+            "slurm": {"qos": None, "orchestrator_cpus": 4, "orchestrator_mem": "8G",
+                      "orchestrator_time": "3-00:00:00"}}
+# the orchestrator job's resources: the launcher's sbatch, not the run's identity
+ORCHESTRATOR_KEYS = ("orchestrator_cpus", "orchestrator_mem", "orchestrator_time")
 # Whole sections a file may leave out; every key in them has a default.
 OPTIONAL_SECTIONS = {"auto_calibration": {"enabled": False, "max_loops": 3, "steps": 6,
                                           "seeds": 10, "wide_orders": 3.0}}
@@ -280,6 +283,14 @@ def validate(s):
         q = sl.get("qos")
         if q is not None and not (isinstance(q, str) and _QOS.fullmatch(q)):
             errs.append(f"slurm.qos: a Slurm QOS name without whitespace, or null, got {q!r}")
+        d = OPTIONAL["slurm"]   # the orchestrator job's resources (the launcher)
+        num(sl.get("orchestrator_cpus", 1), "slurm.orchestrator_cpus", 1, integer=True, strict=False)
+        om = sl.get("orchestrator_mem", d["orchestrator_mem"])
+        if not (isinstance(om, str) and _MEM.match(om)):
+            errs.append(f"slurm.orchestrator_mem: a Slurm size such as '8G', got {om!r}")
+        ot = sl.get("orchestrator_time", d["orchestrator_time"])
+        if not (isinstance(ot, str) and _TIME.match(ot)):
+            errs.append(f"slurm.orchestrator_time: D-HH:MM:SS, got {ot!r}")
     return errs
 
 

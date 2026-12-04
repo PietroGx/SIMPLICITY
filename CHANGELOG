@@ -5,6 +5,116 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.25 — 2026-12-04 — pietro gerletti
+
+### Stage 1 runs as a Slurm job: nothing computational on the login node
+
+- Why: on Curta (Test_R_switch, short run) the launcher ran stage 1 on the
+  login node in tmux, and stage 1 computes between its arrays: range-finder
+  reads, fits and plots, cal_1/cal_2 fits with up to 4 worker processes,
+  health reports, recap plots, packing. OpenBLAS started 40 threads in each
+  worker, RLIMIT_NPROC (4096) was hit and fork failed. Rule: no computation
+  on the login node.
+- New flow. scripts/launchers/run_pipeline_and_grid.sh keeps the argument
+  parsing, the checks (git state, settings file, build hash, stamp), the
+  screen and the confirmation, then makes two sbatch calls and exits:
+    job 1, the orchestrator job (GLOSSARY.md), `orchestrator_#<stamp>`:
+      `sbatch --parsable --qos=Q --job-name=orchestrator_#S
+      --cpus-per-task=C --mem=M --time=T
+      --output=Data/logs/pipeline/impact_long_shedders_orchestrator_#S.out
+      --chdir=<repo> --export=ALL,SIMPLICITY_ROOT=<repo> --open-mode=append
+      scripts/launchers/orchestrator_job.sh --cancel-stamp S -- <stage 1>`,
+      where <stage 1> is v2.6.23's stage-1 command unchanged
+      (`python scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py
+      --settings F --stamp S --runner slurm [overrides] --pack-results`).
+    job 2, `prepare_#<stamp>`: `sbatch ... --dependency=afterok:<job 1>
+      --kill-on-invalid-dep=yes --cpus-per-task=1 --mem=M --time=04:00:00
+      --output=..._prepare_#S.out ... orchestrator_job.sh -- env
+      SIMPLICITY_SLURM_QOS=Q <stage 2>`, <stage 2> v2.6.23's prepare.py
+      command unchanged. It runs only if stage 1 exits 0; if stage 1 fails or
+      is cancelled Slurm drops it. Stage 2 is submitted once, by the
+      launcher; the pipeline's own --prepare-figures is still not passed.
+  Both carry `--qos` when the file (or --slurm-qos, or $SBATCH_QOS) names
+  one, as every other sbatch does since v2.6.20.
+- scripts/launchers/orchestrator_job.sh (new), the batch script of both jobs:
+  runs the command from the repo root with PYTHONUNBUFFERED=1 and
+  OPENBLAS/OMP/MKL_NUM_THREADS=1 unless set (exported into the arrays it
+  submits too, which have one CPU each), passes the exit code through. With
+  --cancel-stamp S, a non-zero exit or SIGTERM (scancel, time limit) scancels
+  this user's jobs named impact_long_shedders*#S (the stage arrays), so no
+  held array is left in the queue and no task of the old attempt races a
+  resume. Sanity-plot, pack and prepare jobs are not touched.
+- Fit workers: the per-seed fit already takes SLURM_CPUS_PER_TASK, capped at
+  4 (long_nsr_calibration_plot.calibration_workers), so the orchestrator job
+  asks for 4 CPUs: 4 worker processes, one BLAS thread each, ~1.6 GB each,
+  hence 8G. `--cal-workers N` still sets SIMPLICITY_CALIBRATION_WORKERS,
+  now for the job.
+- Settings keys (optional, scripts/experiments_pipeline/experiment_settings.py):
+  `slurm.orchestrator_cpus` (integer >= 1, default 4),
+  `slurm.orchestrator_mem` (Slurm size, default "8G"),
+  `slurm.orchestrator_time` (D-HH:MM:SS, default "3-00:00:00"; Curta allows
+  14 days). Not launcher flags. They are recorded in setup_data/ like the
+  rest but are not part of the run's identity: a resume may change them
+  (more time) without being refused. No settings file changed. Suite: the
+  settings tool may offer the three keys; a file without them is unchanged.
+- The screen gains `jobs` (orchestrator resources, prepare after it) and, on
+  a resume, `RESUME`; the log lines name the progress file. After submission
+  it prints the two job ids and how to watch and stop:
+    tail -f Data/logs/pipeline/impact_long_shedders_orchestrator_#S.out  (progress lines)
+    tail -f Data/logs/pipeline/impact_long_shedders_pipeline_#S.log      (everything)
+    squeue -u $USER
+    scancel <job 1>     (cancels its arrays, drops job 2; completed simulations stay)
+  tmux is no longer required (a note, not a check failure); the run survives
+  the login session.
+- Resume: `run_pipeline_and_grid.sh F --stamp S [the first launch's overrides]`
+  on a stamp whose run exists. Before v2.6.25 a relaunch at the same stamp
+  did not resume: cal_1 rewrote the experiment's settings, cal_2, the
+  experiment phase and every range-finder loop were refused as duplicate
+  groups, and the stale-state guard refused every array. Now:
+    the launcher refuses while any job whose name carries #S is queued
+    (prints the scancel), when the run is sealed, and when the typed
+    overrides give other settings than setup_data/ recorded
+    (run_impact_long_shedders_pipeline.settings_conflict); otherwise stage 1
+    gets `--resume`;
+    `--resume` (new pipeline flag) sets SIMPLICITY_RESUME=1 for every stage;
+    experiment_script_runner.declared_phase: a phase whose groups the
+    experiment already declares is not declared again; its simulations are
+    regenerated and compared (parameters, seeds per group; floats to 1e-9
+    relative) with the record, then the runner runs it with resume (completed
+    repeats kept, the rest re-run). A partial or different declaration is
+    refused (code, settings or an upstream fit changed). A phase not reached
+    yet is declared as usual. This covers each range-finder loop
+    (loop<k>__<group> in impact_long_shedders_auto_calibration_#S), the cal_1
+    and cal_2 sweeps and the experiment phase;
+    simplicity/runners/slurm.run_seeded_simulations submits nothing when a
+    resume finds every repeat of the phase completed (an array of tasks that
+    all skip was never released and stayed held);
+    fits, health reports, the frozen table, plots and recaps are recomputed
+    from the data on disk; the range-finder decisions come out the same
+    from the same simulations, and the comparison above catches it if not.
+    A sealed run is not resumable: everything after the seal (artifacts zip,
+    pack job) can be rerun by hand.
+- run_impact_long_shedders_pipeline.py: `parse_args(argv)` split from main
+  (the launcher's resume check parses the stage-1 command with it);
+  `[resume]` lines reach the console.
+- What still runs on the login node: the checks (git, the settings loader,
+  compute.code_hash, the stamp, sweep.py --list, on a resume squeue and the
+  recorded-settings comparison) and the two sbatch calls.
+- tests/test_orchestrator_job.py (new, 49 checks): a scratch clone of the
+  tree with a scratch upstream and fake sbatch/squeue/scancel; the two sbatch
+  calls and their commands against v2.6.23's, plain and --seeds 2; nothing
+  run on the login node; the settings keys; recorded settings and cal_1
+  command against v2.6.23 itself (278367b via git archive), equal but for
+  the three orchestrator keys at their defaults; the resume refusals and
+  --resume; declared_phase; the slurm no-op; orchestrator_job.sh's BLAS
+  env, exit code, and cancel on failure and SIGTERM. Rerun:
+  test_launcher_args, test_experiment_settings, test_slurm_qos,
+  test_stage_dispatch, test_auto_calibration, test_resume, test_stale_state,
+  test_settings_append, figures_data_processing/test_layout_pack: all pass.
+  Build hash 378a7672e3e2 unchanged.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.24 — 2026-12-04 — pietro gerletti
 
 ### The intra-host clock is measured in the simulation task; the cal_1 fit no longer exhausts the login node

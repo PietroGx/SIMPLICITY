@@ -238,7 +238,7 @@ def raise_on_stale_state(experiment_name, groups=None):
         kept, to_run = prepare_resume(experiment_name, groups)
         print(f"[resume] {experiment_name}: keeping {kept} completed "
               f"repeat(s), running {to_run}")
-        return
+        return kept, to_run
     counts = find_stale_state(experiment_name, groups)
     if not counts:
         return
@@ -678,7 +678,10 @@ def run_seeded_simulations(experiment_name, run_seeded_simulation, groups=None):
 
     # Before sbatch and before the submission is recorded, so a refused run
     # leaves neither a held array nor a half-written map behind.
-    raise_on_stale_state(experiment_name, groups)
+    resumed = raise_on_stale_state(experiment_name, groups)
+    # nothing left: an array of tasks that all skip would never be released
+    if resumed and resumed[0] and not resumed[1]:
+        return
 
     submission_id, pairs = jobs.write_submission(experiment_name, groups)
     if not pairs:

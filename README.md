@@ -84,20 +84,36 @@ python scripts/tuning/fit_OSR_mixed_pop.py --target-osr 0.0008 --M 2 --verify
 ```
 
 ### Production run (HPC)
-The settings file is the run. On the login node, inside the tmux session
-`bash scripts/launchers/start_simplicity_session.sh` opens, from the repo root:
+The settings file is the run. On the login node, in the shell
+`bash scripts/launchers/start_simplicity_session.sh` opens (conda env and
+`SBATCH_QOS`), from the repo root:
 
 ```bash
 bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --check-only
-bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json            # check, ask, run
+bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json            # check, ask, submit
 bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --seeds 2  # a short test
 ```
 
-`--seeds N` sets the calibration, experiment, range-finder and grid-gate seeds
-together; `--help` lists the single-value overrides. The screen shows a summary
-and the run's milestones; the full checks, settings and stage commands are in
-the launcher's log, every stage line in
-`Data/logs/pipeline/impact_long_shedders_pipeline_#<stamp>.log`.
+The launcher only checks and submits, then exits: nothing computational runs on
+the login node. Stage 1 runs in the **orchestrator job** (`orchestrator_#<stamp>`;
+CPUs, memory and time from the file's `slurm.orchestrator_cpus`/`_mem`/`_time`,
+default 4, 8G, 3-00:00:00), stage 2 (`prepare.py`) in `prepare_#<stamp>`, which
+starts only if the orchestrator job succeeds. It prints both job ids and:
+
+```bash
+tail -f Data/logs/pipeline/impact_long_shedders_orchestrator_#<stamp>.out   # progress
+tail -f Data/logs/pipeline/impact_long_shedders_pipeline_#<stamp>.log       # everything
+squeue -u $USER
+scancel <orchestrator job>     # stop: cancels its arrays, drops the prepare job
+bash scripts/launchers/run_pipeline_and_grid.sh <same file> --stamp <stamp> [same overrides]   # resume
+```
+
+A resume keeps every completed simulation and re-runs the rest; it is refused
+while a job of that stamp is still queued, once the run is sealed, or when the
+overrides differ from the first launch's. `--seeds N` sets the calibration,
+experiment, range-finder and grid-gate seeds together; `--help` lists the
+single-value overrides. The full checks, settings and both sbatch lines are in
+the launcher's log.
 
 ---
 
