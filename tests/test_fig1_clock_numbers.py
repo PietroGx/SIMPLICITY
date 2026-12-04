@@ -10,9 +10,12 @@ It mirrors fig1 call for call -- same preprocessing functions, same
 _through_origin, same per-seed grouping as fig1_plots.plot_clock_overlay --
 so a number here cannot drift from the number in the figure. Nothing is
 re-derived; in particular the intra-host clock still comes from
-evolutionary_rate.extract_ih_regression_data via the preprocessor.
+evolutionary_rate.extract_ih_regression_data via the preprocessor. The two
+model frames come from the experiment's fig1_model/ (fig1_model.py export, the
+frames the studio's Figure 1 draws) when it holds them, else from the
+simulation output; --raw always computes them.
 
-    python tests/test_fig1_clock_numbers.py --stamp 1
+    python tests/test_fig1_clock_numbers.py --stamp 1 [--store <experiment root>] [--raw]
 """
 import argparse
 import os
@@ -23,10 +26,13 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'figures_gui', 'prep'))
+sys.path.insert(0, os.path.join(ROOT, 'figures_gui'))
 
 import fig1_preprocess_data as preproc          # noqa: E402
 import fig1_plots as plots                      # noqa: E402
 from _scenarios import EXP_NAME                 # noqa: E402
+import fig1_model                               # noqa: E402
+import layout                                   # noqa: E402
 
 YEAR = 365.25
 
@@ -79,9 +85,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--stamp', default='latest')
     p.add_argument('--exp-name', default=EXP_NAME)
+    p.add_argument('--store', default=None,
+                   help='experiment root holding fig1_model/ (default: Data/figures/<name>_<stamp>)')
+    p.add_argument('--raw', action='store_true', help='compute the model frames from the simulation output')
     args = p.parse_args()
     from _scenarios import resolve_stamp
     args.stamp = resolve_stamp(args.stamp, args.exp_name)
+    root = None if args.raw else layout.root_of(
+        args.store or layout.root_dir(layout.BASE, args.stamp, args.exp_name))
 
     df_real_std, df_real_long = preproc.get_patient_clock_data()
 
@@ -89,8 +100,7 @@ def main():
     pr, pr2, pn = patient_rate(df_real_std, 'days_since_ref',
                                'hamming_per_overlap')
     print(f"  patient      n={pn}  {pr:.6f} s/s/y (R2={pr2:.3f})")
-    g = preproc.get_model_global_clock(stamp=args.stamp,
-                                       exp_name=args.exp_name)
+    g = fig1_model.model_frame('global_clock', args.stamp, args.exp_name, root)
     for cohort in sorted(set(g.get('cohort', []))):
         report(cohort, g[g['cohort'] == cohort], pr)
 
@@ -98,8 +108,7 @@ def main():
     pr, pr2, pn = patient_rate(df_real_long, 'time_point',
                                'hamming_distance_per_overlap')
     print(f"  patient      n={pn}  {pr:.6f} s/s/y (R2={pr2:.3f})")
-    ih = preproc.get_model_intrahost_clock(stamp=args.stamp,
-                                    exp_name=args.exp_name)
+    ih = fig1_model.model_frame('intrahost_clock', args.stamp, args.exp_name, root)
     for cohort in sorted(set(ih.get('cohort', []))):
         report(cohort, ih[ih['cohort'] == cohort], pr)
 

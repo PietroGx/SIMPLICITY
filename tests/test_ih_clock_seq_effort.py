@@ -4,7 +4,7 @@
 cal_1 fits the INTRA-HOST clock, and its points do not come from the
 sequencing record at all: extract_ih_regression_data reads individuals_data
 + phylogenetic_data, i.e. every intra-host lineage of every long shedder
-(simplicity/tuning/evolutionary_rate.py:62-101). A surveillance ratio applied
+(simplicity/tuning/evolutionary_rate.py, extract_ih_regression_data). A surveillance ratio applied
 to sequencing_data has nothing to bite on there.
 
 It reaches cal_1 in two other ways, and this measures both:
@@ -21,9 +21,9 @@ It reaches cal_1 in two other ways, and this measures both:
          what sequencing a long shedder means -- the fit loses hosts. That is
          a drawn subsample, per host, and it is exact.
 
-The per-host split is re-derived here because extract_ih_regression_data
-returns a flat frame with no host column. It is checked against the shared
-function on every seed, row for row: if the two ever disagree the seed is
+The per-host split comes from er.ih_points_by_host, because
+extract_ih_regression_data returns a flat frame with no host column. It is
+checked against the shared function on every seed, row for row: if the two ever disagree the seed is
 reported as DRIFT and excluded, so this file cannot quietly fit something
 else than cal_1 does.
 
@@ -49,7 +49,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 import simplicity.dir_manager as dm
 import simplicity.output_manager as om
-import simplicity.phenotype.distance as dis
 import simplicity.tuning.evolutionary_rate as er
 import simplicity.settings_manager as sm
 import impact_long_shedders_config as cfg
@@ -59,48 +58,10 @@ MIN_LEN = 100
 
 
 def per_host_points(ssod):
-    """[(host_index, DataFrame)] -- the same loop extract_ih_regression_data
-    runs, kept host-resolved. Returns None if it does not reproduce the shared
-    function exactly."""
-    ind_path = os.path.join(ssod, "individuals_data.csv")
-    phylo_path = os.path.join(ssod, "phylogenetic_data.csv")
-    if not (os.path.isfile(ind_path) and os.path.isfile(phylo_path)):
-        return []
-
-    ind_df = om.read_individuals_data(ssod)
-    if "type" not in ind_df.columns:
-        return []
-    ind_df = ind_df[ind_df["type"] == "long_shedder"]
-    if ind_df.empty:
-        return []
-
-    genome_map = dict(zip(om.read_phylogenetic_data(ssod)["Lineage_name"].astype(str),
-                          om.read_phylogenetic_data(ssod)["Genome"]))
-    ref_len = len(dis.reference)
-
-    hosts = []
-    for host, row in ind_df.iterrows():
-        inherited = str(row.get("inherited_lineage"))
-        t_inf = row.get("t_infection")
-        if inherited not in genome_map or pd.isna(t_inf):
-            continue
-        traj = row.get("IH_lineages_trajectory")
-        if not isinstance(traj, dict):
-            continue
-        inh_genome = genome_map[inherited]
-        pts = []
-        for lineage, ev in traj.items():
-            lin = str(lineage)
-            if lin not in genome_map:
-                continue
-            ih_birth = ev.get("ih_birth") if isinstance(ev, dict) else None
-            if ih_birth is None:
-                continue
-            pts.append(((float(ih_birth) - float(t_inf)) / 365.25,
-                        dis.hamming_iw(genome_map[lin], inh_genome) / ref_len))
-        if pts:
-            hosts.append(np.asarray(pts, dtype=float))
-
+    """[(N, 2) array per host] -- er.ih_points_by_host, the per-host split
+    extract_ih_regression_data concatenates. Returns None if it does not
+    reproduce the shared function exactly."""
+    hosts = [p for _, p in er.ih_points_by_host(ssod)]
     shared = er.extract_ih_regression_data(ssod)
     mine = (np.concatenate(hosts) if hosts else np.empty((0, 2)))
     if len(mine) != len(shared) or not np.allclose(

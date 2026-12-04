@@ -2,7 +2,8 @@
 older than the builds and stray sections, and keeps the caches that never read a
 build however old; pack leaves one set in its folder; unpack checks the manifest and
 replaces each section whole, refusing bad copies, a foreign hash or paths
-outside <tag>/<section>/. Runs on a throwaway store, never on Data/.
+outside <tag>/<section>/. fig1_model/ packs only fig1_model.FILES and no
+section packs a patient file. Runs on a throwaway store, never on Data/.
 
     python -I figures_gui/test_layout_pack.py [--dir DIR]
 """
@@ -50,6 +51,7 @@ def store(base):
     put(f"{r}/exploration/fig1/leak.json")
     put(f"{r}/supplementary/S1/cache/x.json")
     put(f"{r}/fig1/fig1.json", '{"local": true}')
+    put(f"{r}/fig1_model/index.json", '{"model": true}')
     return r
 
 
@@ -101,8 +103,20 @@ def main():
         gone = layout.drop_other_sets(dest, {p for _, p, _ in made} | {mf})
         left = sorted(os.listdir(dest))
         check(len(gone) == 2 and all("oldhash" not in n for n in left), "older set deleted")
-        check(not any("fig1" in n for n in left), "fig1 never packed")
-        check({s for s, _, _ in made} == {"exploration", "fig3", "fig4"}, "sections packed: exploration, fig3, fig4")
+        check(not any(f"_fig1_{H}_" in n for n in left), "fig1 never packed")
+        check({s for s, _, _ in made} == {"exploration", "fig3", "fig4", "fig1_model"},
+              "sections packed: exploration, fig3, fig4, fig1_model")
+        check("fig1_model" in layout.SECTIONS and "fig1" in layout.LOCAL and "fig1" not in layout.SECTIONS,
+              "fig1_model/ is a section, fig1/ local only")
+        for bad, why in ((f"{root}/fig1_model/patient_extra.csv", "fig1_model/ holds only"),
+                         (f"{root}/fig1_model/sub/panel_a.npz", "fig1_model/ holds only"),
+                         (f"{root}/fig3/cache/patient_global_clock.csv", "a patient file")):
+            put(bad)
+            msg = refused(lambda: layout.pack(base, "2", "test_layout_pack", out + "_test_refused"))
+            check(msg and why in msg and not os.listdir(f"{out}_test_refused/{TAG}"),
+                  f"pack refuses {os.path.relpath(bad, root)}, writing nothing")
+            os.remove(bad)
+        shutil.rmtree(out + "_test_refused", ignore_errors=True)
         with tarfile.open(next(p for s, p, _ in made if s == "exploration")) as t:
             check(not any("fig1" in m.split("/") for m in t.getnames()), "a fig1/ inside a section skipped")
 

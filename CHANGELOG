@@ -5,6 +5,205 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.18 — 2026-12-04 — pietro gerletti
+
+### The intra-host clock: fixed sampling days, one point per slot
+
+Recalibration required: every cal_1 calibration before v2.6.18 fitted
+`NSR_long` against a biased intra-host clock, and Figure 1 panel F's model
+series changes.
+
+What was wrong. `evolutionary_rate.extract_ih_regression_data` made one point
+per lineage of a long shedder's `IH_lineages_trajectory`, at its `ih_birth`.
+A lineage is created only by a mutation (mutations.update_lineages), so every
+point after day 0 already carried one substitution. Through the origin, that
+adds a floor of about (1/L)·Σx/Σx² (L = 4967), which depends on the
+infection's length and not on `NSR_long`. Measured (pop 10000, 100 starting
+infected, cal_1 builders, 3 seeds): at `NSR_long` 3.6e-6 the OSR was 1.47e-3
+(SOT), 9.0e-4 (HIV_low+HIV_high) and 2.8e-4 (edge_case), and at 0 it was 0.
+
+A second bias, found while fixing the first. Read on fixed days with one point
+per distinct lineage, the slope still came out 4-6x `NSR_long` at 3.6e-6 to
+3.6e-5. A long shedder holds 5-15 slots (`IH_lineages_max`), mostly copies of
+one lineage, and mutation acts per slot. A one-slot mutant therefore weighed
+as much as the parent filling the other slots. Weighting by slot brings it to
+1.0-1.4x. Within-host duplication, replacement and mutation pick slots
+uniformly (`add_lineage`: rng4.integers; `select_positions`: uniform choice
+over slots), not by fitness. Fitness only weights which host transmits
+(`infection`).
+
+- simplicity/tuning/evolutionary_rate.py: `extract_ih_regression_data(ssod,
+  interval_days=IH_SAMPLING_INTERVAL_DAYS (10), weight="copies")` reads each
+  long shedder on its intra-host sampling days, d = 0, 10, 20, … while
+  t_infection + d < end (t_not_infected, or final_time.csv for a host still
+  infected). It gives one row per slot: x = d/365.25, y = Hamming distance to
+  the inherited genome / L. The slot count comes from the new `copies`
+  history. An output without one falls back to `weight="distinct"` (one row
+  per distinct lineage with ih_birth <= t < ih_death) and prints that it did.
+  Same two columns as before, and rows are repeated rather than weighted, so
+  every caller's len/median/max and `tempest_regression` (unchanged; the
+  global clock uses it) work as they did. `n_points` in cal_1's
+  osr_per_seed_long.csv now counts slot-days. `ih_points_by_host` returns
+  the same points per host. `extract_ih_birth_points` keeps the old
+  estimator, for comparison only.
+- simplicity/population_model.py, simplicity/evolution/mutations.py,
+  simplicity/population.py: copy-count bookkeeping (applied with the owner's
+  approval). `note_copies` appends
+  [t, slots] to `IH_lineages_trajectory[lineage]['copies']` whenever the count
+  changes: at the starting infections, at infection, in add_lineage
+  (duplicate; delete + duplicate), and for each renamed slot in
+  update_lineages. `note_infection_end` closes every history with 0 at
+  recovery and at diagnosis. It draws no random number. Checked on SOT seed 7
+  at `NSR_long` 3.6e-4 and 9e-3, with and without (note_copies stubbed to a
+  no-op), same seed: final_time.csv, phylogenetic_data.csv and
+  sequencing_data_regression.csv are byte-identical; individuals_data with
+  `copies` removed is equal cell for cell (940 and 918 rows). Every
+  lineage's last count equals its count in the final IH_lineages (0 after
+  the end of the infection). individuals_data.csv grows 37.9% (585 → 807 kB)
+  and 31.5% (5.0 → 6.6 MB) in these 100%-long-shedder runs.
+- Callers, unchanged in code: cal_1 (scripts/experiments_pipeline/long_nsr_calibration_plot.py
+  `_seed_osr_row`), plot_sot_sanity_regressions.py, nsr_sensitivity_analysis.py,
+  Figure 1 (figures_gui/prep/fig1_preprocess_data.py get_model_intrahost_clock),
+  tests/test_nsr_range_finder.py, test_long_shedder_r_long_grid.py,
+  analyze_long_nsr_local_fit.py, test_slope_pooling_and_effort.py (through
+  test_ih_clock_seq_effort.per_host_points, which now takes
+  `ih_points_by_host` instead of copying the old loop). Wording in
+  plot_sot_sanity_regressions.py, nsr_sensitivity_analysis.py, fig1.py
+  (`F_model`). Panel F's method text (tab_method.js) now lives in
+  SIMPLICITY-suite and still describes the ih_birth points: tell the suite.
+- Hashes: fig1_model 84d3fb992cff → 565329263c69, Figure 1 (fig1.py) →
+  bfb769004d17 (from d238e862e9af at v2.6.17); both read evolutionary_rate.py. Clade build hash unchanged,
+  c5502e4250cf.
+- Tests: tests/test_ih_fixed_time_points.py (new, 21 checks: hand-derived
+  points on a synthetic output, with and without `copies`).
+- GLOSSARY.md: **`OSR`** rewritten; **slot**, **copy count**, **intra-host
+  sampling day**, **intra-host clock** added.
+
+### Measured
+
+Each scenario's cal_1 builder (`impact_long_shedders_config.build_cal1_settings`),
+population 10000, 100 starting infected, seeds 1-3, OSR = mean through-origin
+slope over seeds. "old": one point per lineage at ih_birth. "distinct": fixed
+days, one point per distinct lineage. "slot": fixed days, one point per slot.
+"slot" comes from slot lists recorded on the sampling days by a scratch hook on
+`Population.update_time`. In the 24 of 34 runs made after the bookkeeping, the
+estimator on the real `copies` gives the same slope (largest difference 3e-20)
+from the same number of points.
+
+    group      NSR_long   old OSR   distinct  slot      slot/NSR_long
+    SOT        0          -         0         0         -
+    SOT        3.6e-6     1.47e-3   1.45e-5   3.66e-6   1.02
+    SOT        3.6e-5     1.51e-3   1.32e-4   4.38e-5   1.22
+    SOT        3.6e-4     1.76e-3   7.27e-4   3.62e-4   1.01
+    SOT        9e-3       1.03e-2   8.95e-3   8.89e-3   0.99
+    HIV        0          -         0         0         -
+    HIV        3.6e-6     9.02e-4   2.10e-5   6.58e-6   1.83
+    HIV        3.6e-5     9.20e-4   1.43e-4   4.12e-5   1.14
+    HIV        3.6e-4     1.23e-3   6.56e-4   3.70e-4   1.03
+    HIV        9e-3       9.84e-3   9.01e-3   8.98e-3   1.00
+    edge_case  0          -         0         0         -
+    edge_case  3.6e-6     2.79e-4   1.45e-5   4.24e-6   1.18
+    edge_case  3.6e-5     3.08e-4   1.03e-4   3.41e-5   0.95
+    edge_case  3.6e-4     6.27e-4   4.35e-4   3.51e-4   0.98
+    edge_case  9e-3       9.27e-3   9.00e-3   8.89e-3*  0.99
+
+    * one seed at population 2000, 20 starting infected (old 9.20e-3,
+      distinct 8.90e-3 in that run); not run at 10000 for memory.
+
+"old" at `NSR_long` 0 has every point at x = 0, so no slope. Reading: with
+slots the three groups agree with each other and with `NSR_long` within 0.95-1.22
+from 3.6e-5 up. At 3.6e-6 a run holds only a handful of mutations, and the
+across-seed SD is 40-60% of the mean (1.83 for HIV is 1.8 SDs from 1). The old
+estimator's floor (1.5e-3 / 9e-4 / 2.8e-4) scales inversely with the cohort's
+infection length, which is why the groups disagreed.
+
+On #2 (calibrated `NSR_long` 6.5e-4 / 1.1e-3 / 1.7e-3 for a 2.05e-3 target),
+Figure 1 panel F's model rate rebuilt into a scratch store goes from 0.00207 /
+0.00194 / 0.00203 to 0.00107 / 0.00132 / 0.00176 (SOT / HIV / Edge Case).
+#2 has no `copies`, so that is the distinct-lineage fallback, not the final
+number. A slot-weighted panel F needs a rerun.
+
+------------------------------------------------------------------------
+
+## Version 2.6.17 — 2026-12-04 — pietro gerletti
+
+### Figure 1's model series are computed on the cluster (fig1_model/)
+
+Proposal: SIMPLICITY-suite docs/proposals/2026-12-04-figure-1-model-series.md.
+An experiment's studio data is now computed where its simulation output is;
+the one thing built locally is fig1/, which needs the patient files.
+
+- figures_gui/fig1_model.py (new): `export` runs the four model-only functions
+  fig1_save.build_figure_1 calls (get_panel_a_data, get_panel_b_data,
+  get_model_global_clock, get_model_intrahost_clock), unchanged and with its
+  arguments, and writes <root>/fig1_model/: panel_a.npz, panel_b.npz,
+  global_clock.npz, intrahost_clock.npz and index.json (code_hash, stamp,
+  exp_name, made, host, frames, rows, columns, seeds read, each frame's [fig1]
+  lines, warn, cohort_scenario, cohort_duration, files sha256, secs, sources).
+  Frames are .npz without pickle (no pyarrow in the env), read back and
+  compared with assert_frame_equal(check_exact=True) before they are kept.
+  While it runs, `_real_world_csv`, `get_panel_c_data` and
+  `get_patient_clock_data` raise, so nothing read from a patient file can enter
+  it. `_scenario_of`/`_durations` moved here from fig1.py (`scenario_of`,
+  `durations`). Code hash 84d3fb992cff.
+- prepare.py: step `fig1_model` (needs check; pack needs it).
+  run_precompute.sh submits figures_gui/slurm_fig1_model.sh (new; 1 h, 8G,
+  1 cpu) alongside the grid, and the pack job waits for it; pack_cache.sh
+  warns when fig1_model/ is missing.
+- layout.py: `fig1_model` joins SECTIONS; fig1/ stays LOCAL, never packed.
+  pack refuses any file in fig1_model/ other than fig1_model.FILES, and a
+  patient file (`PATIENT`) in any section; unpack refuses an archive holding
+  one. pack now collects every section before writing any archive, so a
+  refusal leaves nothing half-written.
+- fig1.py build takes the four frames from fig1_model/ when it is there (the
+  functions answer from it and replay its [fig1] lines in place), else
+  computes them from the simulation output; the log's first line says which.
+  cohort_scenario / cohort_duration come from its index. fig1.json keeps its
+  shape; fig1/index.json gains `model`, the fig1_model/index.json it read.
+  fig1.load adds the staleness reason `model` when that differs from the one
+  on disk (re-exported, removed, or added after a build from raw output).
+- explore.py: `_seed_names(scen, store)` takes the seed names from the store
+  (runs/index.json `seeds`, tx/tx_<scen>.json `runs`, tx/index.json `failed`,
+  sorted), falling back to listing 04_Output; `seed_name`, `_panel_build` and
+  warm_explore.py pass the store. On #2 and #20261127-1353 the store's list
+  equals the folder listing's first 50 (the --seeds cap) for all five
+  scenarios. Not covered: a seed that failed in both the runs and the tx
+  export would be missing and shift later indices.
+- Wording: prepare.py, run_precompute.sh, pack_cache.sh, fig1.py and
+  README.md say fig1/ (not Figure 1's data as a whole) is never packed.
+  GLOSSARY.md: **Figure 1 model frames**; the studio has five stores.
+- Tests: figures_gui/test_fig1_model.py (new, 19 checks: exact round-trip,
+  refusals, the real-world readers raise during export, index contents, the
+  replay into fig1.py, the `model` staleness). test_layout_pack.py: fig1_model
+  packed, the three refusals (24/24). test_fig1_mirrors_pipeline.py,
+  tests/test_fig1_clock_numbers.py and tests/test_fig1_panel_e.py read the
+  model frames from fig1_model/ when present (`--raw` computes them).
+  test_fig1_mirrors_pipeline.py also compared panel B's stored `n` (the 150
+  drawn per cohort since v2.5.22's violin_sample) with get_panel_b_data's full
+  count and failed 4 checks; it now compares `n_all`.
+
+### The check on #2
+
+- Old path (v2.6.16 fig1.py, from the raw output) and new path
+  (fig1_model.py export from the same output, then fig1.py build from the
+  frames), each into a scratch root. The two fig1.json, parsed and compared
+  key by key for exact equality with `log` removed: 0 differences. The new
+  log is the old one with the "[fig1] model series: fig1_model/ ..." line
+  first. The old build also equals Data/figures/impact_long_shedders_2/fig1
+  (0 differences). Export 5.3 min; the build from frames 2.6 s (from raw
+  9.7 min). fig1_model/ of #2 is 33 MB (intrahost_clock 19 MB, panel_b
+  13 MB). Rates as before: D Control 0.00125, F SOT 0.00207, HIV 0.00194,
+  Edge Case 0.00203 s/s/y.
+
+### Hashes moved
+
+- Build hash unchanged, c5502e4250cf. Figure 1 61460eed5227 -> d238e862e9af
+  (fig1.py, and fig1_model.py now in its SOURCES). explore panel key
+  f02cf15aa159 -> 0e882ecfc5df (_panel_build passes the store); explore meta
+  cc5e48a0f172 and all nine panels.scoped_hash tags unchanged.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.16 — 2026-12-04 — pietro gerletti
 
 ### Compute tab: the rebuild buttons called a function that does not exist

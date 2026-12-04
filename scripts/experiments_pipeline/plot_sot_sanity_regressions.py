@@ -24,13 +24,14 @@
 #        only, no scatter) against its own target, for a direct side-by-side
 #        read of both clocks.
 # RIGHT column (intra-host clock): long shedders only, full detail
-#        (scatter + fit). One point per intra-host lineage in each
-#        long-shedder's IH_lineages_trajectory -- extraction itself lives in
+#        (scatter + fit). Each long shedder sampled every 10 days since its
+#        own infection; one point per lineage of its IH_lineages_trajectory
+#        present that day (v2.6.18) -- extraction itself lives in
 #        simplicity.tuning.evolutionary_rate.extract_ih_regression_data,
 #        shared with long_nsr_calibration_plot.py's Stage 1 calibration fit
 #        so the two can never again disagree on what "intra-host clock"
 #        means:
-#          x = (ih_birth - t_infection) / 365.25            [years]
+#          x = d / 365.25, d = 0, 10, 20, ... days       [years]
 #          y = hamming_iw(genome(lineage), genome(inherited))
 #              / len(reference)                              [subs/site]
 #

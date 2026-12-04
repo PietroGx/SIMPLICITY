@@ -9,11 +9,15 @@ here re-derives a clock, a fit or a density. The clock fits are recomputed with
 fig1_plots._through_origin only to keep full precision, and the build stops if
 they differ from the lines and annotations the pipeline drew.
 
+The four model frames come from <root>/fig1_model/ (fig1_model.py export, run
+on the cluster and packed); without that section they are computed from the
+simulation output here, and the build log says which.
+
 Writes <root>/fig1/fig1.json and <root>/fig1/index.json, <root> being
 layout.root_dir (never <root>/exploration, which is packed); `load(root)` reads
-them for /api/fig1, stale when the code or the real-world inputs differ from
-the build's. Built locally only: the inputs include patient data that is not on
-the cluster, and fig1/ is never packed (layout.SECTIONS).
+them for /api/fig1, stale when the code, the real-world inputs or fig1_model/
+differ from the build's. fig1/ is built locally only: it holds values derived
+from patient data that is not on the cluster, and is never packed (layout.LOCAL).
 """
 import argparse, contextlib, hashlib, io, json, os, sys, time
 
@@ -22,8 +26,9 @@ ROOT = os.path.dirname(HERE)
 NP = os.path.join(HERE, "prep")
 sys.path[:0] = [HERE, NP, ROOT]   # this checkout's simplicity/
 from codehash import files_hash
+import fig1_model
 
-SOURCES = [os.path.abspath(__file__)] + [os.path.join(NP, f) for f in (
+SOURCES = [os.path.abspath(__file__), os.path.abspath(fig1_model.__file__)] + [os.path.join(NP, f) for f in (
     "fig1_save.py", "fig1_preprocess_data.py", "fig1_plots.py", "_scenarios.py")] + [
     os.path.join(ROOT, "simplicity", "tuning", "evolutionary_rate.py")]
 REAL = "Data/RealWorldData/"
@@ -66,7 +71,8 @@ def load(store):
         ix = json.load(fh)
     now, sig = code_hash(), inputs_sig()
     why = (["code"] if ix.get("code_hash") != now else []) + \
-          (["inputs"] if ix.get("inputs") != sig else [])
+          (["inputs"] if ix.get("inputs") != sig else []) + \
+          (["model"] if ix.get("model") != fig1_model.read_index(store) else [])
     out["index"] = dict(ix, current_hash=now, stale=bool(why), stale_why=why,
                         inputs_missing=[f for f, v in sig.items() if v is None])
     return out
@@ -78,13 +84,38 @@ def _r(v, sig=6):
     return [float(f"{x:.{sig}g}") for x in v]
 
 
-def _run_pipeline(stamp, exp_name):
-    """build_figure_1 as fig1_save runs it, every painter call recorded."""
+def _model_frames(preproc, stamp, exp_name, model):
+    """The four model functions answering from fig1_model/, their [fig1] lines replayed."""
+    ix, frames = model
+    print(f"[fig1] model series: fig1_model/ of {ix['exp_name']} #{ix['stamp']}, code "
+          f"{ix['code_hash']}, made {ix['made']} on {ix['host']}")
+    if (ix["exp_name"], str(ix["stamp"])) != (exp_name, str(stamp)):
+        raise RuntimeError(f"fig1_model/ holds {ix['exp_name']} #{ix['stamp']}, not {exp_name} #{stamp}")
+    if ix["code_hash"] != fig1_model.code_hash():
+        print(f"[fig1][warn] fig1_model/ was made by code {ix['code_hash']}; this checkout "
+              f"computes {fig1_model.code_hash()}")
+    keep = {fn: getattr(preproc, fn) for _, fn in fig1_model.FRAMES}
+
+    def answer(name):
+        def f(stamp=None, exp_name=None, **k):
+            for l in ix["log"][name]:
+                print(l)
+            return frames[name].copy()
+        return f
+    for name, fn in fig1_model.FRAMES:
+        setattr(preproc, fn, answer(name))
+    return keep
+
+
+def _run_pipeline(stamp, exp_name, model=None):
+    """build_figure_1 as fig1_save runs it, every painter call recorded; the
+    model frames from `model` (fig1_model.load) when given."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import fig1_save
     import fig1_plots as plots
+    import fig1_preprocess_data as preproc
     painters = ("plot_fig1_intra_host", "plot_fig1_violins", "plot_infection_duration",
                 "plot_clock_overlay", "plot_divergence_density", "add_figure_legend")
     calls, matched, saved = {}, [], {}
@@ -117,35 +148,23 @@ def _run_pipeline(stamp, exp_name):
     log = io.StringIO()
     tee = type("Tee", (), {"write": lambda s, t: (sys.__stdout__.write(t), log.write(t))[0],
                            "flush": lambda s: sys.__stdout__.flush()})()
+    kept = {}
     try:
         with contextlib.redirect_stdout(tee):
+            if model:
+                kept = _model_frames(preproc, stamp, exp_name, model)
+            else:
+                print("[fig1] model series: no fig1_model/; computed from the simulation output")
+                if preproc.one_sod(exp_name, "control", stamp) is None:
+                    print(f"[fig1][warn] model series: no simulation output here for {exp_name} #{stamp}")
             fig1_save.build_figure_1(stamp, exp_name, "png")
     finally:
         for n, f in saved.items():
             setattr(plots, n, f)
+        for n, f in kept.items():
+            setattr(preproc, n, f)
         fig1_save.figure_path, plt.savefig, plots.SHOW_FIT_STATS = keep
     return plots, calls, matched, [l for l in log.getvalue().splitlines() if l.startswith("[fig1]")]
-
-
-def _scenario_of(exp_name):
-    import fig1_preprocess_data as preproc
-    return {preproc.get_clinical_label(s): s for s in preproc.duration_groups(exp_name)}
-
-
-def _durations(stamp, exp_name):
-    """Each cohort's designed infection length, tau_1 + tau_2 + tau_3 (tau_3_long
-    for long shedders) + tau_4, read from one simulation output dir per scenario
-    as panel A's curves are: for a long shedder this is inf_duration_long."""
-    import fig1_preprocess_data as preproc
-    out = {}
-    for sc in preproc.duration_groups(exp_name):
-        sod = preproc.one_sod(exp_name, sc, stamp)
-        if sod is None:
-            continue
-        get = lambda n: float(preproc.sm.get_parameter_value_from_simulation_output_dir(sod, n))
-        out[preproc.get_clinical_label(sc)] = round(
-            get("tau_1") + get("tau_2") + get("tau_3" if sc == "control" else "tau_3_long") + get("tau_4"), 2)
-    return out
 
 
 def _lims(ax):
@@ -310,12 +329,14 @@ def _panel_e(calls, matched, plots):
 
 def build(stamp, exp_name, store):
     t0 = time.time()
-    plots, calls, matched, log = _run_pipeline(stamp, exp_name)
+    model = fig1_model.load(store)
+    plots, calls, matched, log = _run_pipeline(stamp, exp_name, model)
     leg = calls["add_figure_legend"][0][1]
+    mix = model[0] if model else None
     out = dict(
         experiment=dict(name=exp_name, num=stamp),
-        cohort_scenario=_scenario_of(exp_name),
-        cohort_duration=_durations(stamp, exp_name),
+        cohort_scenario=mix["cohort_scenario"] if mix else fig1_model.scenario_of(exp_name),
+        cohort_duration=mix["cohort_duration"] if mix else fig1_model.durations(stamp, exp_name),
         sources=dict(
             A="fig1_preprocess_data.get_panel_a_data: Host(tau_1, tau_2, tau_3 or tau_3_long, tau_4)"
               ".data_plot_ih_solution, taus read from each scenario's simulation output dir",
@@ -327,7 +348,8 @@ def build(stamp, exp_name, store):
                     "10% of hosts per seed (get_model_global_clock)",
             F_data=REAL + "patient_intrahost_clock.csv",
             F_model="evolutionary_rate.extract_ih_regression_data on individuals_data.csv + "
-                    "phylogenetic_data.csv, every seed, every long shedder (get_model_intrahost_clock)"),
+                    "phylogenetic_data.csv, every seed, every long shedder sampled every 10 days, "
+                    "each lineage present (get_model_intrahost_clock)"),
         A=_panel_a(calls), B=_panel_b(calls, plots), C=_panel_c(calls, plots),
         D=_clock(calls["plot_clock_overlay"][0], plots),
         E=_panel_e(calls, matched, plots),
@@ -340,7 +362,7 @@ def build(stamp, exp_name, store):
     with open(os.path.join(d, "fig1.json.tmp"), "w") as fh:
         fh.write(body)
     os.replace(os.path.join(d, "fig1.json.tmp"), os.path.join(d, "fig1.json"))
-    ix = dict(code_hash=code_hash(), inputs=inputs_sig(), built=time.strftime("%Y-%m-%dT%H:%M:%S"),
+    ix = dict(code_hash=code_hash(), inputs=inputs_sig(), model=mix, built=time.strftime("%Y-%m-%dT%H:%M:%S"),
               stamp=stamp, exp_name=exp_name, bytes=len(body),
               secs=round(time.time() - t0, 1), sources=[os.path.relpath(p, ROOT) for p in SOURCES])
     with open(os.path.join(d, "index.json"), "w") as fh:

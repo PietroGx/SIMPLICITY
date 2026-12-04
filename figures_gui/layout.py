@@ -7,6 +7,7 @@
             cache/_panels/      the exploration tabs' panel cache (across, daily, episodes)
             tx/                 the transmission table (export_transmissions.py)
             runs/               the per-seed export behind the Muller plots
+        fig1_model/             Figure 1's model frames (fig1_model.py), made where the output is
         fig1/                   Figure 1 (fig1.py), built locally, never packed
         fig3/ fig4/ fig5/       cache/: that figure's panel cache
 
@@ -29,8 +30,12 @@ BASE = os.path.join(ROOT, "Data", "figures")
 EXPORT = os.path.join(ROOT, "Data_Export", "figures")
 EXPLORATION = "exploration"
 # what pack archives. Not fig1/: it holds values derived from patient data that
-# may not leave this machine, and the studio builds it locally (fig1.py)
-SECTIONS = (EXPLORATION, "fig2", "fig3", "fig4", "fig5")
+# may not leave this machine, and the studio builds it locally (fig1.py).
+# fig1_model/ holds only fig1_model.FILES, computed without the patient files
+MODEL = "fig1_model"
+SECTIONS = (EXPLORATION, "fig2", "fig3", "fig4", "fig5", MODEL)
+# never packed or unpacked, wherever found
+PATIENT = ("patient_global_clock.csv", "patient_intrahost_clock.csv")
 # sections a machine builds for itself; anything else under an experiment is stray
 LOCAL = ("fig1",)
 # panel-cache tag -> the figure it serves; tags not listed serve the exploration tabs
@@ -224,6 +229,9 @@ def section_files(root, section, h):
     top = os.path.join(root, section)
     base = os.path.dirname(root)
     out = []
+    if section == MODEL:
+        sys.path.insert(0, HERE)
+        from fig1_model import FILES as model_files
     for d, dirs, fs in os.walk(top):
         for n in [n for n in dirs if n in LOCAL]:
             print(f"[pack] WARNING: skipped {os.path.join(d, n)}: {n}/ is never packed", file=sys.stderr)
@@ -236,6 +244,10 @@ def section_files(root, section, h):
         for f in sorted(fs):
             if f in LOCAL:
                 print(f"[pack] WARNING: skipped {os.path.join(d, f)}: never packed", file=sys.stderr)
+            elif f in PATIENT or section == MODEL and (d != top or f not in model_files):
+                raise SystemExit(f"[pack] REFUSING: {os.path.join(d, f)}: "
+                                 + ("a patient file" if f in PATIENT else f"{MODEL}/ holds only "
+                                    + ", ".join(model_files)))
             elif not f.endswith(".tmp"):
                 p = os.path.join(d, f)
                 out.append((p, os.path.relpath(p, base)))
@@ -258,8 +270,9 @@ def pack(base, stamp, exp_name, out, limit=LIMIT):
     dest = os.path.join(out, tag)
     os.makedirs(dest, exist_ok=True)
     made = []
+    every = {s: section_files(root, s, h) for s in SECTIONS}   # every refusal before any archive
     for section in SECTIONS:
-        files = section_files(root, section, h)
+        files = every[section]
         if not files:
             continue
         stem, parts, cur = f"{tag}_{section}_{h}_{day}", [], None
@@ -385,7 +398,7 @@ def unpack(mpath, base, force=False):
                 for m in ms:
                     parts = m.name.split("/")
                     if len(parts) < 3 or parts[0] != tag or parts[1] not in SECTIONS \
-                            or ".." in parts or set(parts) & set(LOCAL) or not m.isreg():
+                            or ".." in parts or set(parts) & set(LOCAL + PATIENT) or not m.isreg():
                         raise SystemExit(f"[unpack] REFUSING, nothing changed: {f} holds "
                                          f"{m.name!r}, outside {tag}/<section>/")
                     packed.add(parts[1])

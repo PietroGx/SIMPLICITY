@@ -5,9 +5,11 @@ nothing written), takes its six axes off the figure -- not through
 figures_gui/fig1.py's painter hooks -- and compares them with
 <store>/fig1/fig1.json: the D and F annotations verbatim, every drawn slope and
 band, the printed point and seed counts, the violin quartiles, the box
-statistics, and the A and E curves. Reads only.
+statistics, and the A and E curves. Reads only. The four model frames come from
+<store>/fig1_model/ when it is there, as fig1.py build takes them, else from the
+simulation output; --raw always computes them.
 
-    python figures_gui/test_fig1_mirrors_pipeline.py --stamp 2 --store Data/figures/impact_long_shedders_2
+    python figures_gui/test_fig1_mirrors_pipeline.py --stamp 2 --store Data/figures/impact_long_shedders_2 [--raw]
 """
 import argparse, contextlib, io, os, re, sys
 
@@ -22,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(HERE, "prep"), HERE, ROOT]          # this checkout's simplicity/, not the installed one
 import fig1
+import fig1_model
 import fig1_plots as plots
 import fig1_preprocess_data as preproc
 import fig1_save
@@ -40,16 +43,21 @@ def close(a, b, rtol):
     return a.shape == b.shape and np.allclose(a, b, rtol=rtol, atol=0)
 
 
-def pipeline(stamp, exp_name):
+def pipeline(stamp, exp_name, model):
     keep = (fig1_save.figure_path, plt.savefig)
     fig1_save.figure_path = lambda *a, **k: "<not written>"
     plt.savefig = lambda *a, **k: None
     out = io.StringIO()
+    kept = {}
     try:
         with contextlib.redirect_stdout(out):
+            if model:
+                kept = fig1._model_frames(preproc, stamp, exp_name, model)
             fig1_save.build_figure_1(stamp, exp_name, "png")
     finally:
         fig1_save.figure_path, plt.savefig = keep
+        for n, f in kept.items():
+            setattr(preproc, n, f)
     return plt.gcf().axes, out.getvalue()
 
 
@@ -77,13 +85,16 @@ def main():
     ap.add_argument("--stamp", required=True)
     ap.add_argument("--exp-name", default="impact_long_shedders")
     ap.add_argument("--store", required=True)
+    ap.add_argument("--raw", action="store_true", help="compute the model frames from the simulation output")
     a = ap.parse_args()
     d = fig1.load(a.store)
+    model = None if a.raw else fig1_model.load(a.store)
+    print(f"model frames: {'from ' + fig1_model.out_dir(a.store) if model else 'computed from the simulation output'}")
     ck(not d["index"]["stale"], f"code hash {d['index']['code_hash']} is current ({d['index']['current_hash']})")
     ck(d["experiment"]["name"] == a.exp_name and str(d["experiment"]["num"]) == a.stamp,
        f"stored experiment {d['experiment']}")
 
-    axs, log = pipeline(a.stamp, a.exp_name)
+    axs, log = pipeline(a.stamp, a.exp_name, model)
     ck(len(axs) == 6, f"{len(axs)} axes")
     aA, aB, aC, aD, aE, aF = axs[:6]
 
@@ -107,12 +118,12 @@ def main():
 
     # B: quartile lines and counts
     qs = sorted((float(np.mean(l.get_xdata())), float(l.get_ydata()[0])) for l in aB.lines)
-    dfb = preproc.get_panel_b_data(stamp=a.stamp, exp_name=a.exp_name)
+    dfb = model[1]["panel_b"] if model else preproc.get_panel_b_data(stamp=a.stamp, exp_name=a.exp_name)
     for i, v in enumerate(d["B"]["violins"]):
         q = sorted(y for x, y in qs if abs(x - i) < 0.45)
         ck(close(q, v["q"], 1e-12), f"B: {v['cohort']} quartiles {[round(x, 1) for x in v['q']]}")
         n = int((dfb["cohort"] == v["cohort"]).sum())
-        ck(n == v["n"], f"B: {v['cohort']} n stored {v['n']}, get_panel_b_data {n}")
+        ck(n == v["n_all"], f"B: {v['cohort']} n_all stored {v['n_all']}, get_panel_b_data {n}")
 
     # C: box statistics from matplotlib's own rule, over the figure's categories
     dfc = preproc.get_panel_c_data()

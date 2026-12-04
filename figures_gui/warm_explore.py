@@ -155,7 +155,7 @@ def main():
     jobs = [] if a.panel_only else [
         (store, a.stamp, a.exp_name, sc, seed, k, mt)
         for k, mt in pairs for sc in compute.SCEN_ORDER
-        for seed in explore._seed_names(sc)[:a.seeds]][si::sn]
+        for seed in explore._seed_names(sc, store)[:a.seeds]][si::sn]
     print(f"[warm_explore] {a.exp_name} #{a.stamp}  {len(pairs)} (k, m_T) pair(s)  "
           f"{len(jobs)} runs (shard {si}/{sn})  store={store}", flush=True)
     t0, bad = time.time(), []

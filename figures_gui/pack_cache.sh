@@ -11,11 +11,11 @@
 # ============================================================================
 # pack_cache.sh -- one experiment's studio data, archived into
 # Data_Export/figures/<name>_<stamp>/: one tar.gz per section (exploration,
-# fig3..fig5; never fig1, which holds patient-derived values), split into parts of at most 1 GB that each
+# fig3..fig5, fig1_model; never fig1/, which holds patient-derived values), split into parts of at most 1 GB that each
 # unpack on their own (figures_gui/layout.py pack).
 #
 # `run_precompute.sh` submits this with --dependency=afterany on the array
-# (through the warm array) and on the tx and runs jobs, so
+# (through the warm array) and on the tx, runs and fig1_model jobs, so
 # it runs even when tasks failed and SAYS which builds are missing. It used to
 # be afterok, which cancelled this job on any failure: the only sign of a
 # broken grid was an archive that never appeared. It can also be run by hand.
@@ -189,6 +189,8 @@ python -I figures_gui/layout.py prune --base "$STORE" --stamp "$STAMP" --exp-nam
     || echo "[pack] WARNING: no $EXP_STORE/tx -- Figures 3 and 4 will lack transmissions" >&2
 [ -f "$EXP_STORE/runs/index.json" ] \
     || echo "[pack] WARNING: no $EXP_STORE/runs -- Figure 2 and the Clustering tab will be empty" >&2
+[ -f "$EXP_ROOT/fig1_model/index.json" ] \
+    || echo "[pack] WARNING: no $EXP_ROOT/fig1_model -- Figure 1 will have no model series without the simulation output" >&2
 python -I figures_gui/layout.py pack --base "$STORE" --stamp "$STAMP" --exp-name "$EXP_NAME" \
     --note "builds=$HAVE of $WANT finished (sweep.py done(), not a directory count)" \
     --note "panels=$WARMED" \

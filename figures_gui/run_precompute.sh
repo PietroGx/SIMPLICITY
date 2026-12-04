@@ -3,19 +3,21 @@
 # run_precompute.sh -- one command for the whole clade-build grid: check, ask,
 # submit, pack.
 #
-# Runs on the LOGIN node. It submits five jobs and returns:
+# Runs on the LOGIN node. It submits six jobs and returns:
 #
 #   1. the array, one task per (k, m_T) group of builds: each run is clustered
 #      once and the group's 8 builds written from it (figures_gui/slurm_precompute.sh)
 #   2. the transmission table panel 2 reads, alongside 1 -- it needs only the
 #      run output (figures_gui/slurm_tx.sh)
-#   2b. the per-seed export runs/, alongside 1 (figures_gui/slurm_runs.sh).
-#      Figure 1 is not built here: it reads patient data that is not on the
-#      cluster, and the studio builds it locally when its tab is opened
+#   2b. the per-seed export runs/, alongside 1 (figures_gui/slurm_runs.sh)
+#   2c. Figure 1's model frames fig1_model/, alongside 1
+#      (figures_gui/slurm_fig1_model.sh). Figure 1 itself (fig1/) is not built
+#      here: it reads patient data that is not on the cluster, and the studio
+#      builds it locally from fig1_model/ when its tab is opened
 #   3. the warm array, WARM_SHARDS tasks (default 32, --warm-shards N) that
 #      memoise every panel answer, afterany on 1 and 2
 #      (figures_gui/slurm_warm.sh)
-#   4. a pack job, afterany on 3 and 2b (--no-pack: none), which archives the experiment into
+#   4. a pack job, afterany on 3, 2b and 2c (--no-pack: none), which archives the experiment into
 #      Data_Export/figures/<exp>/ (figures_gui/pack_cache.sh, layout.py pack). Its own warm pass then
 #      reads from disk and computes only what a failed shard left.
 #      --warm-shards 0 skips 3 and leaves the warming to the pack job alone.
@@ -113,7 +115,7 @@ while [ $# -gt 0 ]; do
         --exp-name)   EXP_NAME="$2"; shift ;;
         --seeds)      SEEDS="$2"; shift ;;
         --warm-shards) WARM_SHARDS="$2"; shift ;;
-        --no-fig1)    ;;   # Figure 1 left this chain in v2.5.27
+        --no-fig1)    ;;   # Figure 1 left this chain in v2.5.27; fig1_model/ joined it in v2.6.17
         --no-pack)    PACK=0 ;;
         --dry-run)    DRY_RUN=1; YES=1 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -394,7 +396,7 @@ PKTXT=" and the packing job"
 [ "$PACK" -eq 1 ] || PKTXT=", no packing (--no-pack)"
 if [ "$YES" -ne 1 ]; then
     echo
-    read -r -p "Submit ${#SPECS[@]} array job(s) covering $TODO builds in $TODOG tasks, the transmission table, the per-seed export, $WARM_SHARDS warm task(s)$PKTXT? [y/N] " reply
+    read -r -p "Submit ${#SPECS[@]} array job(s) covering $TODO builds in $TODOG tasks, the transmission table, the per-seed export, Figure 1's model frames, $WARM_SHARDS warm task(s)$PKTXT? [y/N] " reply
     case "$reply" in
         y|Y|yes|YES) ;;
         *) echo "  Nothing submitted."; exit 0 ;;
@@ -460,7 +462,9 @@ if [ "$WARM_SHARDS" -gt 0 ]; then
     DEP="afterany:$WARMJ:$TXJ"
     JOBS+=("$WARMJ")
 fi
-DEP="$DEP:$RUNSJ"; JOBS+=("$RUNSJ")
+F1J=$(sub fig1_model figures_gui/slurm_fig1_model.sh)
+echo "  fig1_model $F1J   (Figure 1's model frames, alongside the grid)"
+DEP="$DEP:$RUNSJ:$F1J"; JOBS+=("$RUNSJ" "$F1J")
 PACKJ=""
 if [ "$PACK" -eq 1 ]; then
     PACKJ=$(sub pack --dependency="$DEP" figures_gui/pack_cache.sh)

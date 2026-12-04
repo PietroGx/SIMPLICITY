@@ -39,6 +39,23 @@ def SIDR_propensities(population, beta_standard, beta_long, k_ds, k_dl, k_v):
     # print('a3:',k_v * population.infected)
     return propensities, propensities_params
 
+def note_copies(individual, lineages, t):
+    """Append [t, slots filled] to each lineage's copy-count history when it
+    changed. Bookkeeping only: no random draws, nothing else read from it."""
+    traj, slots = individual['IH_lineages_trajectory'], individual['IH_lineages']
+    for lin in dict.fromkeys(lineages):
+        h = traj[lin].setdefault('copies', [])
+        n = slots.count(lin)
+        if not h or h[-1][1] != n:
+            h.append([t, n])
+
+def note_infection_end(individual, t):
+    """Close every open copy-count history at the end of the infection."""
+    for ev in individual['IH_lineages_trajectory'].values():
+        h = ev.get('copies')
+        if h and h[-1][1]:
+            h.append([t, 0])
+
 def diagnosis(population, from_long_shedder):
     '''
     Select an infected (and detectable) individual at random and tags it
@@ -79,6 +96,7 @@ def diagnosis(population, from_long_shedder):
    
     if population.individuals[diagnosed_individual_i]['t_not_infected'] is None:
         population.individuals[diagnosed_individual_i]['t_not_infected'] = population.time
+        note_infection_end(population.individuals[diagnosed_individual_i], population.time)
     else:
         raise ValueError('Individual already recovered!!')
     
@@ -212,7 +230,8 @@ def infection(population, from_long_shedder=False):
     lineages_sorted, fitness_sorted = zip(*combined)
     new_inf['IH_lineages'] = list(lineages_sorted)
     new_inf['IH_lineages_fitness_score'] = list(fitness_sorted)
-    
+    note_copies(new_inf, [transmitted_lineage], population.time)
+
     # Update individual fitness (average of lineage's fitness)
     new_inf['fitness_score'] = (fitness_sorted[0] if len(fitness_sorted) == 1
                                 else np.average(fitness_sorted))
@@ -246,14 +265,16 @@ def add_lineage(population):
     IH_lineage_n = individual['IH_lineages_number']
     IH_lineages_max = individual['IH_lineages_max']
 
-    # Add a duplicate lineage if under max capacity 
+    touched = []
+    # Add a duplicate lineage if under max capacity
     if IH_lineage_n < IH_lineages_max:
         idx = population.rng4.integers(0, IH_lineage_n)
         duplicated_lineage = individual['IH_lineages'][idx]
         individual['IH_lineages'].append(duplicated_lineage)
         individual['IH_lineages_fitness_score'].append(individual['IH_lineages_fitness_score'][idx])
         individual['IH_lineages_number'] += 1
-        
+        touched = [duplicated_lineage]
+
     # Replace one lineage (delete + duplicate) if at max
     elif IH_lineage_n == IH_lineages_max and IH_lineages_max > 1:
         # Randomly delete one
@@ -267,11 +288,13 @@ def add_lineage(population):
         idx = population.rng4.integers(0, IH_lineage_n - 1)  # now virus_n - 1 after deletion
         individual['IH_lineages'].append(individual['IH_lineages'][idx])
         individual['IH_lineages_fitness_score'].append(individual['IH_lineages_fitness_score'][idx])
-        
+        touched = [deleted_lineage, individual['IH_lineages'][idx]]
+
 
     # Keep IH_lineages and IH_lineages_fitness_score sorted
     combined = sorted(zip(individual['IH_lineages'], individual['IH_lineages_fitness_score']))
     individual['IH_lineages'], individual['IH_lineages_fitness_score'] = map(list, zip(*combined))
+    note_copies(individual, touched, population.time)
 
     # duplication, or delete+duplicate at capacity, can change the distinct set
     population.refresh_unique_lineages(individual_index)

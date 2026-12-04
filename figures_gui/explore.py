@@ -354,16 +354,35 @@ def run_meta(store, scen, seed, k, mt):
     return _META[key]
 
 
-@functools.lru_cache(maxsize=8)
-def _seed_names(scen):
+def _store_seeds(store, scen):
+    """The seeds the store's exports read for `scen`, sorted as the folders list:
+    runs/index.json, tx/tx_<scen>.json and tx's failed seeds, each the first
+    --seeds folders of 04_Output."""
+    got = set()
+    for f, pick in ((os.path.join(store, panels.RUNS_DIR, "index.json"), lambda j: j["seeds"]),
+                    (os.path.join(store, "tx", f"tx_{scen}.json"), lambda j: j["runs"]),
+                    (os.path.join(store, "tx", "index.json"), lambda j: j.get("failed", []))):
+        if os.path.isfile(f):
+            with open(f) as fh:
+                got |= {r["seed"] for r in pick(json.load(fh)) if r.get("scenario", scen) == scen}
+    return sorted(got)
+
+
+@functools.lru_cache(maxsize=16)
+def _seed_names(scen, store=None):
+    """A scenario's seed names in folder order: from the store when its exports
+    hold any, else listed under 04_Output."""
+    names = _store_seeds(store, scen) if store else []
+    if names:
+        return names
     sod = one_sod(panels.EXP_NAME, scen, panels.EXP_NUM)
     if sod is None:
-        raise FileNotFoundError(f"{scen} has no simulation output here")
+        raise FileNotFoundError(f"{scen} has no simulation output here and no seeds in the store")
     return [os.path.basename(d) for d in dm.get_seeded_simulation_output_dirs(sod)]
 
 
-def seed_name(scen, i):
-    names = _seed_names(scen)
+def seed_name(scen, i, store=None):
+    names = _seed_names(scen, store)
     if not 0 <= int(i) < len(names):
         raise ValueError(f"seed index {i} outside 0..{len(names) - 1}")
     return names[int(i)]
@@ -459,7 +478,7 @@ def explore(store, q):
     if scen not in compute.SCEN_ORDER:
         raise ValueError(f"unknown scenario {scen!r}")
     i = int(q.get("seed", 0))
-    seed = seed_name(scen, i)
+    seed = seed_name(scen, i, store)
     key = json.dumps([store, scen, seed, r], sort_keys=True)
     if key in _RUNS:
         return _RUNS[key]
@@ -520,7 +539,7 @@ def _panel_build(store, r, seeds):
     out = {}
     for sc in compute.SCEN_ORDER:
         runs = []
-        for seed in _seed_names(sc)[:seeds]:
+        for seed in _seed_names(sc, store)[:seeds]:
             P = pool(store, sc, seed, r["k"], r["mt"])
             phi = P["phi"]
             # the build measures on its post-burn-in window, which is empty for

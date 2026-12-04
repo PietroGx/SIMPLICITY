@@ -284,9 +284,10 @@ def build_settings(durations, k_vs, nsr_values, n_seeds, population, infected_st
 def extract_datasets(numbered, sp, min_seq=30, min_len=100):
     """Walk the simulation output once and write the RAW data two ways.
 
-    points: one row per intra-host lineage observation -- the (time since own
-            infection, distance from own founder) pairs the clock is fitted
-            to, via extract_ih_regression_data.
+    points: one row per intra-host lineage present on a host's 10-day
+            sampling day -- the (time since own infection, distance from own
+            founder) pairs the clock is fitted to, via
+            extract_ih_regression_data.
     hosts:  one row per long-shedder host -- lineage count and realised
             infection length, for the lineage-count hypothesis.
 

@@ -27,6 +27,7 @@ import simplicity.settings_manager   as sm
 import simplicity.intra_host_model    as h
 import simplicity.evolution.reference as ref
 import simplicity.phenotype.consensus  as c
+import simplicity.population_model    as pm
 from   simplicity.random_gen          import randomgen
 import pandas as pd
 import numpy as np
@@ -412,7 +413,8 @@ class Population:
             dic[i]['IH_lineages_number']        = 1
             dic[i]['inherited_lineage']         = 'wt'
             dic[i]['IH_lineages_trajectory']['wt'] = {'ih_birth':None,'ih_death':None}
-            
+            pm.note_copies(dic[i], ['wt'], 0)
+
             self.susceptibles_i.remove(i)
             self.infected_i.add(i)
             if ind_type == 'long_shedder':
@@ -511,6 +513,7 @@ class Population:
                     ind['t_not_infectious'] = self.time
                 if ind['t_not_infected'] is None:
                     ind['t_not_infected'] = self.time
+                    pm.note_infection_end(ind, self.time)
                 else:
                     raise ValueError('Individual already recovered!!')
     
@@ -710,7 +713,10 @@ class Population:
                     lineage_traj_dic[lineage]['ih_birth'] = float(lineage_traj_dic[lineage]['ih_birth'])
                 if lineage_traj_dic[lineage].get('ih_death') is not None:
                     lineage_traj_dic[lineage]['ih_death'] = float(lineage_traj_dic[lineage]['ih_death'])
-        
+                if 'copies' in lineage_traj_dic[lineage]:
+                    lineage_traj_dic[lineage]['copies'] = [
+                        [float(t), int(n)] for t, n in lineage_traj_dic[lineage]['copies']]
+
         return pd.DataFrame(kept).transpose()
         
     def individuals_data_to_df(self):

@@ -5,9 +5,11 @@ Panel E and tests/test_kl_root_to_tip.py read the same two frames and must
 stay the same comparison: the KL number in the caption is computed by the
 test, the picture by the figure. This exercises the FIGURE's own functions --
 fig1_plots._lattice / _time_match / _density -- rather than reimplementing
-them, so the two cannot drift apart silently.
+them, so the two cannot drift apart silently. The model frame comes from the
+experiment's fig1_model/ when it holds it, else from the simulation output;
+--raw always computes it.
 
-    python tests/test_fig1_panel_e.py --stamp 1
+    python tests/test_fig1_panel_e.py --stamp 1 [--store <experiment root>] [--raw]
 """
 import argparse
 import os
@@ -19,9 +21,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, os.pardir))
 sys.path.insert(0, os.path.join(HERE, os.pardir, 'figures_gui', 'prep'))
+sys.path.insert(0, os.path.join(HERE, os.pardir, 'figures_gui'))
 
 import fig1_plots as plots              # noqa: E402
 import fig1_preprocess_data as preproc  # noqa: E402
+import fig1_model                       # noqa: E402
+import layout                           # noqa: E402
 
 
 def modes(centres, y, min_prom=0.15):
@@ -40,12 +45,17 @@ def modes(centres, y, min_prom=0.15):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--stamp', default='latest')
+    p.add_argument('--store', default=None,
+                   help='experiment root holding fig1_model/ (default: Data/figures/<name>_<stamp>)')
+    p.add_argument('--raw', action='store_true', help='compute the model frame from the simulation output')
     args = p.parse_args()
     from _scenarios import resolve_stamp
     args.stamp = resolve_stamp(args.stamp, 'impact_long_shedders')
+    root = None if args.raw else layout.root_of(
+        args.store or layout.root_dir(layout.BASE, args.stamp, 'impact_long_shedders'))
 
     real, _ = preproc.get_patient_clock_data()
-    model = preproc.get_model_global_clock(stamp=args.stamp)
+    model = fig1_model.model_frame('global_clock', args.stamp, 'impact_long_shedders', root)
     real = real.dropna(subset=['days_since_ref', 'hamming_per_overlap'])
 
     tp = real['days_since_ref'].astype(float).values

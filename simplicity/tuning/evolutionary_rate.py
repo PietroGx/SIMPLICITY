@@ -35,58 +35,168 @@ NSR_SANITY_MAX = 1.0
 
 _INTRAHOST_COLUMNS = ["Sequencing_time", "Distance_from_root"]
 
+# Days between the intra-host clock's sampling days, counted from each long
+# shedder's own t_infection.
+IH_SAMPLING_INTERVAL_DAYS = 10.0
 
-def extract_ih_regression_data(ssod):
-    """
-    Genuine intra-host clock points for one seeded simulation output dir
-    (ssod): one point per lineage in every long shedder's own
-    IH_lineages_trajectory, measured against THAT HOST'S OWN founder/
-    inherited genome and time since THAT HOST'S OWN infection -- not the
-    global reference genome or absolute simulation time (the population-
-    pooled root-to-tip setup tempest_regression is normally fed, e.g. via
-    read_sequencing_data_regression, conflates within-host accumulation
-    with divergence inherited through transmission chains and with when
-    during the run a host happened to get infected).
 
-        x = (ih_birth - t_infection) / 365.25                    [years]
-        y = hamming_iw(genome(lineage), genome(inherited_lineage))
-            / len(dis.reference)                                  [subs/site]
-
-    Returns a DataFrame with columns ['Sequencing_time', 'Distance_from_root']
-    (named to match tempest_regression's expected input, even though what
-    they hold here is host-relative, not root/absolute-time) -- empty if
-    ssod has no long shedders or the required files/fields are missing.
-    Lineage names are unique only within one ssod; this never mixes data
-    across ssods -- only call it once per ssod and concatenate the results.
-    """
+def _long_shedder_hosts(ssod):
+    """(rows, genome_map) for the long shedders of one ssod, or None."""
     ind_path = os.path.join(ssod, "individuals_data.csv")
     phylo_path = os.path.join(ssod, "phylogenetic_data.csv")
     if not (os.path.isfile(ind_path) and os.path.isfile(phylo_path)):
-        return pd.DataFrame(columns=_INTRAHOST_COLUMNS)
-
+        return None
     ind_df = om.read_individuals_data(ssod)
     if "type" not in ind_df.columns:
-        return pd.DataFrame(columns=_INTRAHOST_COLUMNS)
+        return None
     ind_df = ind_df[ind_df["type"] == "long_shedder"]
     if ind_df.empty:
-        return pd.DataFrame(columns=_INTRAHOST_COLUMNS)
-
+        return None
     phylo_df = om.read_phylogenetic_data(ssod)
     genome_map = dict(zip(phylo_df["Lineage_name"].astype(str), phylo_df["Genome"]))
+    return ind_df, genome_map
+
+
+def _host_founder(row, genome_map):
+    """(t_infection, inherited genome, trajectory) or None if unusable."""
+    inherited = str(row.get("inherited_lineage"))
+    t_inf = row.get("t_infection")
+    traj = row.get("IH_lineages_trajectory")
+    if inherited not in genome_map or pd.isna(t_inf) or not isinstance(traj, dict):
+        return None
+    return float(t_inf), genome_map[inherited], traj
+
+
+def extract_ih_regression_data(ssod, interval_days=IH_SAMPLING_INTERVAL_DAYS,
+                               weight="copies"):
+    """
+    Intra-host clock points for one seeded simulation output dir (ssod).
+    Every long shedder is sampled at fixed days since its OWN t_infection,
+    d = 0, interval_days, 2*interval_days, ... while t_infection + d < end
+    (end = t_not_infected, or the run's final_time for a host still infected
+    at the end). On each day every slot of the host is one point:
+
+        x = d / 365.25                                            [years]
+        y = hamming_iw(genome(lineage in slot), genome(inherited_lineage))
+            / len(dis.reference)                                  [subs/site]
+
+    Fixed days, not each lineage's ih_birth: a lineage is created only by a
+    mutation, so a point at its birth always carries that mutation (the floor
+    in extract_ih_birth_points). Slots, not distinct lineages: mutation acts
+    per slot, and counting a 1-slot mutant like its 9-slot parent inflates the
+    slope (CHANGELOG 2.6.18).
+
+    weight="copies" reads each lineage's slot count on the day from the
+    'copies' history in IH_lineages_trajectory; an output without one falls
+    back to "distinct" and says so (outputs made before v2.6.18).
+    weight="distinct": one point per distinct lineage present (ih_birth <= t
+    < ih_death, ih_death None = still present).
+
+    Returns a DataFrame with columns ['Sequencing_time', 'Distance_from_root']
+    (tempest_regression's input names; here host-relative), one row per slot
+    -- empty if ssod has no long shedders or the required files/fields are
+    missing. Lineage names are unique only within one ssod: call once per
+    ssod and concatenate.
+    """
+    per_host = ih_points_by_host(ssod, interval_days, weight)
+    if not per_host:
+        return pd.DataFrame(columns=_INTRAHOST_COLUMNS)
+    return pd.DataFrame(np.concatenate([p for _, p in per_host]),
+                        columns=_INTRAHOST_COLUMNS)
+
+
+def _copies_at(hist, t):
+    """Slot count on each day of t from a [(time, n), ...] history: the last
+    entry at or before it, 0 before the first."""
+    times = np.array([h[0] for h in hist], dtype=float)
+    ns = np.array([h[1] for h in hist], dtype=int)
+    i = np.searchsorted(times, t, side="right") - 1
+    return np.where(i >= 0, ns[np.clip(i, 0, None)], 0)
+
+
+def ih_points_by_host(ssod, interval_days=IH_SAMPLING_INTERVAL_DAYS,
+                      weight="copies"):
+    """extract_ih_regression_data's points kept per host: [(host_index,
+    (N, 2) array of [x, y])], hosts with no point left out."""
+    if weight not in ("copies", "distinct"):
+        raise ValueError(f"weight must be 'copies' or 'distinct', not {weight!r}")
+    hosts = _long_shedder_hosts(ssod)
+    if hosts is None:
+        return []
+    ind_df, genome_map = hosts
+    if weight == "copies" and not any(
+            isinstance(ev, dict) and "copies" in ev
+            for traj in ind_df["IH_lineages_trajectory"] if isinstance(traj, dict)
+            for ev in traj.values()):
+        print(f"[intra-host clock] {ssod}: no 'copies' history in "
+              f"IH_lineages_trajectory (output predates it); one point per "
+              f"distinct lineage instead of per slot")
+        weight = "distinct"
+    ref_len = len(dis.reference)
+    run_end = None
+
+    out = []
+    for host_index, row in ind_df.iterrows():
+        host = _host_founder(row, genome_map)
+        if host is None:
+            continue
+        t_inf, inh_genome, traj = host
+        end = row.get("t_not_infected")
+        if end is None or pd.isna(end):
+            if run_end is None:
+                ft = os.path.join(ssod, "final_time.csv")
+                run_end = om.read_final_time(ssod) if os.path.isfile(ft) else np.nan
+            end = run_end
+        if pd.isna(end) or float(end) <= t_inf:
+            continue
+        days = np.arange(0.0, float(end) - t_inf, interval_days)
+        t = t_inf + days
+        xs, ys = [], []
+        for lineage, ev in traj.items():
+            lin_name = str(lineage)
+            if lin_name not in genome_map or not isinstance(ev, dict):
+                continue
+            if weight == "copies":
+                n = _copies_at(ev.get("copies") or [], t)
+            else:
+                birth, death = ev.get("ih_birth"), ev.get("ih_death")
+                if birth is None:
+                    continue
+                present = t >= float(birth)
+                if death is not None:
+                    present &= t < float(death)
+                n = present.astype(int)
+            if not n.any():
+                continue
+            d = np.repeat(days, n)
+            y = dis.hamming_iw(genome_map[lin_name], inh_genome) / ref_len
+            xs.append(d / 365.25)
+            ys.append(np.full(len(d), y))
+        if xs:
+            out.append((host_index, np.column_stack([np.concatenate(xs), np.concatenate(ys)])))
+    return out
+
+
+def extract_ih_birth_points(ssod):
+    """
+    The pre-v2.6.18 intra-host points, kept for diagnostics only: one point
+    per lineage at its ih_birth, x = (ih_birth - t_infection) / 365.25, y as
+    in extract_ih_regression_data. Biased: every lineage born after day 0 was
+    created by a mutation, so the through-origin slope carries a floor of
+    ~(1/L) sum(x)/sum(x^2) that does not depend on NSR_long.
+    """
+    hosts = _long_shedder_hosts(ssod)
+    if hosts is None:
+        return pd.DataFrame(columns=_INTRAHOST_COLUMNS)
+    ind_df, genome_map = hosts
     ref_len = len(dis.reference)
 
     points = []
     for _, row in ind_df.iterrows():
-        inherited = str(row.get("inherited_lineage"))
-        t_inf = row.get("t_infection")
-        if inherited not in genome_map or pd.isna(t_inf):
+        host = _host_founder(row, genome_map)
+        if host is None:
             continue
-        inh_genome = genome_map[inherited]
-
-        traj = row.get("IH_lineages_trajectory")
-        if not isinstance(traj, dict):
-            continue
-
+        t_inf, inh_genome, traj = host
         for lineage, ev in traj.items():
             lin_name = str(lineage)
             if lin_name not in genome_map:
@@ -94,10 +204,8 @@ def extract_ih_regression_data(ssod):
             ih_birth = ev.get("ih_birth") if isinstance(ev, dict) else None
             if ih_birth is None:
                 continue
-            lin_genome = genome_map[lin_name]
-            y = dis.hamming_iw(lin_genome, inh_genome) / ref_len
-            x = (float(ih_birth) - float(t_inf)) / 365.25
-            points.append((x, y))
+            y = dis.hamming_iw(genome_map[lin_name], inh_genome) / ref_len
+            points.append(((float(ih_birth) - t_inf) / 365.25, y))
 
     return pd.DataFrame(points, columns=_INTRAHOST_COLUMNS)
 

@@ -6,14 +6,15 @@
                                      [--only tx,runs] [--skip check] [--dry-run]
 
 --slurm hands the chain to run_precompute.sh: its login-node checks, then the
-grid array, tx, runs, explore, warm and, with --pack, the pack job, linked by
-afterany. Anything after `--` goes to it unchanged (--limit, --resubmit, ...).
+grid array, tx, runs, fig1_model, explore, warm and, with --pack, the pack job,
+linked by afterany. Anything after `--` goes to it unchanged (--limit, --resubmit, ...).
 
 --local runs the same scripts here, one after another, each on --procs cores:
 
     check    run_precompute.sh --check-only
     tx       export_transmissions.py     -> <store>/tx
     runs     export_clade_explorer.py    -> <store>/runs
+    fig1_model fig1_model.py export      -> <root>/fig1_model, Figure 1's model frames
     explore  warm_explore.py             daily records, anchors, the Figure 5 panel and
                                          S3's levels at the operating point (the
                                          cluster does every (k, m_T) of the grid, for S2)
@@ -27,8 +28,9 @@ A step whose prerequisite failed is skipped, not run on half an input; every
 step needs check (--skip check to go on without it). Exit 0 only if every step
 that ran succeeded. runs exits nonzero when any seed failed to export.
 
-Figure 1 is not a step: it reads patient data that is not on the cluster and
-must never be packed, so the studio builds it locally when its tab is opened.
+Figure 1 itself (fig1/) is not a step: it reads patient data that is not on
+the cluster and must never be packed, so the studio builds it locally from
+fig1_model/ when its tab is opened.
 """
 import argparse
 import os
@@ -39,10 +41,11 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PY = sys.executable
-STEPS = ("check", "tx", "runs", "explore", "grid", "warm", "pack")
+STEPS = ("check", "tx", "runs", "fig1_model", "explore", "grid", "warm", "pack")
 # a failed check blocks everything, as under --slurm; --skip check to run anyway
-NEEDS = {"tx": ("check",), "runs": ("check",), "explore": ("check",), "grid": ("check",),
-         "warm": ("check", "grid", "tx", "explore"), "pack": ("check", "tx", "runs", "explore", "grid", "warm")}
+NEEDS = {"tx": ("check",), "runs": ("check",), "fig1_model": ("check",), "explore": ("check",),
+         "grid": ("check",), "warm": ("check", "grid", "tx", "explore"),
+         "pack": ("check", "tx", "runs", "fig1_model", "explore", "grid", "warm")}
 
 
 def paths(store, stamp, exp_name):
@@ -67,6 +70,8 @@ def local_steps(a, p):
                "--out", os.path.join(p["store"], "tx")] + ident,
         "runs": [PY, "-I", gui("export_clade_explorer.py"), "--stamp", p["stamp"],
                  "--out", os.path.join(p["store"], "runs")] + ident,
+        "fig1_model": [PY, "-I", gui("fig1_model.py"), "export", "--stamp", p["stamp"],
+                       "--exp-name", p["name"], "--store", p["root"]],
         "explore": [PY, "-I", gui("warm_explore.py"), "--stamp", p["stamp"], "--store", p["store"]] + ident,
         "grid": grid,
         "warm": [PY, "-I", gui("warm_panels.py"), "--stamp", p["stamp"], "--exp-name", p["name"],

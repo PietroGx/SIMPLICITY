@@ -9,6 +9,28 @@ it invalidates output produced before it.
 
 ------------------------------------------------------------------------
 
+## Blockers (before next production rerun)
+
+- [x] **The intra-host clock was biased, and cal_1 calibrated `NSR_long`
+  against it. Recalibration required.** Resolved v2.6.18.
+  `evolutionary_rate.extract_ih_regression_data` put one point per lineage at
+  its `ih_birth`, which made a floor that does not depend on `NSR_long`.
+  Then, read on fixed days, one point per distinct lineage still overweighted
+  one-slot mutants. It now reads each long shedder every 10 days, one point
+  per slot, from the new `copies` history (CHANGELOG 2.6.18 has the table).
+  Every cal_1 calibration before v2.6.18 is invalid. On #2 the calibrated
+  `NSR_long` was 6.5e-4 (SOT), 1.1e-3 (HIV_low+HIV_high) and 1.7e-3
+  (edge_case) against a 2.05e-3 target. If the slot-weighted OSR tracks
+  `NSR_long` near the target, as it does at 3.6e-4 and 9e-3, those values are
+  about 3x, 2x and 1.2x too low (a reading, not a refit). Figure 1 panel F's
+  model series changes. An output made before v2.6.18 has no `copies`, falls
+  back to distinct lineages (still biased, and it prints so), and must be
+  rerun, not re-read.
+  - [ ] Rerun cal_1, then the experiment and its studio data, on v2.6.18.
+  - [ ] individuals_data.csv grows ~32-38% per seed in 100%-long-shedder runs
+    (CHANGELOG 2.6.18). Check the cluster's disk budget for cal_1 before
+    launching.
+
 ## Bugs
 
 - [x] **`scripts/archive_paper_runs.sh` ships the patient data.** Resolved
@@ -26,6 +48,15 @@ it invalidates output produced before it.
 ------------------------------------------------------------------------
 
 ## To do
+
+- [ ] **Figure 1's model frames: compare the cluster's export of #2 with the
+  local one** (v2.6.17, proposal check step 3), before any simulation output of
+  #2 is deleted here. After the cluster's prepare, compare its
+  `Data/figures/impact_long_shedders_2/fig1_model/` frames (`fig1_model.read_frame`)
+  with a local `python -I figures_gui/fig1_model.py export --stamp 2 --store
+  <scratch root>`; seed order and library versions may differ between the
+  machines. Then build #20261127-1353's fig1/ from its unpacked fig1_model/
+  (it has no simulation output here).
 
 - [x] **Clade builds take scenario durations and ratios from the active settings
   file, not the run's.** Resolved v2.6.10: compute.py and export_transmissions.py

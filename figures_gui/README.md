@@ -98,6 +98,7 @@ Data/figures/<name>_<stamp>/    one experiment (layout.py, sweep.py --print-path
                                 export_clade_explorer.py
     tx/                         per-day 2x2 transmission counts by host type, and per-day
                                 jump tables per transmitter type (export_transmissions.py)
+  fig1_model/                   Figure 1's model frames + index.json (fig1_model.py export), packed
   fig1/                         fig1.json + index.json, Figure 1's data (fig1.py build), local only
   fig3/ fig4/ fig5/ cache/      each figure's panel cache (layout.MEMO_HOME)
 ```
@@ -210,6 +211,7 @@ packs both the run data and the figure data unless `--no-compress`.
 | check | `run_precompute.sh --check-only` | the same checks, on the login node | -- |
 | tx | `export_transmissions.py` | `slurm_tx.sh` (30 min, 8G, 4 cpu) | -- |
 | runs | `export_clade_explorer.py` | `slurm_runs.sh` (1 h, 16G, 4 cpu) | -- |
+| fig1_model | `fig1_model.py export` | `slurm_fig1_model.sh` (1 h, 8G, 1 cpu) | -- |
 | explore | `warm_explore.py` at the operating point, its Figure 5 panel and S3's levels | `slurm_explore.sh` at every (k, m_T) of the grid (2 h, 16G, 4 cpu), then one task for the Figure 5 panels at each pair and at S4's levels (6 h) | -- |
 | grid | `compute.py` at the operating point; `--all-builds`: `sweep.py` | `slurm_precompute.sh`, one (k, m_T) group of 8 builds a task, 21 tasks (3 h, 16G, 4 cpu) | -- |
 | warm | `warm_panels.py` | `slurm_warm.sh`, 32 shards (1 h, 8G, 4 cpu) | grid, tx, explore |
@@ -220,15 +222,21 @@ directly still works (`--dry-run`, `--warm-shards 0`, `--resubmit`, `--limit N`,
 `--calibrate`, `--check-only`). `--local` skips a step whose prerequisite
 failed and exits nonzero if any step failed or was skipped.
 
-**Figure 1 is not a step.** It reads patient data in `Data/RealWorldData/` that
-is not on the cluster and cannot be on git. The studio builds it here: opening
-Figure 1 with `fig1/` missing, or stale (its code or its input files changed,
-`fig1.load`), starts `fig1.py build` as a job (`POST /api/rebuild/fig1`, ~6 min,
-~1 GB) and redraws when it ends. `fig1/` is never packed (`layout.SECTIONS`),
-because it holds values derived from the patient data.
+**Figure 1 itself is not a step; its model frames are.** `fig1_model` computes
+the four frames that need only the simulation output (panels A and B, the model
+global and intra-host clocks) into `fig1_model/`, which is packed. Figure 1
+also reads patient data in `Data/RealWorldData/` that is not on the cluster and
+cannot be on git, so the studio builds `fig1/` here from `fig1_model/` and those
+files: opening Figure 1 with `fig1/` missing, or stale (its code, its input
+files or `fig1_model/` changed, `fig1.load`), starts `fig1.py build` as a job
+(`POST /api/rebuild/fig1`) and redraws when it ends. Without `fig1_model/` the
+build computes the frames from the simulation output, if it is here, and its
+log says which. `fig1/` is never packed (`layout.LOCAL`), because it holds
+values derived from the patient data; `layout.py pack` refuses a patient file
+in any section and any file in `fig1_model/` other than `fig1_model.FILES`.
 
 The pack job (`layout.py pack`) writes `Data_Export/figures/<name>_<stamp>/`:
-one `.tar.gz` per section (exploration, fig2..fig5), only
+one `.tar.gz` per section (exploration, fig2..fig5, fig1_model), only
 builds at the current hash, split into `_partNN` files of at most 1 GB that each
 unpack on their own, plus a manifest with checksums and the extract line. A
 missing `tx/` or `runs/` is a warning, a partial grid is a refusal (exit 3).

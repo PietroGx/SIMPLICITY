@@ -22,6 +22,7 @@ Created on Thu Jun 1 11:15:10 2023
 @author: pietro
 """
 import simplicity.phenotype.update    as pheno
+import simplicity.population_model    as pm
 import numpy as np
 import copy
 
@@ -410,7 +411,8 @@ def update_lineages(population, sub_coord_dicmap):
                                                                                         }
         if parent_lineage_name not in individual['IH_lineages']:
             individual['IH_lineages_trajectory'][parent_lineage_name]['ih_death'] = population.time
-            
+        pm.note_copies(individual, [parent_lineage_name, new_lineage_name], population.time)
+
     
         # a mutation renames one slot, which can add a distinct lineage
         population.refresh_unique_lineages(coord[0])
