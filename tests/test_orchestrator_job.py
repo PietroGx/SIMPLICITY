@@ -205,6 +205,15 @@ def test_launch():
               and f'tail -f Data/logs/pipeline/impact_long_shedders_orchestrator_#{stamp}.out' in out
               and 'scancel 4242' in out, out[-800:])
 
+    rc, out, calls = launch('--begin', '2026-12-05T04:00', '--stamp', 'test-orchestrator-job-9', '--yes')
+    ok = rc == 0 and len(calls) == 2
+    check('--begin: job 1 held until TIME, job 2 unchanged (afterok)',
+          ok and opts(calls[0]).get('--begin') == '2026-12-05T04:00' and '--begin' not in opts(calls[1])
+          and opts(calls[1]).get('--dependency') == 'afterok:4242'
+          and 'held until 2026-12-05T04:00' in out, out[-800:])
+    rc, out, calls = launch('--stamp', 'test-orchestrator-job-10', '--yes')
+    check('no --begin: no --begin passed', rc == 0 and calls and '--begin' not in opts(calls[0]), str(calls[:1]))
+
 
 def test_settings_keys():
     print('-- slurm.orchestrator_* --')

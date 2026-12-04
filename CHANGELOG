@@ -5,6 +5,18 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.28 — 2026-12-04 — pietro gerletti
+
+### Launcher: `--begin TIME` holds the orchestrator job until TIME
+
+The owner wants the two production reruns to start unattended (N3000 at 04:00,
+BIG_N10000 at 13:00 the next day). `--begin TIME` adds `sbatch --begin=TIME` to
+the orchestrator job only (any form sbatch accepts: `04:00`,
+`2026-12-05T13:00`, `now+2hours`); the prepare job already waits on it
+(afterok). The screen's jobs line and the final printout say "held until TIME".
+The checks still run at launch, and the job runs the checkout as it is when it
+starts: don't pull in between. tests/test_orchestrator_job.py checks both cases.
+
 ## Version 2.6.27 — 2026-12-04 — pietro gerletti
 
 ### Warm-up: the daily panel's seeds come from the build, not range(50)

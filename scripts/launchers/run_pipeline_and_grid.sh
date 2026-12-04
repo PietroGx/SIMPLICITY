@@ -71,6 +71,7 @@ STAMP=""
 STAMP_TYPED=0
 RESUME=0
 SMOKE=0
+BEGIN=""
 SEEDS_ALL=""
 CAL_SEEDS=""
 EXP_SEEDS=""
@@ -107,6 +108,8 @@ Usage: run_pipeline_and_grid.sh F [flags]       (or --settings F)
   --yes, -y             skip the confirmation prompt
   --verbose             print the full checks table, resolved settings and
                         stage commands on screen too (always in the log)
+  --begin TIME          start the orchestrator job no earlier than TIME
+                        (sbatch --begin: 04:00, 2026-12-05T13:00, now+2hours)
   --stamp S             names the experiment [now, YYYYMMDD-HHMM]; a stamp
                         whose run exists is resumed (see above)
   --seeds N             a short test: calibration, experiment, range-finder
@@ -161,6 +164,7 @@ while [ $# -gt 0 ]; do
         --yes|-y)           YES=1 ;;
         --check-only)       CHECK_ONLY=1 ;;
         --smoke)            SMOKE=1; typed "$1" ;;
+        --begin)            BEGIN="$2"; typed "$1" "$2"; shift ;;
         --verbose)          VERBOSE=1 ;;
         -h|--help)          usage; exit 0 ;;
         -*) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -449,7 +453,7 @@ PREP_OUT="$ROOT/Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_prepare_#$S
 JOB=(--chdir="$ROOT" --export="ALL,SIMPLICITY_ROOT=$ROOT" --open-mode=append)
 SB1=(sbatch --parsable "${QOS[@]}" --job-name="${JPFX}orchestrator_#$STAMP"
      --cpus-per-task="$ORCH_CPUS" --mem="$ORCH_MEM" --time="$ORCH_TIME"
-     --output="$ORCH_OUT" "${JOB[@]}"
+     --output="$ORCH_OUT" "${JOB[@]}" ${BEGIN:+--begin="$BEGIN"}
      scripts/launchers/orchestrator_job.sh --cancel-stamp "$STAMP" --)
 SB2=(sbatch --parsable "${QOS[@]}" --job-name="${JPFX}prepare_#$STAMP"
      --dependency=afterok:JOB1 --kill-on-invalid-dep=yes
@@ -515,7 +519,7 @@ SCREEN="$(
     fi
     printf '%-10s %s\n' slurm "$SLURM_MEM${SLURM_MEM_CAL2:+ (cal_2 $SLURM_MEM_CAL2)}${SLURM_TIME:+, time $SLURM_TIME}, qos ${SLURM_QOS:-none}"
     printf '%-10s %s\n' figures "$WANT builds, gate $GRID_SEEDS seeds, $([ "$NO_COMPRESS" -eq 1 ] && echo 'NO pack' || echo 'pack after')$([ "$DROP_SLURM_LOGS" -eq 1 ] && echo ', slurm logs DELETED')"
-    printf '%-10s %s\n' jobs "orchestrator $ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME; prepare after it (afterok)"
+    printf '%-10s %s\n' jobs "orchestrator $ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME${BEGIN:+, begins $BEGIN}; prepare after it (afterok)"
     [ "$RESUME" -eq 0 ] || printf '%-10s %s\n' RESUME "#$STAMP: completed simulations kept, the rest re-run"
     [ "${#TYPED[@]}" -eq 0 ] || printf '%-10s %s\n' overrides "${TYPED[*]}"
     printf '%-10s %s\n' checks "$npass passed$([ "$nwarn" -eq 0 ] || echo ", $nwarn warning(s) above")$([ "$fail" -eq 0 ] || echo ', FAILED above: nothing will launch')"
@@ -570,7 +574,7 @@ J2="${OUT2%%;*}"
 log_line "job 2 = $J2"
 
 echo
-echo "  orchestrator job $J1   stage 1$([ "$RESUME" -eq 0 ] || echo ", resuming #$STAMP")"
+echo "  orchestrator job $J1   stage 1${BEGIN:+, held until $BEGIN}$([ "$RESUME" -eq 0 ] || echo ", resuming #$STAMP")"
 echo "  prepare job      $J2   stage 2, starts only if $J1 succeeds"
 echo "  progress:  tail -f ${ORCH_OUT#$ROOT/}"
 echo "  full log:  tail -f $PIPE_LOG"
