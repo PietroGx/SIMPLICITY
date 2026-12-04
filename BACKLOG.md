@@ -51,15 +51,18 @@ it invalidates output produced before it.
   (since v2.6.10: the grid by (k, m_T) group, build metadata from the run's
   recorded settings, the suite, prepare.py, `run.py`) leave `_prev` as it was.
 
-- **Rebuild the studio grid at `467b1d5707e2`.** v2.6.10 moved it again
-  (compute.py: one task per (k, m_T) group, `--pairs`; meta from the run's
-  recorded settings; byte-identical builds otherwise) and moved the tx stamp
-  (export_transmissions.py), so the builds, `tx/` and every memo warmed from
-  them are redone by the same command below. The array is now 21 tasks; its
+- **Rebuild the studio grid at `c5502e4250cf`, the transmission table at
+  `260c776c895a`.** v2.6.16 moved both (compute.py and export_transmissions.py
+  put their checkout first on sys.path and read `codehash.ALIASES`; compute.py
+  says "simulations" for "runs"; export_transmissions.py writes `n_starting_infected` for `n_seeded`), as
+  v2.6.10 had (compute.py: one task per (k, m_T) group, `--pairs`; meta from
+  the run's recorded settings; byte-identical builds otherwise), so the
+  builds, `tx/` and every memo warmed from them are redone by the same command
+  below. The array is now 21 tasks; its
   `--time` (3 h) is unmeasured at N=10000: `run_precompute.sh --calibrate`
   first. Earlier: v2.5.16 (censored episodes),
-  v2.5.20 (the move to `figures_gui/`), v2.5.24 (`mt_seeded_fix`: seeded
-  infections are not transmissions), v2.5.25 (`prom_peak_fix`: the
+  v2.5.20 (the move to `figures_gui/`), v2.5.24 (`mt_seeded_fix`: the starting
+  infected are not transmissions), v2.5.25 (`prom_peak_fix`: the
   prominence bar is a fraction of each peak's own height) and v2.6.1 (the
   unused `keep_clades_by_transmission` deleted from `clustering.py`) all
   change the build hash, so no build on disk is readable. On the HPC:

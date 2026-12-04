@@ -141,7 +141,7 @@ def measure_seed(ssod, population_size, ratio):
     if traj.empty or ind.empty:
         return None
 
-    # Incidence: founders are seeded directly rather than infected by
+    # Incidence: the starting infected (parent = root) are not infected by
     # anyone, so counting them would dilute the acquisition share we want.
     infected_ind = ind[ind["t_infection"].notna()]
     recruited = infected_ind[infected_ind["parent"].astype(str) != "root"]

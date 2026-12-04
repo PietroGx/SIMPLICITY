@@ -2,9 +2,10 @@
 
 Two rules hold everywhere in this file.
 
-1. The run is the independent unit. Every interval is a bootstrap over RUNS,
-   never over clades. A percentage is formed inside a run and then averaged
-   across runs, so a run with 3000 clades does not outvote one with 300.
+1. The simulation is the independent unit. Every interval is a bootstrap over
+   SIMULATIONS, never over clades. A percentage is formed inside a simulation and
+   then averaged across simulations, so a simulation with 3000 clades does not
+   outvote one with 300.
 
 2. Scenarios are never pooled. The five scenarios are a designed pair of
    contrasts -- SOT against HIV_low holds prevalence and moves duration,
@@ -76,18 +77,18 @@ _CONSTS = ("NBOOT", "SEED", "SCEN_ORDER", "CELLS")
 # Display text, attached by _served on every answer and never memoised or
 # keyed: rewording a note neither discards a cache nor is hidden by one.
 NOTES = {
-    "p1": "fractions are of the run's clades as defined; the founding clade "
+    "p1": "fractions are of the simulation's clades as defined; the founding clade "
           "is the `wt` class, so the classes sum to 1",
     "p1h": "hosts: long shedders among infected individuals, whole "
-           "simulation; burden: shares of each simulation's burden",
+           "simulation; frequency AUC: shares of each simulation's frequency AUC",
     "p2": "the starting infected have no transmitter and are excluded; "
-          "they are counted separately per run",
+          "they are counted separately per simulation",
     "p3": "rise and latency have different denominators: a clade already "
           "rising at the burn-in day keeps its rise time and loses its "
-          "latency. The counts are of CLADES, over the runs that produced a "
+          "latency. The counts are of CLADES, over the simulations that produced a "
           "rise, and they reconcile: n_with_rise = n_with_latency + "
           "n_truncated + n_latency_before_start. The intervals bootstrap over "
-          "RUNS, so their n is a run count, not a clade count.",
+          "SIMULATIONS, so their n is a simulation count, not a clade count.",
     "across": lambda o: (
         "each m_T value is its own clade build, because rule B makes m_T part "
         "of designation" + (f" -- {len(o['values_missing'])} of "
@@ -141,7 +142,8 @@ def scoped_hash(tag):
 def tx_code_hash():
     """What the transmission exporter hashes to RIGHT NOW, so a table stamped by
     older code shows up as such instead of being trusted silently."""
-    return ch.files_hash([os.path.join(compute.ROOT, "figures_gui", "export_transmissions.py")])
+    return ch.published("tx", ch.files_hash([os.path.join(compute.ROOT, "figures_gui",
+                                                           "export_transmissions.py")]))
 
 
 def tx_stamp(store):
@@ -221,7 +223,7 @@ def clean_params(q):
         if not 0.0 <= d[n] <= 1.0:
             raise ValueError(f"{n} out of range")
     if not 0.0 <= d["mt"] <= 1.0:
-        raise ValueError("m_T is a fraction of the run's own transmissions")
+        raise ValueError("m_T is a fraction of the simulation's own transmissions")
     if not 1.0 <= d["win"] <= 120.0:
         raise ValueError("smoothing window out of range")
     if d["lo"] >= d["hi"]:
@@ -270,7 +272,7 @@ def _load_builds(store, p):
 
 
 def _boot(vals, lo=2.5, hi=97.5):
-    """Percentile bootstrap over runs. Returns None below 3 runs: with one or
+    """Percentile bootstrap over simulations. Returns None below 3 simulations: with one or
     two there is no interval to quote, and quoting one would invent precision."""
     v = np.asarray([x for x in vals if x is not None and np.isfinite(x)], float)
     if len(v) < 3:
@@ -288,7 +290,7 @@ def classes_for(k):
     `wt` is the founding clade, which has no defining mutations, and `other`
     holds clades whose defining-mutation count is not k -- the segment can
     overshoot, so a handful carry 8 at k=7. Neither is dropped; together with
-    0..k they account for every clade, so the classes sum to 100% of a run."""
+    0..k they account for every clade, so the classes sum to 100% of a simulation."""
     return [str(j) for j in range(k + 1)] + ["other", "wt"]
 
 
@@ -301,7 +303,7 @@ def class_of(c, k):
 
 
 def panel1(store, p, mt, burnin):
-    """Composition class against burden.
+    """Composition class against frequency AUC.
 
     Classes are "j long of 7" for j = 0..7, plus `wt` for the founding clade,
     which has zero defining mutations -- its long-born ratio is 0/0 and
@@ -320,8 +322,8 @@ def panel1(store, p, mt, burnin):
         for r in runs:
             ks = cl.keep_designated_clades(r["clades"])
             tb = sum(c[bkey] for c in ks)
-            # no burden in the window (the run never reaches the burn-in): out
-            # of every share, so %burden and %clades average the same runs
+            # no frequency AUC in the window (the simulation never reaches the burn-in):
+            # out of every share, so %AUC and %clades average the same simulations
             if not ks or tb <= 0:
                 continue
             tn = len(ks)
@@ -350,8 +352,8 @@ def panel1(store, p, mt, burnin):
 def panel1_clades(store, p, burnin):
     """One point per designated clade: x the share of its defining mutations
     that arose in a long shedder (nlong/ndef), y its share of its simulation's
-    burden. The founding clade has no defining mutations, so x is 0/0; it is
-    reported apart, as its burden share per run, never placed on the x axis."""
+    frequency AUC. The founding clade has no defining mutations, so x is 0/0; it is
+    reported apart, as its frequency-AUC share per simulation, never placed on the x axis."""
     idx, data = _load_builds(store, p)
     bkey = "burden" if burnin else "burden_all"
     out = {}
@@ -378,11 +380,11 @@ def panel1_clades(store, p, burnin):
 
 def panel1_hosts(store, p, burnin):
     """Share of hosts that are long shedders against share of burden by clade
-    origin, per run, then bootstrapped over runs. Origin is x = nlong/ndef:
+    origin, per simulation, then bootstrapped over simulations. Origin is x = nlong/ndef:
     founding (no definers), standard (x = 0), mostly_std (0 < x <= 1/2),
     mostly_long (1/2 < x < 1), only_long (x = 1). Hosts are n_long / n_infected from the transmission table.
     Infections split the same way by `ntx` -- every transmission event carrying
-    one of the clade's lineages, the seeded infections excluded since v2.5.24
+    one of the clade's lineages, the starting infected excluded since v2.5.24
     (clustering.transmitted_lineages) -- or by `ntx_post`, those on or after
     the burn-in day, when the build has it (pending patch) and the burn-in is
     excluded."""
@@ -492,7 +494,7 @@ def panel2(store, burnin):
                 inten["long"].append(lrow / r["n_long"])
             if r["n_standard"]:
                 inten["standard"].append((tot["sl"] + tot["ss"]) / r["n_standard"])
-            # mean per-day curve across runs, on a common 0..nd axis
+            # mean per-day curve across simulations, on a common 0..nd axis
             cur = np.vstack([ser[c] for c in CELLS])
             if acc is None:
                 acc = np.zeros((4, nd))
@@ -518,9 +520,9 @@ def panel2(store, burnin):
 
 
 def _jump_summary(hists, means):
-    """fig3 row 3's violin data: per-run counts by jump, pooled over runs, with
-    np.percentile's quartiles of the pooled events and the per-run mean
-    bootstrapped over runs."""
+    """fig3 row 3's violin data: per-simulation counts by jump, pooled over
+    simulations, with np.percentile's quartiles of the pooled events and the
+    per-simulation mean bootstrapped over simulations."""
     D = max((len(h) for h in hists), default=0)
     hist = np.zeros(D, np.int64)
     for h in hists:
@@ -605,12 +607,12 @@ def panel3(store, p, mt, mf=0.0):
             ks = {c["c"]: c for c in cl.keep_designated_clades(r["clades"])}
             emg = emergence_of(r, ks, mf)
             rr, ll = [], []
-            # per class, WITHIN this run: the run is the independent unit, so a
-            # class's value is its mean over this run's clades and the interval
-            # bootstraps those. Pooling clades across runs instead treated 329
-            # clades as 329 independent draws against 50 runs, narrowing the
-            # band by about 2.6x and letting a run with many clades outvote one
-            # with few.
+            # per class, WITHIN this simulation: the simulation is the independent
+            # unit, so a class's value is its mean over this simulation's clades and
+            # the interval bootstraps those. Pooling clades across simulations instead
+            # treated 329 clades as 329 independent draws against 50 simulations,
+            # narrowing the band by about 2.6x and letting a simulation with many
+            # clades outvote one with few.
             rr_cls, ll_cls = {}, {}
             ntr = nbef = 0
             for ci, e in emg.items():
@@ -636,10 +638,10 @@ def panel3(store, p, mt, mf=0.0):
             if rr:
                 rise.append(float(np.mean(rr)))
                 nrise.append(len(rr))
-                # the three counts over the SAME runs as `runs`, so they
+                # the three counts over the SAME simulations as `runs`, so they
                 # reconcile: n_with_rise = n_with_latency + n_truncated +
                 # n_latency_before_start. ntrunc used to be appended for every
-                # run, including runs contributing to neither estimate, which
+                # simulation, including simulations contributing to neither estimate, which
                 # made HIV_high's counts sum past its own total.
                 ntrunc.append(ntr)
                 nbefore.append(nbef)
@@ -704,7 +706,7 @@ def panel(store, q):
     which = q.get("n", "1")
     mt = float(q.get("mt", compute.DEFAULTS["mt"]))
     if not 0.0 <= mt <= 1.0:
-        raise ValueError("m_T is a fraction of the run's transmissions")
+        raise ValueError("m_T is a fraction of the simulation's transmissions")
     burnin = str(q.get("burnin", "1")) not in ("0", "false", "")
     mf = read_mf(q)
     if which == "3b":
@@ -783,7 +785,7 @@ def _tx_runs(store, sc):
 
 
 def run_index(store):
-    """Which runs the per-seed export holds, and each one's burn-in day.
+    """Which simulations the per-seed export holds, and each one's burn-in day.
 
     The burn-in comes from this index rather than being re-derived, because the
     exporter took it from `fig2_preprocess_data.phi_day` -- the same function
@@ -815,7 +817,7 @@ def run_index(store):
 
 
 def run_file(store, q):
-    """One run's packed arrays, with its burn-in day attached.
+    """One simulation's packed arrays, with its burn-in day attached.
 
     The arrays are passed through untouched: the browser decodes them and
     rebuilds clade membership from `starts`, which is the clustering's own
@@ -827,7 +829,7 @@ def run_file(store, q):
     ri = run_index(store)
     runs = ri["scenarios"].get(scen) or []
     if not runs:
-        raise FileNotFoundError(f"no exported runs for {scen}")
+        raise FileNotFoundError(f"no exported simulations for {scen}")
     i = int(q.get("seed", 0))
     if not 0 <= i < len(runs):
         raise ValueError(f"seed index {i} outside 0..{len(runs) - 1} for {scen}")
@@ -918,8 +920,8 @@ def across_the_set(store, p):
 
 
 def _median_per_value(series, values=None):
-    """The median across runs at each m_T value, for the bold line the artifact drew
-    over the faint per-seed ones. Median over RUNS, never over clades."""
+    """The median across simulations at each m_T value, for the bold line the artifact drew
+    over the faint per-seed ones. Median over SIMULATIONS, never over clades."""
     if not series:
         return []
     out = []
@@ -961,9 +963,9 @@ EXP_NAME = compute.EXP_NAME
 
 
 def _daily_series(store, k, scen, seed, mt):
-    """One run's per-clade DAILY trajectories, memoised.
+    """One simulation's per-clade DAILY trajectories, memoised.
 
-    Keyed on only what the clustering depends on -- k, the run, m_T -- so moving
+    Keyed on only what the clustering depends on -- k, the simulation, m_T -- so moving
     the smoothing window or the prominence bar does not re-cluster. The whole
     record is served and the caller slices it, which is why `window` is not in
     the key.
@@ -985,7 +987,7 @@ def _daily_series(store, k, scen, seed, mt):
 
 
 def run_daily(store, q):
-    """One run's per-clade daily trajectories AND its episodes, for the Sweep
+    """One simulation's per-clade daily trajectories AND its episodes, for the Sweep
     time tab.
 
     Two things used to go wrong here. The tab drew its episodes from runs/,
@@ -1073,12 +1075,12 @@ def run_daily(store, q):
 
 
 def build_run(store, q):
-    """The clade build's own record for ONE run: its clades and its episodes,
+    """The clade build's own record for ONE simulation: its clades and its episodes,
     exactly as the pass wrote them.
 
     Added for figures_gui/check_episodes.js, which pins the browser's episode
     detection to compute.py's. Every other endpoint aggregates, so there was no
-    way to compare the two implementations run by run -- and an aggregate can
+    way to compare the two implementations simulation by simulation -- and an aggregate can
     agree while the per-clade numbers do not.
     """
     p = clean_params(q)

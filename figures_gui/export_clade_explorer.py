@@ -113,7 +113,7 @@ def _export_seed(job):
     # Clade size in lineages counts intra-host diversification; long shedders
     # produce that by construction. The epidemiological size is how many
     # individuals carry the clade, so ship it alongside. Transmission events
-    # only, as the build counts them: the seeded hosts had no transmitter.
+    # only, as the build counts them: the starting infected had no transmitter.
     try:
         ind = om.read_individuals_data(ssod)
         per = cl.transmitted_lineages(ind).value_counts()

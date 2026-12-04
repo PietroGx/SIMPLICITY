@@ -1,6 +1,6 @@
 """Figure 1 for the studio, read back off the pipeline's own axes.
 
-    python figures_gui/fig1.py build --stamp 2 [--exp-name NAME] --store <experiment root>
+    python -I figures_gui/fig1.py build --stamp 2 [--exp-name NAME] --store <experiment root>
 
 Runs figures_gui/prep/fig1_save.build_figure_1 with savefig suppressed and
 records what each fig1_plots painter was handed and drew: the frames, the axis
@@ -20,7 +20,7 @@ import argparse, contextlib, hashlib, io, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 NP = os.path.join(HERE, "prep")
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, NP, ROOT]   # this checkout's simplicity/
 from codehash import files_hash
 
 SOURCES = [os.path.abspath(__file__)] + [os.path.join(NP, f) for f in (
@@ -58,8 +58,8 @@ def load(store):
     fj, ij = os.path.join(d, "fig1.json"), os.path.join(d, "index.json")
     for p in (fj, ij):
         if not os.path.isfile(p):
-            raise FileNotFoundError(f"{p} -- build it with python figures_gui/fig1.py "
-                                    f"build --stamp N --store {store}")
+            raise FileNotFoundError(f"{p} -- build it with python -I figures_gui/fig1.py "
+                                    f"build --stamp <stamp> [--exp-name NAME] --store {store}")
     with open(fj) as fh:
         out = json.load(fh)
     with open(ij) as fh:
@@ -82,7 +82,6 @@ def _run_pipeline(stamp, exp_name):
     """build_figure_1 as fig1_save runs it, every painter call recorded."""
     import matplotlib
     matplotlib.use("Agg")
-    sys.path.insert(0, NP)
     import matplotlib.pyplot as plt
     import fig1_save
     import fig1_plots as plots

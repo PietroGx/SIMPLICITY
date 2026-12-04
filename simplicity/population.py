@@ -446,7 +446,7 @@ class Population:
 
     @property
     def cumulative_infections(self):
-        # hosts ever infected, seeds included: no host is infected twice
+        # hosts ever infected, the starting infected included: no host is infected twice
         return self.infected + self.diagnosed + self.recovered
 
     def update_time(self,time):

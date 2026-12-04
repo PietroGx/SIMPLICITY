@@ -485,7 +485,7 @@ def main():
     wall = None
 
     # Initial infected is held at production's absolute value, not scaled with
-    # the population: the seeding stays what it is and the population size is
+    # the population: the starting infected stay what they are and the population size is
     # the only thing that moves.
     pop = args.population_size
     i0 = (args.i0 if args.i0 is not None

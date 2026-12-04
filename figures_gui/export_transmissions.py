@@ -2,13 +2,13 @@
 
 A transmission event is one infection: a transmitter, a recipient, a day and
 the lineage passed on. Counted into a 2x2 table on the host type of the
-transmitter and of the recipient, per day, per run.
+transmitter and of the recipient, per day, per simulation.
 
 The table is assembled TWICE from independent records -- once from each
 individual's `parent` (who infected me) and once from each individual's
 `new_infections` list (who I infected) -- and the two must agree exactly. They
 are the same events seen from opposite ends, so a divergence is a finding about
-the run data, not a rounding detail.
+the simulation output, not a rounding detail.
 
 Also records, per transmission, the number of distinct genome positions
 between the lineage the transmitter was infected with and the one it passed on
@@ -26,8 +26,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'figures_gui', 'prep'))
-sys.path.insert(0, os.path.join(ROOT, 'figures_gui'))
+sys.path[:0] = [os.path.join(ROOT, 'figures_gui'), os.path.join(ROOT, 'figures_gui', 'prep'), ROOT]   # this checkout's simplicity/
 import codehash as ch
 
 import simplicity.dir_manager as dm
@@ -44,7 +43,7 @@ JUMP_TYPES = ("long_shedder", "standard")  # individuals_data `type`, as fig3 fi
 def code_hash():
     """Stamped into index.json so a table built by older code is visible as
     such rather than silently trusted. AST, not bytes (codehash.py)."""
-    return ch.files_hash([os.path.abspath(__file__)])
+    return ch.published("tx", ch.files_hash([os.path.abspath(__file__)]))
 
 
 def _b64(a):
@@ -80,11 +79,11 @@ def _one(job):
         return ("l" if tx_long else "s") + ("l" if rx_long else "s")
 
     # route A: the recipient's own record of who infected it
-    seeded = 0
+    starting = 0
     for j in range(len(ind)):
         p = par[j]
         if p == "root" or p not in pos:
-            seeded += 1
+            starting += 1
             continue
         d = int(np.floor(tinf[j]))
         if 0 <= d < nd:
@@ -133,8 +132,8 @@ def _one(job):
         return scenario, seed, None, f"routes disagree on {bad}: events differing {gap}"
 
     tot = int(sum(A[c].sum() for c in CELLS))
-    if tot + seeded != len(ind):
-        return scenario, seed, None, f"events {tot} + seeded {seeded} != infected {len(ind)}"
+    if tot + starting != len(ind):
+        return scenario, seed, None, f"events {tot} + starting infected {starting} != infected {len(ind)}"
     mx = max(int(A[c].max()) for c in CELLS)
     if mx > 65534:
         return scenario, seed, None, f"daily count {mx} overflows uint16"
@@ -142,7 +141,7 @@ def _one(job):
     rec = dict(seed=seed, phi=None if phi is None else round(phi, 2),
                end=round(end, 2), n_days=nd,
                n_infected=int(len(ind)), n_long=int(lg.sum()),
-               n_standard=int((~lg).sum()), n_seeded=seeded, n_events=tot,
+               n_standard=int((~lg).sum()), n_starting_infected=starting, n_events=tot,
                **{c: _b64(A[c].astype(np.uint16)) for c in CELLS},
                jumps=jumps)
     return scenario, seed, rec, None
@@ -162,7 +161,7 @@ def main():
     for sc in [s for s in SCEN_ORDER if s in present]:
         for s in dm.get_seeded_simulation_output_dirs(one_sod(a.exp_name, sc, a.exp_num))[:a.seeds]:
             jobs.append((sc, s))
-    print(f"[tx] {len(jobs)} runs", flush=True)
+    print(f"[tx] {len(jobs)} simulations", flush=True)
 
     os.makedirs(a.out, exist_ok=True)
     per_scen, failed = {}, []
@@ -192,18 +191,18 @@ def main():
     with open(os.path.join(a.out, "index.json"), "w") as fh:
         json.dump(idx, fh, indent=1)
 
-    print(f"\n[tx] wrote {sum(len(v) for v in per_scen.values())} runs to {a.out}")
+    print(f"\n[tx] wrote {sum(len(v) for v in per_scen.values())} simulations to {a.out}")
     for s in idx["scenarios"]:
         rs = per_scen[s]
         ev = sum(r["n_events"] for r in rs)
-        print(f"  {s:12s} {len(rs):3d} runs  {ev:9,d} events  "
-              f"{sum(r['n_seeded'] for r in rs):5,d} seeded")
+        print(f"  {s:12s} {len(rs):3d} simulations  {ev:9,d} events  "
+              f"{sum(r['n_starting_infected'] for r in rs):5,d} starting infected")
     if failed:
         print(f"\n[tx] {len(failed)} FAILED")
         for s, d, w in failed[:10]:
             print(f"  {s} {d}: {w}")
     else:
-        print("\n[tx] both routes agree on every run, every cell, every day")
+        print("\n[tx] both routes agree on every simulation, every cell, every day")
 
 
 if __name__ == "__main__":

@@ -60,10 +60,10 @@ def local_steps(a, p):
     env_ident = ["--stamp", p["stamp"], "--exp-name", p["name"], "--seeds", str(a.seeds)]
     grid = ([PY, "-I", gui("sweep.py"), "--store", a.store, "--out", p["cache"], "--stamp", p["stamp"]]
             + ident if a.all_builds
-            else [PY, "-I", gui("run.py"), gui("compute.py"), "--exp-num", p["stamp"], "--out", p["cache"]] + ident)
+            else [PY, "-I", gui("compute.py"), "--exp-num", p["stamp"], "--out", p["cache"]] + ident)
     return {
         "check": ["bash", gui("run_precompute.sh"), "--check-only"] + env_ident,
-        "tx": [PY, "-I", gui("run.py"), gui("export_transmissions.py"), "--exp-num", p["stamp"],
+        "tx": [PY, "-I", gui("export_transmissions.py"), "--exp-num", p["stamp"],
                "--out", os.path.join(p["store"], "tx")] + ident,
         "runs": [PY, "-I", gui("export_clade_explorer.py"), "--stamp", p["stamp"],
                  "--out", os.path.join(p["store"], "runs")] + ident,

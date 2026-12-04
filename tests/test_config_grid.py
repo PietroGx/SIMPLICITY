@@ -13,9 +13,9 @@ the other:
                        At R = 1.10, N = 1000 this took all of them.
 
 A third constraint appeared once N rose: phi = (diagnosed + recovered)/N has to
-reach 1 before the burn-in opens, and at N = 5000 seeded with 50 it was not
+reach 1 before the burn-in opens, and at N = 5000 with 50 starting infected it was not
 reaching 1 until day 450-900 of 1095, leaving almost nothing to measure. More
-hosts to expose, from the same seed.
+hosts to expose, from the same starting infected.
 
 So a configuration has to clear three bars at once, and this sweeps the grid to
 find where that is, reusing run #3's frozen table unchanged under the

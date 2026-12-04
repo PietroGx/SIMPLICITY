@@ -56,7 +56,6 @@ if os.path.isdir(os.path.join(ROOT, "Data", "figures_studio")):
 if layout.legacy_stores(BASE_STORE):
     sys.exit("Data/figures holds the pre-v2.5.21 layout: python -I figures_gui/layout.py migrate --apply")
 PY = sys.executable
-RUN = os.path.join(HERE, "run.py")     # this checkout's simplicity/ for a hashed script
 
 
 # ------------------------------------------------------------------ experiments
@@ -696,7 +695,7 @@ class H(SimpleHTTPRequestHandler):
     def _job(self, which, body, e):
         if which == "clades":
             p = panels.clean_params(body)
-            argv = [PY, "-I", RUN, os.path.join(HERE, "compute.py"),
+            argv = [PY, "-I", os.path.join(HERE, "compute.py"),
                     "--exp-num", e.stamp, "--exp-name", e.name,
                     "--out", os.path.join(e.store, "cache"),
                     "--procs", str(int(body.get("procs", 2))),
@@ -708,11 +707,11 @@ class H(SimpleHTTPRequestHandler):
             name = f"clade build {compute.params_key(p)} [{e.name} #{e.stamp}]"
         elif which == "fig1":
             # here, never on the cluster: it reads patient data (fig1.INPUTS)
-            argv = [PY, "-I", RUN, os.path.join(HERE, "fig1.py"), "build", "--stamp", e.stamp,
+            argv = [PY, "-I", os.path.join(HERE, "fig1.py"), "build", "--stamp", e.stamp,
                     "--exp-name", e.name, "--store", layout.root_of(e.store)]
             name = f"Figure 1 [{e.name} #{e.stamp}]"
         else:
-            argv = [PY, "-I", RUN, os.path.join(HERE, "export_transmissions.py"),
+            argv = [PY, "-I", os.path.join(HERE, "export_transmissions.py"),
                     "--exp-num", e.stamp, "--exp-name", e.name,
                     "--out", os.path.join(e.store, "tx"),
                     "--procs", str(int(body.get("procs", 2)))]

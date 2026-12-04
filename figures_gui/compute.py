@@ -1,13 +1,13 @@
 """The clade pass for the figure-2 studio: clades, composition, burden and
 episodes at one clustering threshold, at DAILY resolution.
 
-One run of this writes one CLADE BUILD: a directory under `cache/`, named for
+One call of this writes one CLADE BUILD: a directory under `cache/`, named for
 its parameters and a hash of the code that produced it. With --pairs it writes
 one build per (smoothing window, prominence) pair from a single clustering of
-each run, since only the episodes depend on those two; sweep.py runs the grid
+each simulation, since only the episodes depend on those two; sweep.py runs the grid
 that way, one (k, m_T) group per call.
 
-Why this reads the raw run output rather than the clade-explorer export: that
+Why this reads the raw simulation output rather than the clade-explorer export: that
 export downsamples to 120 time points, about 9 days apart. Episode rise times
 land at 30-39 days, so on that axis a whole rise is 3-4 samples and every
 crossing day is quantised to ~9 days. Episodes need the daily record.
@@ -28,8 +28,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'figures_gui', 'prep'))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, 'figures_gui'), os.path.join(ROOT, 'figures_gui', 'prep'), ROOT]   # this checkout's simplicity/
 import codehash as ch
 
 import simplicity.dir_manager as dm
@@ -72,15 +71,15 @@ def code_hash():
     reformat is not a change to what a clade is, and hashing the bytes made one
     cost 168 builds and an HPC array resubmit.
     """
-    return ch.files_hash([os.path.abspath(__file__), os.path.abspath(cl.__file__),
-                          os.path.abspath(cp.__file__)])
+    return ch.published("build", ch.files_hash([os.path.abspath(__file__), os.path.abspath(cl.__file__),
+                                                os.path.abspath(cp.__file__)]))
 
 
 def params_key(p):
     """The build's directory name.
 
     m_T is in here because rule B designation uses it: a lineage founds a clade
-    only if its subtree carries at least m_T of the run's transmissions, so
+    only if its subtree carries at least m_T of the simulation's transmissions, so
     moving m_T moves the PARTITION and cannot be applied over an existing
     build. It was a read parameter until v2.5.5, when designation changed from
     divergence-alone-then-drop to rule B.
@@ -97,7 +96,7 @@ def params_key(p):
 
 
 def run_context(ssod, k, window, mt=0.0):
-    """Everything one run needs before the per-clade loop, on the DAILY record.
+    """Everything one simulation needs before the per-clade loop, on the DAILY record.
 
     `_one` and `run_daily` both start here, because the episode numbers only
     agree while both measure on the same axis. That axis is the daily
@@ -107,7 +106,7 @@ def run_context(ssod, k, window, mt=0.0):
 
     Clades are designated under RULE B: a lineage founds a clade when it has
     diverged >= k mutations from its clade root AND its subtree carries at
-    least `mt` -- a FRACTION, 0.01 for one percent -- of the run's own
+    least `mt` -- a FRACTION, 0.01 for one percent -- of the simulation's own
     transmission events. `mt` = 0 falls
     back to divergence alone.
 
@@ -236,7 +235,7 @@ def ssod_for(scenario, seed, exp_num=1, exp_name=EXP_NAME):
 
 
 def run_daily(ssod, p, mt=None, max_clades=MAX_DAILY_CLADES):
-    """Per-clade DAILY trajectories for one run, on the axis the panels use.
+    """Per-clade DAILY trajectories for one simulation, on the axis the panels use.
 
     The browser used to measure episodes on runs/, the clade-explorer export,
     which samples 120 time points about 9.2 days apart -- so a 30-day rise was
@@ -250,11 +249,11 @@ def run_daily(ssod, p, mt=None, max_clades=MAX_DAILY_CLADES):
 
     Only the clades rule B keeps at `mt` are packed, because those are the ones
     the tab draws, and `max_clades` caps the payload at the largest of them.
-    Plain JSON numbers, not a packed buffer: this is one run over loopback, and
+    Plain JSON numbers, not a packed buffer: this is one simulation over loopback, and
     a second packing path is a second thing to keep in step. They are NOT
     rounded: an episode starts at the local minimum directly before its peak,
     and rounding to 5 decimals reshaped those minima -- measured over 133
-    clades in 15 runs, one of them (HIV_high seed 0 Clade_0.366.5.11) moved
+    clades in 15 simulations, one of them (HIV_high seed 0 Clade_0.366.5.11) moved
     from a 35-day rise to a 106-day one. The median was unaffected at 34.0 d,
     so this is a knife edge rather than a bias, and BACKLOG carries it as a
     question about the episode-start definition.
@@ -301,7 +300,7 @@ def run_daily(ssod, p, mt=None, max_clades=MAX_DAILY_CLADES):
 
 
 def _one(job):
-    """One run's record for every (win, prom) in `pairs`, from one clustering:
+    """One simulation's record for every (win, prom) in `pairs`, from one clustering:
     only the episodes depend on win and prom."""
     scenario, ssod, p, pairs = job
     seed = os.path.basename(ssod)
@@ -443,10 +442,10 @@ def main():
     for sc in [s for s in SCEN_ORDER if s in present and s in want]:
         for s in dm.get_seeded_simulation_output_dirs(one_sod(a.exp_name, sc, a.exp_num))[:a.seeds]:
             jobs.append((sc, s, p, pairs))
-    print(f"[clades] {len(jobs)} runs at {len(pairs)} build(s): "
+    print(f"[clades] {len(jobs)} simulations at {len(pairs)} build(s): "
           + ", ".join(keys.values()), flush=True)
 
-    # a scenario's files are written as soon as its last run returns, so only
+    # a scenario's files are written as soon as its last simulation returns, so only
     # the scenarios in flight are held, each once per build
     left = {}
     for sc, *_ in jobs:
@@ -484,10 +483,10 @@ def main():
         with open(os.path.join(outdir, "index.json"), "w") as fh:
             json.dump(idx, fh, indent=1)
 
-        print(f"\n[clades] {sum(counts.values())} runs -> {outdir}")
+        print(f"\n[clades] {sum(counts.values())} simulations -> {outdir}")
         for s in idx["scenarios"]:
             n, nc, ne, oc, oe = tally[wp][s]
-            print(f"  {s:12s} {n:3d} runs  {nc:7,d} groups  {ne:7,d} episodes"
+            print(f"  {s:12s} {n:3d} simulations  {nc:7,d} groups  {ne:7,d} episodes"
                   f"   designated: {oc:5,d} clades  {oe:5,d} episodes"
                   f"  {oe/max(oc,1):.2f} per clade")
     if failed:
@@ -497,7 +496,7 @@ def main():
 
 
 def _tally(rs):
-    """(runs, groups, episodes, designated clades, their episodes) for the log."""
+    """(simulations, groups, episodes, designated clades, their episodes) for the log."""
     nc = sum(len(r["clades"]) for r in rs)
     ne = sum(len(r["episodes"]) for r in rs)
     # clades as DESIGNATED: rule B already applied the support term during

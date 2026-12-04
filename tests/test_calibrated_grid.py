@@ -469,7 +469,7 @@ def main():
     rule('=')
     print(f'cells        : {len(cells)}  '
           f'({len(args.populations)} populations x '
-          f'{len(args.i0_fractions)} seedings x {len(args.r_values)} R)')
+          f'{len(args.i0_fractions)} starting-infected fractions x {len(args.r_values)} R)')
     print(f'per cell     : cal_1 + cal_2 + production, ~{per_cell} tasks')
     print(f'total        : ~{per_cell * len(cells)} tasks')
     print(f'R_long       : set equal to R in every cell')

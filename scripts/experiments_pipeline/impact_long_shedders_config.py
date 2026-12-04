@@ -81,10 +81,10 @@ def derive_tau_3_long(scenario, sp):
 # =============================================================================
 # Stated once, in the settings file, and read by both CAL1_ISOLATED_FIXED_PARAMS
 # and USER_FIXED_PARAMS. Until v2.4.112 each spelled its own population and
-# seeding, which is how the grid came to override all three dicts by name
+# starting infected, which is how the grid came to override all three dicts by name
 # (tests/cellconfig/sitecustomize.py:45) instead of changing one number.
 #
-# Measured over 50 runs of cell #118 (N=3000, I0=90, R=1.05):
+# Measured over 50 simulations of cell #118 (N=3000, I0=90, R=1.05):
 #
 #   phi=1 at a median of day 284      window 817 d      48/50 reach 1095 d
 #   0 saturated      0 that never reach phi=1      NSR_std 113.1e-6
@@ -97,7 +97,7 @@ def derive_tau_3_long(scenario, sp):
 # RESERVOIR_PER_CAPITA x N (simplicity/population.py), 300000 here.
 POPULATION_SIZE = SETTINGS["population"]["population_size"]
 INFECTED_AT_START = SETTINGS["population"]["infected_individuals_at_start"]
-# cal_1 may seed its own number of infections; null keeps the population's
+# cal_1 may set its own number of starting infected; null keeps the population's
 CAL1_INFECTED_AT_START = (SETTINGS["cal_1"]["infected_individuals_at_start"]
                           or INFECTED_AT_START)
 R_STANDARD = SETTINGS["population"]["R"]
@@ -327,7 +327,8 @@ CAL1_ISOLATED_FIXED_PARAMS = {
     # the rates frozen for cell #118 were calibrated at 3000/90, and the two
     # dicts have to move together or cal_1 fits a different population than
     # the one the grid measured. cal_1.infected_individuals_at_start can now
-    # set cal_1's seeding apart; left null it is the population's.
+    # set cal_1's number of starting infected apart; left null it is the
+    # population's.
     "population_size": POPULATION_SIZE,
     "infected_individuals_at_start": CAL1_INFECTED_AT_START,
     "sequence_long_shedders": True,

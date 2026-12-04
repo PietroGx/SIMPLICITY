@@ -59,13 +59,13 @@ async function render_compute(main){
        the button rebuilt a different build than the one the page was reading. */
     const body = {procs: 2};
     for (const n of BUILD_SETTINGS) body[n] = settings[n];
-    const r = await post("/api/rebuild/clades", body);
+    const r = await apiPost("/api/rebuild/clades", body);
     if (r.error || r.started === false) alert(r.error || r.msg);
     apiInvalidate();
     renderTab(tabById("compute"));
   };
   document.getElementById("btx").onclick = async () => {
-    const r = await post("/api/rebuild/transmissions", {procs:2});
+    const r = await apiPost("/api/rebuild/transmissions", {procs:2});
     if (r.error || r.started === false) alert(r.error || r.msg);
     apiInvalidate();
     renderTab(tabById("compute"));

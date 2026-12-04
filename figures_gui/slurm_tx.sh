@@ -34,6 +34,6 @@ PATHS=$(python -I figures_gui/sweep.py --print-paths --store "$STORE" \
 read -r EXP_NAME STAMP _REL EXP_STORE _CACHE EXP_ROOT <<<"$PATHS"
 
 echo "fig2 tx: $EXP_NAME #$STAMP -> $EXP_STORE/tx"
-python -I figures_gui/run.py figures_gui/export_transmissions.py --exp-num "$STAMP" \
+python -I figures_gui/export_transmissions.py --exp-num "$STAMP" \
     --exp-name "$EXP_NAME" --seeds "$SEEDS" \
     --procs "${SLURM_CPUS_PER_TASK:-4}" --out "$EXP_STORE/tx"

@@ -43,6 +43,19 @@ def _strip_docstrings(tree):
     return tree
 
 
+# Computed digest -> the value already published, for the build hash
+# (compute.code_hash) and the transmission table's code hash
+# (export_transmissions.code_hash, panels.tx_code_hash). Add an entry only for
+# a change shown byte-identical on a fixture, the proof recorded in CHANGELOG.
+# No hash reads this file, so an entry moves nothing else.
+ALIASES = {"build": {}, "tx": {}}
+
+
+def published(kind, h):
+    """`h` as published: its alias in ALIASES[kind], else itself."""
+    return ALIASES[kind].get(h, h)
+
+
 _digests = {}
 
 

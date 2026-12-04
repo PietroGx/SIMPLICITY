@@ -257,7 +257,7 @@ def report_onset(stats, params, at_switch=False):
               o['pass_'] == sw['pass_'] + 1 and o['cumulative'] == sw['cumulative'] == threshold)
         before = lambda ti: ti <= sw['time']
         hosts = sorted(stats['hosts'].values(), key=lambda h: h[1])
-        check('the first R_switch_threshold infections, seeds included, are all standard',
+        check('the first R_switch_threshold infections, the starting infected included, are all standard',
               len([h for h in hosts if before(h[1])]) == threshold
               and all(t == 'standard' for t, ti, _ in hosts if before(ti)),
               f"{sum(before(ti) for _, ti, _ in hosts)} hosts up to the switch")
@@ -351,7 +351,7 @@ def quick_checks(data_dir):
     n_long = sum(p.individuals[i]['type'] == 'long_shedder' for i in p.susceptibles_i)
     check('step at the onset: susceptibles hold round(n x ratio)',
           n_long == round(n_sus * small['long_shedders_ratio']), f"{n_long}/{n_sus}")
-    check('seeds stay standard', all(p.individuals[i]['type'] == 'standard'
+    check('the starting infected stay standard', all(p.individuals[i]['type'] == 'standard'
                                      for i in p.infected_i))
     before = {i: x['type'] for i, x in p.individuals.items()}
     p.update_time(small['long_shedder_onset'] + 5)
@@ -360,7 +360,7 @@ def quick_checks(data_dir):
     check('onset 0: long shedders assigned at creation, as before',
           sum(x['type'] == 'long_shedder' for i, x in p0.individuals.items() if i < 200)
           == round(200 * small['long_shedders_ratio']))
-    check('cumulative_infections = infected + diagnosed + recovered, seeds included',
+    check('cumulative_infections = infected + diagnosed + recovered, the starting infected included',
           p0.cumulative_infections == small['infected_individuals_at_start'])
 
     small = dict(AT_SWITCH, population_size=200, R_switch_threshold=25)
@@ -378,7 +378,7 @@ def quick_checks(data_dir):
           n_long == round(n_sus * small['long_shedders_ratio']), f"{n_long}/{n_sus}")
     p = pop.create_population(dict(small, seed=3, R_switch_threshold=20))
     p.update_time(0.01)
-    check('a threshold at or below the seeds: the step on the first pass, seeds standard',
+    check('a threshold at or below the starting infected: the step on the first pass, they stay standard',
           any(x['type'] == 'long_shedder' for x in p.individuals.values())
           and all(p.individuals[i]['type'] == 'standard' for i in p.infected_i))
 

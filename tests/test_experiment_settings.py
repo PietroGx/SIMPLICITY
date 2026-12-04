@@ -33,10 +33,10 @@ import impact_long_shedders_config as cfg                         # noqa: E402
 import run_impact_long_shedders_pipeline as runner                # noqa: E402
 
 SCRATCH = tempfile.mkdtemp(prefix='test_experiment_settings_')
+atexit.register(shutil.rmtree, SCRATCH, True)
 shutil.copytree(os.path.join(dm.get_data_dir(), '00_Reference_parameters'),
                 os.path.join(SCRATCH, 'Data', '00_Reference_parameters'))
 dm.set_data_dir(os.path.join(SCRATCH, 'Data'))
-atexit.register(shutil.rmtree, SCRATCH, True)
 
 fails = []
 
@@ -463,8 +463,8 @@ def test_switch_and_onset_reach_the_builders():
            for n in on['old']})
 
 
-def test_cal1_seeding():
-    """cal_1.infected_individuals_at_start seeds cal_1 alone; null or absent
+def test_cal1_starting_infected():
+    """cal_1.infected_individuals_at_start sets cal_1's starting infected alone; null or absent
     leaves it at the population's."""
     code = ('import sys; sys.path[:0] = %r\n'
             'import json, impact_long_shedders_config as c\n'
@@ -480,12 +480,12 @@ def test_cal1_seeding():
     s = default()
     i0 = s['population']['infected_individuals_at_start']
     s['cal_1'].pop('infected_individuals_at_start', None)
-    check('absent: cal_1, cal_2 and the experiment seed the population\'s', run(s, 'cal1_absent'), [i0] * 3)
+    check('absent: cal_1, cal_2 and the experiment start with the population\'s', run(s, 'cal1_absent'), [i0] * 3)
     s['cal_1']['infected_individuals_at_start'] = 40
-    check('set: cal_1 alone seeds 40', run(s, 'cal1_40'), [40, i0, i0])
+    check('set: cal_1 alone starts with 40', run(s, 'cal1_40'), [40, i0, i0])
     for v, label in [(0, 'zero'), (s['population']['population_size'], 'equal to N'), (2.5, 'not an integer')]:
         s['cal_1']['infected_individuals_at_start'] = v
-        check(f'cal_1 seeding {label} is refused',
+        check(f'cal_1 starting infected {label} is refused',
               any(e.startswith('cal_1.infected_individuals_at_start') for e in es.validate(s)), True)
 
 
@@ -499,6 +499,6 @@ if __name__ == '__main__':
     print('-- reservoir --');                      test_reservoir_scales_with_population()
     print('-- optional keys --');                  test_optional_keys()
     print('-- switch and onset to the builders --'); test_switch_and_onset_reach_the_builders()
-    print('-- cal_1 seeding --');                  test_cal1_seeding()
+    print('-- cal_1 starting infected --');        test_cal1_starting_infected()
     print('\nEXPERIMENT SETTINGS PASSED' if not fails else f'\nFAILED: {fails}')
     raise SystemExit(1 if fails else 0)

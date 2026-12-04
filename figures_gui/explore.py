@@ -26,9 +26,10 @@ pick -- with one deliberate difference: a clade still rising on the last day
 counts as a censored peak (see `episodes`). figures_gui/check_explore.py holds
 the two to equality against /api/run_daily on every other clade.
 
-Not hashed into any cache key, on purpose: nothing here is stored. compute.py,
-panels.py and clade_preprocess.py are untouched -- their AST names the builds
-and panel memos, and an edit there orphans them.
+Results are cached under <store>/cache/_explore/ (`_xmemo`), keyed by the
+request, the functions here that compute it (codehash.names_hash) and the build
+hash, so editing one of those functions re-keys only what it computes. This
+file is in no other key: neither the clade builds nor the panel memos read it.
 """
 import functools
 import hashlib

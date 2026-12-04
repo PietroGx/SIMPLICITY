@@ -1,7 +1,8 @@
 """Prose is free, code is not: a comment, a docstring or a panel note leaves the
 build hash and the scoped hashes where they are; a real line moves them. The
 note is attached when the answer is served, so a memo never holds the wording.
-Works on copies in a throwaway directory, never on Data/.
+An alias in codehash.ALIASES maps the build hash and the tx stamp; an absent one
+passes through. Works on copies in a throwaway directory, never on Data/.
 
     python -I figures_gui/test_codehash_notes.py [--dir DIR]
 """
@@ -12,6 +13,8 @@ ROOT = os.path.dirname(HERE)
 sys.path[:0] = [ROOT, HERE]          # this checkout's simplicity, not the installed one
 import codehash as ch
 import compute
+import export_transmissions as et
+import fig1
 import panels
 
 ok = fail = 0
@@ -56,14 +59,38 @@ def build_hash_cases(top):
     for s, c in zip(srcs, copies):
         shutil.copy(s, c)
     now = compute.code_hash()
-    check(ch.files_hash(copies) == now, f"verbatim copies hash as the files ({now})")
+    check(ch.published("build", ch.files_hash(copies)) == now, f"verbatim copies hash as the files ({now})")
     for c in copies:
         write(c, prose_edit(open(c).read()))
-    check(ch.files_hash(copies) == now, "comments, blank lines, docstrings everywhere: unchanged")
+    check(ch.published("build", ch.files_hash(copies)) == now,
+          "comments, blank lines, docstrings everywhere: unchanged")
     with open(copies[1], "a") as fh:
         fh.write("\n_TEST_REAL_CHANGE = 1\n")
     moved = ch.files_hash(copies)
     check(moved != now, f"one real line in clustering.py: {now} -> {moved}")
+
+
+def alias_cases():
+    print("aliases (codehash.ALIASES):")
+    hashed = {os.path.realpath(p) for p in [compute.__file__, compute.cl.__file__, compute.cp.__file__,
+                                            et.__file__] + fig1.SOURCES}
+    check(os.path.realpath(ch.__file__) not in hashed, "codehash.py is in no hashed file list")
+    check(all(not v for v in ch.ALIASES.values()), f"tables start empty: {ch.ALIASES}")
+    build, tx = compute.code_hash(), et.code_hash()
+    check(tx == panels.tx_code_hash(), f"exporter and panels agree on the tx stamp ({tx})")
+    saved = {k: dict(v) for k, v in ch.ALIASES.items()}
+    try:
+        ch.ALIASES["build"][build] = "test_build_0"
+        ch.ALIASES["tx"][tx] = "test_tx_0"
+        check(compute.code_hash() == "test_build_0", f"build {build} -> its alias")
+        check(compute.params_key(compute.DEFAULTS).endswith("__test_build_0"), "a build directory carries the alias")
+        check(et.code_hash() == "test_tx_0" and panels.tx_code_hash() == "test_tx_0", f"tx {tx} -> its alias")
+        ch.ALIASES["build"] = {"000000000000": "test_build_1"}
+        ch.ALIASES["tx"] = {"000000000000": "test_tx_1"}
+        check(compute.code_hash() == build and et.code_hash() == tx, "absent from the table: passes through")
+    finally:
+        ch.ALIASES.clear()
+        ch.ALIASES.update(saved)
 
 
 def load_panels_copy(path, name):
@@ -135,6 +162,7 @@ def main():
     top = tempfile.mkdtemp(prefix="test_codehash_notes_", dir=a.dir)
     try:
         build_hash_cases(top)
+        alias_cases()
         scoped_cases(top)
         served_cases(top)
     finally:

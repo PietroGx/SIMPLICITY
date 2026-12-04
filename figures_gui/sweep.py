@@ -278,7 +278,7 @@ def main():
         p = ps[0]
         print(f"\n=== [{i}/{len(batches)}] group {gi}: k={p['k']} m_T={p['mt']:g}, "
               f"{len(ps)} build(s)   elapsed {(time.time()-t0)/60:.0f} min", flush=True)
-        argv = [sys.executable, "-I", os.path.join(HERE, "run.py"), os.path.join(HERE, "compute.py"),
+        argv = [sys.executable, "-I", os.path.join(HERE, "compute.py"),
                 "--out", a.out, "--procs", str(a.procs), "--seeds", str(a.seeds),
                 "--exp-num", str(a.stamp), "--exp-name", a.exp_name,
                 "--window", p["window"], "--k", str(p["k"]),

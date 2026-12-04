@@ -32,12 +32,12 @@ scens = idx["scenarios"]
 print("A. index")
 ck(len(scens) == 5, f"five scenarios present: {scens}")
 ck(idx["cells"] == CELLS, f"cell order is transmitter->recipient: {idx['cells']}")
-ck(not idx["failed"], f"no run failed the two-route check ({len(idx['failed'])} failures)")
-ck(all(c == 50 for c in idx["counts"].values()), f"50 runs each: {idx['counts']}")
+ck(not idx["failed"], f"no simulation failed the two-route check ({len(idx['failed'])} failures)")
+ck(all(c == 50 for c in idx["counts"].values()), f"50 simulations each: {idx['counts']}")
 
 DATA = {s: json.load(open(os.path.join(OUT, f"tx_{s}.json")))["runs"] for s in scens}
 
-print("\nB. every run's own arithmetic closes")
+print("\nB. every simulation's own arithmetic closes")
 bad_len = bad_sum = bad_tot = bad_neg = 0
 for s in scens:
     for r in DATA[s]:
@@ -47,13 +47,13 @@ for s in scens:
             continue
         if sum(int(v.sum()) for v in ser.values()) != r["n_events"]:
             bad_sum += 1
-        if r["n_events"] + r["n_seeded"] != r["n_infected"]:
+        if r["n_events"] + r["n_starting_infected"] != r["n_infected"]:
             bad_tot += 1
         if r["n_long"] + r["n_standard"] != r["n_infected"]:
             bad_neg += 1
 ck(bad_len == 0, f"all four series decode to n_days values ({bad_len} bad)")
 ck(bad_sum == 0, f"series sum to the recorded event total ({bad_sum} bad)")
-ck(bad_tot == 0, f"events + seeded = infected ({bad_tot} bad)")
+ck(bad_tot == 0, f"events + starting infected = infected ({bad_tot} bad)")
 ck(bad_neg == 0, f"long + standard hosts = infected ({bad_neg} bad)")
 
 print("\nC. host counts agree with the prevalence side-car (separate script)")
@@ -75,8 +75,8 @@ else:
             seen += 1
             if want[k] != (r["n_infected"], r["n_long"]):
                 dis += 1
-    ck(seen > 200, f"{seen} runs matched to the side-car")
-    ck(miss == 0, f"no run absent from the side-car ({miss} missing)")
+    ck(seen > 200, f"{seen} simulations matched to the side-car")
+    ck(miss == 0, f"no simulation absent from the side-car ({miss} missing)")
     ck(dis == 0, f"infected and long-shedder counts identical on both paths ({dis} differ)")
 
 print("\nD. the day axis")
@@ -87,10 +87,10 @@ for s in scens:
             bad_days += 1
         if r["phi"] is not None and not (0 <= float(r["phi"]) <= float(r["end"])):
             bad_phi += 1
-ck(bad_days == 0, f"n_days = floor(end)+1 on every run ({bad_days} bad)")
-ck(bad_phi == 0, f"burn-in day inside the run on every run that has one ({bad_phi} bad)")
+ck(bad_days == 0, f"n_days = floor(end)+1 on every simulation ({bad_days} bad)")
+ck(bad_phi == 0, f"burn-in day inside the simulation on every simulation that has one ({bad_phi} bad)")
 nophi = sum(1 for s in scens for r in DATA[s] if r["phi"] is None)
-ck(nophi == 5, f"exactly 5 runs never reach the burn-in, as recorded elsewhere (got {nophi})")
+ck(nophi == 5, f"exactly 5 simulations never reach the burn-in, as recorded elsewhere (got {nophi})")
 
 print("\nE. the burn-in cut is a sum range, and it bites")
 moved = total = 0
@@ -106,7 +106,7 @@ for s in scens:
             moved += 1
         if after > whole:
             moved = -10 ** 9
-ck(moved == total, f"post-burn-in total is strictly smaller on all {total} runs (got {moved})")
+ck(moved == total, f"post-burn-in total is strictly smaller on all {total} simulations (got {moved})")
 
 print("\nF. control has no long shedders, so no long transmitter or recipient")
 ctl = DATA["control"]

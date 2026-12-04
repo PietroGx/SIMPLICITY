@@ -22,11 +22,11 @@ assert simplicity.__file__.startswith(os.path.join(REPO, 'simplicity')), simplic
 import simplicity.dir_manager as dm                               # noqa: E402
 
 SCRATCH = tempfile.mkdtemp(prefix='test_settings_tool_warnings_')
+atexit.register(shutil.rmtree, SCRATCH, True)
 shutil.copytree(os.path.join(dm.get_data_dir(), '00_Reference_parameters'),
                 os.path.join(SCRATCH, 'Data', '00_Reference_parameters'))
 shutil.copy(os.path.join(dm.get_data_dir(), 'reference.txt'), os.path.join(SCRATCH, 'Data'))  # else fetched
 dm.set_data_dir(os.path.join(SCRATCH, 'Data'))
-atexit.register(shutil.rmtree, SCRATCH, True)
 
 import server                                                     # noqa: E402
 import experiment_settings as es                                  # noqa: E402

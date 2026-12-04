@@ -5,6 +5,109 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.16 — 2026-12-04 — pietro gerletti
+
+### Compute tab: the rebuild buttons called a function that does not exist
+
+- figures_gui/web/tab_compute.js:62, :68: "rebuild clades" and "rebuild
+  transmissions" called `post(...)`, which is defined nowhere; the page's
+  function is `apiPost` (web/api.js:116). Each click threw and started
+  nothing. Both now call `apiPost`, so the buttons start the clade build or
+  the transmission export on the machine the studio runs on. Found by the
+  SIMPLICITY-suite copy's review.
+
+### Transmission table: "starting infected", not "seeded"
+
+- figures_gui/export_transmissions.py: the per-simulation field `n_seeded` is
+  now `n_starting_infected` (GLOSSARY.md: starting infected); the check message
+  reads "events N + starting infected M != infected K", the console "starting
+  infected" and "simulations" for "runs". The JSON key `runs` is unchanged.
+  Only reader: tests/check_transmissions.py, updated. A table written before
+  this keeps `n_seeded` and the old code hash (/api/index reports `code`
+  against `code_now`); no studio code reads the field, so it serves until
+  re-exported.
+
+### Studio jobs: one import mechanism, figures_gui/run.py removed
+
+- compute.py, export_transmissions.py and fig1.py put their own checkout's
+  root (and figures_gui/, prep/) first on sys.path, as server.py and the other
+  studio scripts do, so `python -I figures_gui/X.py` imports that checkout's
+  simplicity/ rather than the editable install's. figures_gui/run.py (v2.6.14)
+  is gone; server.py's three jobs, sweep.py, prepare.py, slurm_tx.sh and
+  README.md start the scripts directly again.
+- Checked on a scratch fixture (5 scenarios x 2 seeds, N=300): compute.py and
+  export_transmissions.py run with `-I -v` import nothing from the main
+  checkout; for each of the three scripts, fork, spawn and forkserver children
+  and a procpool worker import this checkout's simplicity/ and codehash.
+
+### Hash aliases for the build hash and the transmission table's code hash
+
+- figures_gui/codehash.py: `ALIASES` (`build`, `tx`) maps a computed digest to
+  the value already published, applied by compute.code_hash,
+  export_transmissions.code_hash and panels.tx_code_hash. An entry is only for
+  a change shown byte-identical on a fixture, the proof recorded here. Empty:
+  this version moves both values on purpose. codehash.py is in no hash, so an
+  entry moves nothing else; an alias on the build hash also keeps the panel
+  scoped hashes and the explore keys, which include it.
+- figures_gui/test_codehash_notes.py: an entry maps, an absent one passes
+  through, a build directory carries the alias, codehash.py is in no hashed
+  file list. 24/24.
+
+### Hashes moved (re-preparation on the HPC required)
+
+- Build hash 467b1d5707e2 -> c5502e4250cf (compute.py: sys.path, ALIASES,
+  console "simulations"). Transmission table c8b85293db3b -> 260c776c895a
+  (export_transmissions.py). Figure 1 38c60c708a62 -> 61460eed5227 (fig1.py:
+  sys.path). Every panels.scoped_hash tag and both explore keys move with the
+  build hash only: recomputed with the old build hash, all nine tags and both
+  keys equal their v2.6.15 values (the panels.py wording below is docstrings,
+  comments, NOTES and messages outside every key). p1 005ed956b867 ->
+  32e4ace2cbc9, p1c f199159e55f4 -> fc6fa893a23c, p1h f135f6adeb5c ->
+  0e70f1fd8e8a, p2 bd57dddc47d8 -> ce664a09ae33, p3 a0606385be42 ->
+  512a618d69e2, p3b 3e8430688e8e -> 8db7d085212f, across 88049222a406 ->
+  ae15b3ee9819, daily 1e53612441cf -> af3bd73fd350, episodes 12385b89f743 ->
+  d72626467271; explore meta cad9d2fa2f36 -> cc5e48a0f172, panel
+  edcc6aef4ee6 -> f02cf15aa159. The panels.LEGACY entries no longer match
+  anything.
+
+### Wording (GLOSSARY.md: starting infected, simulation)
+
+- explore.py docstring: it said nothing there is cached; results are cached
+  under cache/_explore (`_xmemo`), keyed by the request, its functions and the
+  build hash.
+- compute.py: console output ("[clades] N simulations", per-scenario
+  "simulations") and docstrings say "simulation" where they said "run"; the
+  JSON key `runs` and the `runs/` export keep their names.
+- panels.py: NOTES for p1, p2 and p3, the module docstring, docstrings,
+  comments and the m_T / per-seed-export error messages say "simulation"
+  where they said "run"; `panel1_hosts` says "starting infected".
+- README.md: Experiment, Simulation and Seed defined as in GLOSSARY.md (a
+  simulation is one seed of one parameter point; a seed its random seed), in
+  place of "Simulation" = a set of seeded simulations and "Seeded
+  simulation"; "simulations" for "runs", "outbreak" for "breakout".
+- fig1.py: the usage line and the missing-build message give
+  `python -I figures_gui/fig1.py build --stamp <stamp> [--exp-name NAME]
+  --store <root>`.
+- simplicity/population.py (comment), impact_long_shedders_config.py
+  (comments), export_clade_explorer.py (comment), and the tests
+  check_clustering_module, test_r_switch_onset, test_r_sweep,
+  test_long_shedder_ratio_semantics, test_pre_recalibration, test_config_grid,
+  test_calibrated_grid, test_experiment_settings (`test_cal1_seeding` ->
+  `test_cal1_starting_infected`), check_transmissions: "seeds", "seeded",
+  "seeding" for the starting infected, "run" for a simulation.
+- tests/test_experiment_settings.py, tests/test_settings_tool_warnings.py:
+  the /tmp scratch directory's cleanup is registered right after it is made,
+  so a crash in the setup (no Data/00_Reference_parameters) no longer leaves
+  it behind.
+
+- panels.py: "burden" in prose (panel 1h's note, panel1/panel1_clades
+  docstrings, a comment) -> "frequency AUC", as GLOSSARY.md asks; data keys
+  (`burden`, `frac_burden`, ...) unchanged; no key moves (scoped hashes as
+  listed above). README.md: tests/ described as standalone HPC diagnostics, not
+  a PyTest suite.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.15 — 2026-12-04 — pietro gerletti
 
 ### Outbreak detection, Episodes card: no width bar for a peak that is no episode

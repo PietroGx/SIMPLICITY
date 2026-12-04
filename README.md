@@ -61,9 +61,9 @@ Before running a simulation, it's important to understand the following terminol
 
 | Term               | Definition                                                                         |
 |--------------------|------------------------------------------------------------------------------------|
-| **Experiment** | A group of simulations with varying parameters to investigate a specific question. |
-| **Simulation** | A set of seeded simulations with shared parameters and different random seeds.     |
-| **Seeded simulation** | A single simulation with a unique set of parameters and a random seed.           |
+| **Experiment** | A set of parameter points, each repeated over several seeds, to investigate a specific question. |
+| **Simulation** | One seed of one parameter point (in the long-shedder experiment, of one scenario), written to its own `seed_NNNN/` directory. |
+| **Seed** | The random seed of one simulation; a parameter point is repeated with `n_seeds` different seeds. |
 
 To execute an experiment, use the `runme.py` script with the following parameters:
 
@@ -104,7 +104,7 @@ Two models are available:
 
 ## Model Output
 
-Each seeded simulation generates:
+Each simulation generates:
 
 | File Name                        | Description |
 |----------------------------------|-------------|
@@ -123,7 +123,7 @@ Each seeded simulation generates:
 
 ```plaintext
 SIMPLICITY/
-├── figures_gui/            # The studio: explores the runs and draws/exports the paper's figures
+├── figures_gui/            # The studio: explores the simulations and draws/exports the paper's figures
 ├── scripts/                # Experiments and calibration tools
 │   └── archive/            # Legacy code from the original publication
 ├── simplicity/             # Core framework modules
@@ -131,14 +131,14 @@ SIMPLICITY/
 │   ├── phenotype/          # Fitness & Immune escape models
 │   ├── runners/            # Local, Multiprocessing, and SLURM support
 │   └── tuning/             # OSR/NSR calibration & Diagnosis rate logic
-└── tests/                  # PyTest suite for core dynamics
+└── tests/                  # standalone HPC diagnostics (not a suite the pipeline uses)
 ```
 
 ---
 ## 📊 Figures (`figures_gui/`)
 
 The paper's figures are made in one place, the studio in `figures_gui/`. It
-reads a run's output plus a precomputed cache of clade builds:
+reads an experiment's simulation output plus a precomputed cache of clade builds:
 
 ```bash
 bash figures_gui/run_precompute.sh            # on the HPC login node: builds and packs the cache
@@ -146,7 +146,7 @@ python -I figures_gui/server.py --stamp N     # serves the studio on http://127.
 ```
 
 * **Data exploration** tabs set every data rule (clade definition, burn-in,
-  breakout detection) and save/load named sets of them.
+  outbreak detection) and save/load named sets of them.
 * **Figures** tabs only change how each figure looks.
 * **Export** writes a figure as PNG, JPEG or PDF at a journal column width
   and resolution.

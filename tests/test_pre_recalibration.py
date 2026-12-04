@@ -7,7 +7,7 @@
 Two independent stages. Either can be run alone with --stages, and a failure in
 one does not stop the other -- the report says what ran.
 
-  grid       the one untested configuration point: 2% seeding at N=5000,
+  grid       the one untested configuration point: 2% starting infected at N=5000,
              R=1.06. 1% and 3% are both measured; 1% was chosen on evenness
              (scenario spread 10 against 60) and 3% buys 190 days of window at
              32 points of saturation. 2% is the only cell that could change
@@ -84,7 +84,7 @@ def hms(seconds):
 # ------------------------------------------------------------------ stage: grid
 
 def stage_grid(args):
-    heading('STAGE grid      2% seeding at N=5000, R=1.06')
+    heading('STAGE grid      2% starting infected at N=5000, R=1.06')
     command = [sys.executable, os.path.join(HERE, 'test_config_grid.py'),
                '--runner', args.runner, '--seeds', str(args.seeds),
                '--stamp', str(args.stamp),
