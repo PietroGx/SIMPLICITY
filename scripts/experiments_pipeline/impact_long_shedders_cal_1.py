@@ -26,32 +26,53 @@
 import argparse
 
 import simplicity.dir_manager as dm
+import simplicity.settings_manager as sm
 
 from experiment_script_runner import run_experiment_phase_script
 from impact_long_shedders_config import (
     SETTINGS, check_stamp,
-    SCENARIOS, EXP_NAME, NSR_RANGES, CAL1_FINAL_TIME,
+    SCENARIOS, EXP_NAME, CAL1_FINAL_TIME,
     CAL1_ISOLATED_FIXED_PARAMS, USER_FIXED_PARAMS,
-    build_cal1_settings, CONSENSUS_MODES, DEFAULT_CONSENSUS,
+    build_cal1_settings, cal1_ranges, cal1_group_labels,
+    auto_seeds_arg, auto_settings,
+    CONSENSUS_MODES, DEFAULT_CONSENSUS,
     add_slurm_resource_args, set_slurm_resource_env,
     set_calibration_output_env,
     print_fixed_params,
 )
 from long_nsr_calibration_plot import plot_and_fit_long_nsr_calibration
+import nsr_range_finder
 
 
 def run_long_calibration(stamp, runner, seeds, target_osr_long, R,
                          ih_virus_emergence_rate, model_type='exp',
                          min_seq=30, min_len=100,
-                         consensus=DEFAULT_CONSENSUS):
+                         consensus=DEFAULT_CONSENSUS, auto=False, auto_seeds=None):
     print("\n=========================================================")
     print(f" STAGE 1: LONG SHEDDERS ALONE "
          f"(R={R}, R_long per SCENARIOS, 100% LS, "
          f"k_v={ih_virus_emergence_rate}, final_time={CAL1_FINAL_TIME}, "
-         f"consensus={consensus})")
+         f"consensus={consensus}, {'auto' if auto else 'manual'} calibration)")
     print("=========================================================\n")
 
-    ranges = NSR_RANGES['cal_long']
+    numbered = f"{EXP_NAME}_#{stamp}"
+    # Idempotent, and the stage can be run standalone: whoever gets here
+    # first records the start, and a sealed experiment is refused here rather
+    # than after its simulations have run.
+    dm.mark_experiment_started(numbered)
+
+    # one range per group, each calibrated on its own
+    sp = sm.read_standard_parameters_values()
+    ranges = cal1_ranges(sp)
+    if auto:
+        found = nsr_range_finder.auto_calibrate(
+            1, stamp, runner, target_osr_long,
+            dict(R=R, ih_virus_emergence_rate=ih_virus_emergence_rate,
+                 consensus=consensus),
+            min_seq=min_seq, min_len=min_len, model=model_type,
+            auto=auto_settings(auto_seeds))
+        pairs = cal1_group_labels(sp)
+        ranges = {pairs[label]: r for label, r in found.items()}
     settings_func = build_cal1_settings(
         seeds, ranges, R=R, ih_virus_emergence_rate=ih_virus_emergence_rate,
         consensus=consensus)
@@ -66,11 +87,6 @@ def run_long_calibration(stamp, runner, seeds, target_osr_long, R,
              f"NSR_long grid: {len(nsr_vals)} pts "
              f"[{min(nsr_vals):.6f} .. {max(nsr_vals):.6f}]")
 
-    numbered = f"{EXP_NAME}_#{stamp}"
-    # Idempotent, and the stage can be run standalone: whoever gets here
-    # first records the start, and a sealed experiment is refused here rather
-    # than after its simulations have run.
-    dm.mark_experiment_started(numbered)
     print(f"\nDispatching the long-calibration phase of {numbered} to "
           f"{runner}...")
     # append=False: cal_1 is the FIRST phase of a run, so it writes the
@@ -112,6 +128,15 @@ def main():
                             f"{SETTINGS['consensus']}). Must match the mode the "
                             f"experiment phase will run, or these rates do "
                             f"not transfer.")
+    parser.add_argument('--auto', action=argparse.BooleanOptionalAction,
+                        default=SETTINGS['auto_calibration']['enabled'],
+                        help="Auto calibration: range-finder loops per group before "
+                             "the sweep (settings: auto_calibration; default: "
+                             f"{'on' if SETTINGS['auto_calibration']['enabled'] else 'off'}).")
+    parser.add_argument('--auto-seeds', type=auto_seeds_arg, default=None,
+                        help="Seeds per NSR point in each range-finder loop, for this "
+                             "run (default: auto_calibration.seeds, "
+                             f"{SETTINGS['auto_calibration']['seeds']}).")
     add_slurm_resource_args(parser)
     args = parser.parse_args()
 
@@ -121,7 +146,8 @@ def main():
     run_long_calibration(args.stamp, args.runner, args.seeds,
                          args.target_osr_long, args.R,
                          args.ih_virus_emergence_rate, args.model,
-                         args.min_seq, args.min_len, args.consensus)
+                         args.min_seq, args.min_len, args.consensus, args.auto,
+                         args.auto_seeds)
 
 
 if __name__ == "__main__":

@@ -46,11 +46,11 @@ const TABS = [
     ["cal_1.infected_individuals_at_start", "Infected at start", "int?", "Starting infected in cal_1, all long shedders. Empty: the Population value. Population size is always the Population one."],
     ["cal_1.final_time", "Base window (days)", "int", "A cohort whose infections need more gets a whole multiple of it."],
     ["cal_1.min_cycles", "Minimum infection cycles", "int", "Complete long-shedder infections each cohort's window must fit."],
-    ["cal_1.nsr_long.min", "NSR_long, lowest", "num", "Per-day mutation rate of long shedders, lowest sweep point."],
+    ["cal_1.nsr_long.min", "NSR_long, lowest", "num", "Per-day mutation rate of long shedders, lowest sweep point. Every group without its own range below."],
     ["cal_1.nsr_long.max", "NSR_long, highest", "num", "Keep the sweep to one order of magnitude: the fit's model does not follow the curve over two."],
     ["cal_1.nsr_long.steps", "Sweep points", "int", "Geometrically spaced."],
     ["targets.osr_long", "OSR target, long shedders", "num", "Substitutions per site per year: the intra-host clock cal_1 calibrates NSR_long to."],
-  ], derived: "cal_1"},
+  ], custom: "cal1", derived: "cal_1"},
   {id: "cal2", title: "Calibration global (cal_2)", short: "cal_2 global", note: "standard hosts alone: 0% long shedders, NSR swept", fields: [
     ["cal_2.nsr_std.min", "NSR, lowest", "num", "Per-day mutation rate of standard hosts, lowest sweep point."],
     ["cal_2.nsr_std.max", "NSR, highest", "num", "One order of magnitude, as for cal_1."],
@@ -139,6 +139,7 @@ function tabOf(path, msg = "") {
   if (top === "cal_2") return "cal2";
   if (top === "targets") return a === "osr_long" ? "cal1" : "cal2";
   if (["seeds", "slurm", "consensus"].includes(top)) return "runs";
+  if (top === "auto_calibration") return "cal1";
   return null;
 }
 const currentTab = () => document.querySelector(".tab[aria-selected=true]")?.dataset.tab;
@@ -207,6 +208,7 @@ function renderForm() {
       el("header", {}, el("h2", {}, t.title), t.note ? el("p", {}, t.note) : null));
     if (t.fields) pane.append(rows(t.fields));
     if (t.custom === "scenarios") pane.append(scenarioTable());
+    if (t.custom === "cal1") pane.append(autoBlock(), groupTable());
     if (t.custom === "switch") pane.append(switchTable(), el("div", {class: "card", id: "tlcard"},
       el("div", {class: "tl-head"}, el("h3", {}, "Timeline"), el("span", {class: "sp"}),
         el("button", {type: "button", class: "small", id: "logbtn", onclick: () => { logY = !logY; drawTimeline(); }})),
@@ -289,6 +291,77 @@ function switchTable() {
   return wrap;
 }
 
+// --- auto calibration and per-group NSR_long ranges (cal_1 tab) ---------------
+const AUTO_FIELDS = [
+  ["max_loops", "loops", "int", "auto_calibration.max_loops: range-finder loops per group, at most; a group stops once its OSR tuning window is confirmed."],
+  ["steps", "sweep points", "int", "auto_calibration.steps: sweep points per loop, at least 5."],
+  ["seeds", "seeds", "int", "auto_calibration.seeds: seeds per sweep point in a loop (low sims)."],
+  ["wide_orders", "loop 1 width", "num", "auto_calibration.wide_orders: orders of magnitude loop 1 spans, centred on each group's range."],
+];
+function autoBlock() {
+  const a = S.auto_calibration;
+  const on = input("auto_calibration.enabled", "bool",
+    "Auto calibration, cal_1 and cal_2. Off: manual calibration, every range swept as given.",
+    S, () => { $("auto").replaceWith(autoBlock()); changed(); });
+  return el("div", {id: "auto", class: "auto"},
+    el("div", {class: "autorow"}, el("label", {class: "inline", for: on.id}, on, el("b", {}, "Auto calibration"), "cal_1 and cal_2"),
+      AUTO_FIELDS.map(([k, label, kind, hint]) => {
+        const n = input(`auto_calibration.${k}`, kind, hint);
+        n.disabled = !a.enabled;
+        return el("label", {class: "inline", title: hint}, label, n);
+      })),
+    el("small", {class: "block"}, a.enabled
+      ? "Before each sweep every group runs its own range-finder loops at low sims, from its range below widened to the loop 1 width; its sweep is then one order of magnitude centred on its OSR tuning window, with its sweep points. Loops, plots and recap: <run>_auto_calibration_#<stamp>."
+      : "Manual calibration: each group sweeps its range below as given."));
+}
+
+let groupLabels = [];
+const sameGroup = (a, b) => { const x = a.split("+").sort().join("+"), y = b.split("+").sort().join("+"); return x === y; };
+const RANGE_COLS = [["min", "NSR_long, lowest", "num"], ["max", "highest", "num"], ["steps", "sweep points", "int"]];
+function groupTable() {
+  const own = (S.cal_1.nsr_long_groups ??= {});
+  const keyOf = (l) => Object.keys(own).find(k => sameGroup(l, k));
+  const stale = Object.keys(own).filter(k => !groupLabels.some(l => sameGroup(l, k)));
+  const rows = [...groupLabels.map(l => [l, true]), ...stale.map(k => [k, false])];
+  const body = el("tbody", {}, rows.map(([label, live]) => {
+    const tr = el("tr", {}, el("td", {class: "nm"}, label, live ? null : el("span", {class: "badtxt"}, "  no such group")));
+    const xcell = el("td");
+    const xbutton = () => xcell.replaceChildren(el("button", {type: "button", class: "x",
+      title: live ? `Sweep cal_1.nsr_long for ${label}` : `Remove ${label}`, "aria-label": `Remove the range of ${label}`,
+      onclick: () => { delete own[keyOf(label)]; $("grp").replaceWith(groupTable()); changed(); }}, "×"));
+    for (const [k, , kind] of RANGE_COLS) {
+      const key = keyOf(label);
+      const n = el("input", {type: "text", spellcheck: "false", autocomplete: "off", inputmode: "decimal",
+                             placeholder: show(S.cal_1.nsr_long[k]), "data-k": k,
+                             "data-path": `cal_1.nsr_long_groups.${label}.${k}`,
+                             title: "Empty: cal_1.nsr_long. Typing gives the group its own range."});
+      n.value = key ? show(own[key][k]) : "";
+      n.addEventListener("input", () => {
+        let kk = keyOf(label);
+        if (!kk) {
+          kk = label; own[kk] = {...S.cal_1.nsr_long};
+          tr.querySelectorAll("input").forEach(x => { if (x !== n) x.value = show(own[kk][x.dataset.k]); });
+          xbutton();
+        }
+        own[kk][k] = n.value.trim() === "" ? S.cal_1.nsr_long[k] : parse(kind, n.value);
+        changed();
+      });
+      tr.append(el("td", {}, n));
+    }
+    if (keyOf(label)) xbutton();
+    tr.append(xcell);
+    return tr;
+  }));
+  return el("div", {id: "grp"},
+    el("h3", {}, "NSR_long range per group"),
+    groupLabels.length || stale.length
+      ? el("div", {class: "tablewrap"}, el("table", {}, el("thead", {}, el("tr", {},
+          el("th", {title: "cal_1 group: long-shedder scenarios sharing shedding duration and R_long"}, "group"),
+          RANGE_COLS.map(([, h]) => el("th", {}, h)), el("th"))), body))
+      : el("p", {class: "muted"}, "No long-shedder scenario, so cal_1 has no group."),
+    el("small", {class: "block"}, "cal_1.nsr_long_groups: each group is fitted alone and sweeps its own range. Empty: the NSR_long range above. With auto calibration, the range loop 1 starts from."));
+}
+
 function rerenderScenarios(focusPath) {
   $("scen").replaceWith(scenarioTable());
   $("sw").replaceWith(switchTable());
@@ -297,6 +370,7 @@ function rerenderScenarios(focusPath) {
 
 function changed() {
   document.querySelectorAll("[data-swname]").forEach(n => { n.textContent = S.scenarios[+n.dataset.swname]?.name ?? ""; });
+  document.querySelectorAll("#grp input[data-k]").forEach(n => { n.placeholder = show(S.cal_1.nsr_long[n.dataset.k]); });
   $("dirty").hidden = JSON.stringify(S) === snapshot;
   $("json").textContent = JSON.stringify(S, null, 2);
   suggestName();
@@ -343,6 +417,10 @@ async function check() {
   const mine = ++seq;
   const {data} = await api("/api/check", {settings: S});
   if (mine !== seq) return;                       // a newer edit is already being checked
+  if (data.groups && data.groups.join("|") !== groupLabels.join("|")) {
+    groupLabels = data.groups;
+    $("grp")?.replaceWith(groupTable());
+  }
   document.querySelectorAll(".bad").forEach(n => { n.classList.remove("bad"); });
   const box = $("check");
   box.replaceChildren();
@@ -381,6 +459,7 @@ function kv(rows) {
 function renderDerived(d) {
   const clear = (id) => { const n = $(id); if (n) n.replaceChildren(); return n; };
   const pop = clear("d_population"), c1 = clear("d_cal_1"), c2 = clear("d_cal_2"), sims = $("sims");
+  const auto = S.auto_calibration?.enabled === true;
   S.scenarios.forEach((_, i) => { for (const k of ["tau", "long", "proj"]) { const n = $(`d_${k}_${i}`); if (n) n.textContent = ""; } });
   lastTimeline = d ? d.timeline : null;
   drawTimeline();
@@ -407,20 +486,31 @@ function renderDerived(d) {
   c1.append(
     el("h3", {}, `${d.cohorts.length} cohort${d.cohorts.length === 1 ? "" : "s"}`),
     d.cohorts.length ? el("div", {class: "tablewrap"}, el("table", {class: "mini"},
-      el("thead", {}, el("tr", {}, ["group", "tau_3_long (d)", "R_long", "window (d)"].map(h => el("th", {}, h)))),
+      el("thead", {}, el("tr", {}, ["group", "tau_3_long (d)", "R_long", "window (d)",
+                                    auto ? "loop 1 (auto)" : "NSR_long sweep"].map(h => el("th", {}, h)))),
       el("tbody", {}, d.cohorts.map(c => el("tr", {},
         el("td", {}, el("code", {}, c.group)), el("td", {class: "num"}, fmt(c.tau_3_long)),
-        el("td", {class: "num"}, fmt(c.R_long)), el("td", {class: "num"}, fmt(c.final_time)))))))
+        el("td", {class: "num"}, fmt(c.R_long)), el("td", {class: "num"}, fmt(c.final_time)),
+        el("td", {class: "num", title: c.grid.map(fmt).join(" · ")},
+           auto ? `${c.loop1[0].toExponential(2)} .. ${c.loop1[1].toExponential(2)}`
+                : `${fmt(c.grid[0])} .. ${fmt(c.grid[c.grid.length - 1])} × ${c.steps}${c.own ? "  (own)" : ""}`))))))
       : el("p", {class: "muted"}, "No long-shedder scenario, so cal_1 has nothing to calibrate."),
-    kv([["NSR_long sweep", d.nsr_long_grid.map(fmt).join(" · ")]]));
+    kv([[auto ? "Sweep" : "NSR_long sweep (cal_1.nsr_long)", auto
+          ? "one order of magnitude centred on each group's OSR tuning window, its own sweep points"
+          : d.nsr_long_grid.map(fmt).join(" · ")]]));
   c2.append(kv([["Window", `${fmt(d.cal2_final_time)} d, the experiment phase's`],
-                ["NSR sweep", d.nsr_std_grid.map(fmt).join(" · ")]]));
-  const s = d.simulations;
+                ["NSR sweep", d.nsr_std_grid.map(fmt).join(" · ")],
+                ["Calibration", auto
+                  ? `auto (set on the cal_1 tab): loop 1 ${d.nsr_std_loop1[0].toExponential(2)} .. ${d.nsr_std_loop1[1].toExponential(2)}; the sweep is then one order of magnitude centred on the OSR tuning window, ${S.cal_2.nsr_std.steps} points`
+                  : "manual: the sweep above, as given"]]));
+  const s = d.simulations, a = S.auto_calibration, per = `${a.max_loops} loops × ${a.steps} points × ${a.seeds} seeds`;
   sims.replaceChildren(kv([
-    ["cal_1", `${fmt(s.cal_1)}  (${d.cohorts.length} cohorts × ${S.cal_1.nsr_long.steps} points × ${S.seeds.cal} seeds)`],
+    ["cal_1", `${fmt(s.cal_1)}  (${d.cohorts.length} cohorts × ${d.cohorts.map(c => c.steps).join("/") || 0} points × ${S.seeds.cal} seeds)`],
     ["cal_2", `${fmt(s.cal_2)}  (${S.cal_2.nsr_std.steps} points × ${S.seeds.cal} seeds)`],
+    ...(auto ? [["auto, cal_1", `≤ ${fmt(s.auto_cal_1)}  (${d.cohorts.length} groups × ${per})`],
+                ["auto, cal_2", `≤ ${fmt(s.auto_cal_2)}  (${per})`]] : []),
     ["experiment", `${fmt(s.exp)}  (${S.scenarios.length} scenarios × ${S.seeds.exp} seeds)`],
-    ["total", fmt(s.total)],
+    ["total", (auto ? "≤ " : "") + fmt(s.total)],
   ]));
 }
 

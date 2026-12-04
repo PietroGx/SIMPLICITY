@@ -120,6 +120,11 @@ dl.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:
 dl.kv dt{color:var(--ink-3)}
 dl.kv dd{margin:0;font-family:var(--f-num);font-size:.76rem;overflow-wrap:anywhere}
 small.block{display:block;margin-top:6px;color:var(--ink-3);font-size:.72rem}
+.auto{padding:8px 0;border-top:1px dashed var(--line)}
+.autorow{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.autorow label.inline{margin-top:0}
+.autorow input[type=text]{width:58px}
+#grp h3{margin-top:0}
 
 /* timeline */
 .tl-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}

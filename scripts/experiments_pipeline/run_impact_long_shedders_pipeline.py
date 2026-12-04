@@ -68,6 +68,7 @@ from impact_long_shedders_config import (
     add_slurm_resource_args, CONSENSUS_MODES, DEFAULT_CONSENSUS, exp_name,
     run_dir, run_exp_name, sanity_plot_path, run_export_dirs, calibration_dir,
     SETTINGS, SETTINGS_PATH, setup_dir, check_stamp, new_stamp,
+    auto_calibration_name, auto_calibration_dir, auto_seeds_arg,
 )
 
 CHECK_SCRIPT = os.path.join(SCRIPT_DIR, os.pardir, "checks",
@@ -248,6 +249,10 @@ def effective_settings(args, consensus):
     s["consensus"] = consensus
     s["slurm"] = {"mem": args.slurm_mem, "mem_cal2": args.slurm_mem_cal2,
                   "time": args.slurm_time}
+    if getattr(args, "auto", None) is not None:
+        s["auto_calibration"]["enabled"] = args.auto
+    if getattr(args, "auto_seeds", None) is not None:
+        s["auto_calibration"]["seeds"] = args.auto_seeds
     return es.check(s, "effective settings")
 
 
@@ -319,6 +324,9 @@ def write_artifacts_archive(archive_path, stamp, log_file, consensus_modes):
     candidates = [log_file,
                   os.path.join(plots, f"{stem}_long_nsr_calibration_fit.png"),
                   os.path.join(plots, f"{stem}_std_nsr_calibration_fit.png")]
+    auto_plots = os.path.join(auto_calibration_dir(stamp), "05_Plots")
+    if os.path.isdir(auto_plots):
+        candidates += [os.path.join(auto_plots, f) for f in sorted(os.listdir(auto_plots))]
     for mode in consensus_modes:
         candidates.append(os.path.join(setup_dir(stamp, mode),
                                        es.RUN_SETTINGS_FILENAME))
@@ -427,6 +435,15 @@ def main():
     parser.add_argument('--skip-cal1', action='store_true',
                         help=f"Reuse the calib_long__* groups already in "
                             f"{EXP_NAME}_#{{stamp}}.")
+    parser.add_argument('--auto', action=argparse.BooleanOptionalAction, default=None,
+                        help="Auto calibration for cal_1 and cal_2: range-finder loops "
+                             "per group before each sweep (GLOSSARY.md). Default: the "
+                             "settings file's auto_calibration.enabled ("
+                             f"{'on' if SETTINGS['auto_calibration']['enabled'] else 'off'}).")
+    parser.add_argument('--auto-seeds', type=auto_seeds_arg, default=None,
+                        help="Seeds per NSR point in each range-finder loop, for this "
+                             "run; recorded. Default: auto_calibration.seeds ("
+                             f"{SETTINGS['auto_calibration']['seeds']}).")
     parser.add_argument('--r-cal1', type=float, default=CAL1_ISOLATED_FIXED_PARAMS['R'])
     parser.add_argument('--r-cal2', type=float, default=USER_FIXED_PARAMS['R'],
                         help="R for cal_2 and production; unrelated to R_long.")
@@ -484,13 +501,15 @@ def main():
     # default mode, a separate _amx one otherwise). Marked started here so a
     # sealed run is refused before anything is submitted.
     numbered = f"{EXP_NAME}_#{args.stamp}"
+    eff = effective_settings(args, consensus)
+    auto = eff["auto_calibration"]["enabled"]
     run_experiments = list(dict.fromkeys(
-        [numbered] + [run_exp_name(args.stamp, m) for m in args.consensus]))
+        [numbered] + [run_exp_name(args.stamp, m) for m in args.consensus]
+        + ([f"{auto_calibration_name()}_#{args.stamp}"] if auto else [])))
     for name in run_experiments:
         dm.assert_experiment_writable(name)
     dm.mark_experiment_started(numbered)
-    settings_file = record_settings(effective_settings(args, consensus),
-                                    args.stamp, consensus)
+    settings_file = record_settings(eff, args.stamp, consensus)
     record_code_version(args.stamp, consensus)
 
     log_file = args.log_file or os.path.join(
@@ -504,11 +523,17 @@ def main():
     exp_path = os.path.join(SCRIPT_DIR, "impact_long_shedders_exp.py")
 
     slurm_res_args = ["--slurm-mem", args.slurm_mem, "--slurm-time", args.slurm_time]
+    auto_args = ["--auto" if auto else "--no-auto",
+                 "--auto-seeds", str(eff["auto_calibration"]["seeds"])]
 
     with open(log_file, "a") as log_fh:
         _log(log_fh, f"\n===== {EXP_NAME} pipeline: stamp={args.stamp} "
                     f"@ {datetime.now().isoformat(timespec='seconds')} =====")
         _log(log_fh, f"settings: {args.settings}\n  recorded as {settings_file}")
+        _log(log_fh, f"NSR ranges: {'auto' if auto else 'manual'} calibration"
+                     + (f" (range-finder loops in {auto_calibration_name()}_#{args.stamp})"
+                        + f", {eff['auto_calibration']['seeds']} seeds per NSR point"
+                        if auto else ""))
 
         if args.skip_cal1:
             _log(log_fh, f"[skip] cal_1 skipped; reusing the "
@@ -521,7 +546,7 @@ def main():
                       "--target-osr-long", str(args.target_osr_long),
                       "--R", str(args.r_cal1),
                       "--ih-virus-emergence-rate", str(args.ih_virus_emergence_rate),
-                      "--consensus", consensus,
+                      "--consensus", consensus, *auto_args,
                       *slurm_res_args], log_fh)
 
         # read the groups off the experiment rather than rebuilding the names
@@ -539,7 +564,7 @@ def main():
                   "--target-osr-long", str(args.target_osr_long),
                   "--R", str(args.r_cal2),
                   "--ih-virus-emergence-rate", str(args.ih_virus_emergence_rate),
-                  "--consensus", consensus,
+                  "--consensus", consensus, *auto_args,
                   "--slurm-mem", cal2_memory(args.slurm_mem,
                                              args.slurm_mem_cal2),
                   "--slurm-time", args.slurm_time], log_fh)
@@ -573,6 +598,8 @@ def main():
         # stage that fails raises SystemExit out of run_stage and never
         # reaches this, which is what leaves a half-run experiment writable.
         for name in run_experiments:
+            if not os.path.isdir(os.path.join(dm.get_data_dir(), name)):
+                continue
             dm.mark_experiment_complete(name)
             _log(log_fh, f"[lifecycle] sealed {name}")
 
@@ -584,6 +611,8 @@ def main():
             f"Settings                 : {settings_file}",
             f"Experiment               : {EXP_NAME}_#{args.stamp}",
             f"  calibration groups     : calib_long__*, calib_std__*",
+            *([f"Auto calibration       : {auto_calibration_name()}_#{args.stamp} "
+               f"(recap and per-loop plots in its 05_Plots)"] if auto else []),
             *[f"  experiment groups      : exp__* in "
               f"{exp_name(m)}_#{args.stamp}" for m in args.consensus],
             "Sanity plot jobs submitted:",

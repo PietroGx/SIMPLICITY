@@ -253,7 +253,7 @@ def index(store):
         txi["code_now"] = tx_code_hash()
     return dict(store=store, code=compute.code_hash(), panels_code=code_hash(),
                 defaults=dict(compute.DEFAULTS, window="post"),
-                builds=built, transmissions=txi,
+                builds=built, transmissions=txi, prevalence=prevalence(store),
                 scen_order=SCEN_ORDER)
 
 
@@ -439,6 +439,60 @@ def _prev(idx, sc):
     # the config's own `long_shedders_ratio`, a fraction. It was scaled to a
     # percentage here; the studio now converts at the display layer only.
     return None if v is None else float(v)
+
+
+_prevs = {}
+
+
+def total_prevalence(shares):
+    """Total prevalence over a scenario's simulations: the mean of the
+    per-simulation shares and the 2.5-97.5 percentile range OF THE SIMULATIONS
+    (their spread, not an interval on the mean); no range below 3."""
+    v = np.asarray([x for x in shares if x is not None and np.isfinite(x)], float)
+    ok = len(v) >= 3
+    return dict(n=int(len(v)), mean=float(v.mean()) if len(v) else None,
+                lo=float(np.percentile(v, 2.5)) if ok else None,
+                hi=float(np.percentile(v, 97.5)) if ok else None)
+
+
+def prevalence(store):
+    """{scenario: design prevalence, its scope, the onset, total prevalence},
+    from the transmission table: total is n_long / n_infected per simulation.
+    `scope` is "after_onset" or "whole"; None when the table predates the onset
+    record (meta has no `onset`). {} without a table."""
+    f = os.path.join(store, "tx", "index.json")
+    if not os.path.exists(f):
+        return {}
+    st = os.stat(f)
+    key = (os.path.realpath(f), st.st_mtime_ns, st.st_size)
+    if key not in _prevs:
+        idx = json.load(open(f))
+        out = {}
+        for sc in idx.get("scenarios", []):
+            m = (idx.get("meta") or {}).get(sc) or {}
+            tf = os.path.join(store, "tx", f"tx_{sc}.json")
+            runs = json.load(open(tf))["runs"] if os.path.exists(tf) else []
+            out[sc] = dict(
+                design=m.get("ratio"),
+                scope=(None if "onset" not in m else
+                       "after_onset" if m["onset"] else "whole"),
+                onset=m.get("onset"),
+                total=total_prevalence([r["n_long"] / r["n_infected"]
+                                        for r in runs if r.get("n_infected")]))
+        _prevs[key] = out
+    return _prevs[key]
+
+
+def _with_prevalence(store, out):
+    """Per scenario of a served answer: prevalence_scope, onset, prevalence_total.
+    Outside every memo, so a re-exported table is never served stale."""
+    pv = prevalence(store)
+    for sc, d in (out.get("scenarios") or {}).items():
+        x = pv.get(sc)
+        if isinstance(d, dict) and x:
+            d.update(prevalence_scope=x["scope"], onset=x["onset"],
+                     prevalence_total=x["total"])
+    return out
 
 
 def _dur(idx, sc):
@@ -703,6 +757,10 @@ def read_mf(q):
 
 
 def panel(store, q):
+    return _with_prevalence(store, _panel(store, q))
+
+
+def _panel(store, q):
     which = q.get("n", "1")
     mt = float(q.get("mt", compute.DEFAULTS["mt"]))
     if not 0.0 <= mt <= 1.0:

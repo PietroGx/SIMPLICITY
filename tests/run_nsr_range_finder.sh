@@ -13,14 +13,17 @@
 #   bash tests/run_nsr_range_finder.sh --settings scripts/experiments_settings/X.json
 #
 # Without --auto this is manual calibration: the four probes, each once over
-# the range the settings file gives. --auto is auto calibration: ONE recursive
-# probe over every cal_1 cohort, then cal_2, each range-finder loop re-centred
-# on the last OSR tuning window, until confirmed or --max-loops (default 3);
-# loop 1 spans --wide-orders (default 3) orders of magnitude around the
-# settings file's range. Prints cal_1.nsr_long and cal_2.nsr_std ready for the
-# settings file. Both modes run at each stage's own population from --settings
-# (default $SIMPLICITY_EXPERIMENT_SETTINGS, else the default file); only seeds
-# and sweep points are cut.
+# its group's range in the settings file (cal_1.nsr_long_groups, else
+# cal_1.nsr_long). --auto is auto calibration: ONE probe running the
+# pipeline's range-finder loops (scripts/experiments_pipeline/nsr_range_finder.py)
+# over every cal_1 group, then cal_2, each group on its own range, until
+# confirmed or --max-loops (default 3); loop 1 spans --wide-orders (default 3)
+# orders of magnitude around the group's settings range. Prints
+# cal_1.nsr_long_groups and cal_2.nsr_std ready for the settings file. Both
+# modes run at each stage's own population from --settings (default
+# $SIMPLICITY_EXPERIMENT_SETTINGS, else the default file); only seeds and sweep
+# points are cut. The pipeline's own auto calibration is the settings file's
+# auto_calibration.enabled (or the pipeline's --auto).
 #
 #   bash tests/run_nsr_range_finder.sh --auto --settings scripts/experiments_settings/X.json
 #
@@ -29,9 +32,9 @@
 #
 # WHY THESE FOUR
 #
-# cal_1 probes ONE (tau_3_long, R_long) cohort per run and there are three.
-# They sweep the SAME grid -- NSR_RANGES['cal_long'] is one range for all of
-# them -- over DIFFERENT windows, so one probe cannot speak for the others:
+# cal_1 probes ONE (tau_3_long, R_long) group per run and there are three,
+# each over its own range and a DIFFERENT window, so one probe cannot speak
+# for the others:
 #
 #                        tau_3_long   infection   cal_1 sim window
 #     SOT                     48.23       63 d             365 d
@@ -50,9 +53,10 @@
 # cal_2 is the 0%-long-shedder sweep: one group, one standard rate shared by
 # every scenario, nothing scenario-specific to probe.
 #
-# The sweep bounds are READ FROM THE CONFIG, not typed here, so each probe
-# spans exactly the range a run would currently use and the recap answers
-# "is NSR_RANGES right?" rather than "is some range right?".
+# The sweep bounds are READ FROM THE SETTINGS FILE by the test, not typed
+# here, so each probe spans exactly the range a run would currently use and
+# the recap answers "is this group's range right?" rather than "is some range
+# right?".
 #
 # Each probe BLOCKS -- the Slurm runner polls its own array to completion --
 # so they run one after another inside a single job. This script submits
@@ -174,42 +178,38 @@ if [ -z "${SLURM_JOB_ID:-}" ] && [ "$RUNNER" = "slurm" ] && [ "$DRY" = "0" ]; th
 fi
 
 # ------------------------------------------------------------------ run path
-# The bounds a run would actually use, straight from the settings file.
-BOUNDS="$("$PY" - <<'PY'
+# The ranges a run would actually use, straight from the settings file.
+RANGES="$("$PY" - <<'PY'
 import sys
 sys.path[:0] = ['.', 'scripts', 'scripts/experiments_pipeline']
-from impact_long_shedders_config import NSR_RANGES as R, SETTINGS_PATH
-print(R['cal_long']['min'], R['cal_long']['max'],
-      R['cal_std']['min'], R['cal_std']['max'], SETTINGS_PATH)
+import simplicity.settings_manager as sm
+import nsr_range_finder as rf
+from impact_long_shedders_config import SETTINGS_PATH
+sp = sm.read_standard_parameters_values()
+print(f"settings    : {SETTINGS_PATH}")
+for stage, key in ((1, 'cal_1'), (2, 'cal_2')):
+    for l, r in rf.stage_ranges(stage, sp).items():
+        print(f"{key:12s}: {l}: {r['min']:g} .. {r['max']:g}")
 PY
-)" || { echo "error: could not read NSR_RANGES from the config." >&2; exit 1; }
-read -r S1_MIN S1_MAX S2_MIN S2_MAX SETTINGS_USED <<<"$BOUNDS"
+)" || { echo "error: could not read the NSR ranges from the settings file." >&2; exit 1; }
 
-# stage|scenario|min|max   -- scenario is unused by stage 2 and not passed.
-# auto calibration: one probe; stage "both"/1/2, every cal_1 cohort, bounds
-# from the file.
+# stage|scenario   -- scenario is unused by stage 2 and not passed.
+# auto calibration: one probe; stage "both"/1/2, every cal_1 group.
 if [ "$AUTO" = "1" ]; then
     AUTO_STAGE=both
     [ "$ONLY" = "stage1" ] && AUTO_STAGE=1
     [ "$ONLY" = "stage2" ] && AUTO_STAGE=2
-    PROBES=("$AUTO_STAGE|auto calibration||")
+    PROBES=("$AUTO_STAGE|auto calibration")
 else
-    PROBES=(
-        "1|SOT|$S1_MIN|$S1_MAX"
-        "1|HIV_low|$S1_MIN|$S1_MAX"
-        "1|edge_case|$S1_MIN|$S1_MAX"
-        "2||$S2_MIN|$S2_MAX"
-    )
+    PROBES=("1|SOT" "1|HIV_low" "1|edge_case" "2|")
 fi
 
 echo "interpreter : $PY"
 echo "node        : $(hostname)"
 echo "slurm job   : ${SLURM_JOB_ID:-none}"
 echo "runner      : $RUNNER"
-echo "settings    : $SETTINGS_USED"
+echo "$RANGES"
 echo "grid        : $STEPS sweep points, $SEEDS seeds/sweep point"
-echo "cal_long    : $S1_MIN .. $S1_MAX   (cal_1.nsr_long)"
-echo "cal_std     : $S2_MIN .. $S2_MAX   (cal_2.nsr_std)"
 if [ "$AUTO" = "1" ]; then
     echo "mode        : auto calibration, up to $MAX_LOOPS loops, loop 1 $WIDE_ORDERS orders of magnitude"
 else
@@ -220,13 +220,13 @@ echo "started     : $(date -Is)"
 OK=(); BAD=(); RECAPS=()
 NPROBE=0; NRUN=0
 for probe in "${PROBES[@]}"; do
-    IFS='|' read -r stage _ _ _ <<<"$probe"
+    IFS='|' read -r stage _ <<<"$probe"
     [ "$ONLY" = "stage1" ] && [ "$stage" = "2" ] && continue
     [ "$ONLY" = "stage2" ] && [ "$stage" = "1" ] && continue
     NRUN=$((NRUN + 1))
 done
 for probe in "${PROBES[@]}"; do
-    IFS='|' read -r stage scenario lo hi <<<"$probe"
+    IFS='|' read -r stage scenario <<<"$probe"
     [ "$ONLY" = "stage1" ] && [ "$stage" = "2" ] && continue
     [ "$ONLY" = "stage2" ] && [ "$stage" = "1" ] && continue
 
@@ -244,7 +244,6 @@ for probe in "${PROBES[@]}"; do
     if [ "$scenario" = "auto calibration" ]; then
         args+=(--auto --max-loops "$MAX_LOOPS" --wide-orders "$WIDE_ORDERS")
     else
-        args+=(--nsr-min "$lo" --nsr-max "$hi")
         [ -n "$scenario" ] && args+=(--scenario "$scenario")
     fi
     [ -n "$SETTINGS" ] && args+=(--settings "$SETTINGS")

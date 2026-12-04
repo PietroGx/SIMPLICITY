@@ -5,6 +5,194 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.19 — 2026-12-04 — pietro gerletti
+
+### cal_1: one NSR_long range per group
+
+- Every cal_1 group (one per (tau_3_long, R_long): SOT, HIV_low+HIV_high,
+  edge_case) is fitted and calibrated on its own, yet all swept the one grid
+  `cal_1.nsr_long`. The HPC range-finder test #20261204-0017 put their loop-2
+  OSR tuning windows a factor of ~2.3 apart (SOT NSR_long 0.00074, edge_case
+  0.00174 by the fit), so one grid cannot be centred on each.
+- experiment_settings.py: optional `cal_1.nsr_long_groups`, {group name:
+  {min, max, steps}}; the name is the group's scenario names joined by '+'
+  (`HIV_low+HIV_high`, any order). A group not named sweeps `cal_1.nsr_long`.
+  Validated: a key that names no group (scenarios sharing inf_duration_long and
+  R_long, `cal1_groups`), one group named twice, a malformed range. Absent
+  means {}, so every existing file loads unchanged.
+- impact_long_shedders_config.py: `cal1_ranges(sp)` gives {pair: range} from
+  the two; `build_cal1_settings` takes either one range for all (as before) or
+  that mapping, and raises on a group with none. No range is merged anywhere.
+  `cal1_group_labels(sp)` maps group name to pair.
+- Manual calibration with a file that has no per-group ranges builds exactly
+  what v2.6.16 builds: cal_1's and cal_2's settings (groups, grids, fixed
+  parameters) compared byte for byte against HEAD's config, for all three
+  files in scripts/experiments_settings/ (tests/test_auto_calibration.py).
+  Not a recalibration.
+
+### Auto calibration as a pipeline option
+
+- New optional settings section `auto_calibration`: `enabled` (false),
+  `max_loops` (3), `steps` (6, at least 5), `seeds` (10), `wide_orders` (3).
+  A setting rather than only a flag because the settings file is what a run is
+  launched with and is recorded in setup_data/: whether a run's ranges came
+  from auto calibration belongs in that record, and the launcher
+  (scripts/launchers/run_pipeline_and_grid.sh) passes the file through
+  unchanged. `--auto/--no-auto` on run_impact_long_shedders_pipeline.py
+  overrides it and is recorded; the orchestrator passes it explicitly to both
+  stages, which also take `--auto/--no-auto` (default: the file).
+- scripts/launchers/run_pipeline_and_grid.sh: `--auto/--no-auto` (default:
+  the file's `auto_calibration.enabled`), always passed on to stage 1 as one or
+  the other so the plan line shows which. The resolved settings print the
+  calibration mode and, in auto, the upper bound on loop simulations:
+  (cal_1 groups + 1) × max_loops × steps × seeds (720 for Test_R_switch.json).
+- With it on, cal_1 and cal_2 each run range-finder loops before their real
+  sweep: every group starts from its own settings range widened to
+  `wide_orders` orders of magnitude, loops at `steps` sweep points x `seeds`
+  seeds until its OSR tuning window is confirmed (within one order of
+  magnitude, overlapping the previous loop's) or `max_loops`, and stops on its
+  own while the others continue. Its sweep is then one order of magnitude
+  centred on its last OSR tuning window (3 significant figures), with its
+  settings steps, at the settings' seeds, into the usual fit. A group without
+  a window keeps its settings range; one that ran out of loops sweeps its last
+  window's range; both are WARNING lines in the stage log and the recap.
+- Where the loops live: their own experiment,
+  `<EXP_NAME>_auto_calibration_#<stamp>`, one group per (loop, cohort),
+  `loop<k>__calib_long__<group>` / `loop<k>__calib_std__standard_only`. Not
+  groups of the run's experiment: cal_1's fit, cal_2's
+  `read_calibrated_long_nsr`, the health reports and every studio reader list
+  that experiment's groups, and a nested experiment (`<run>/auto_calibration`)
+  cannot run simulations: simplicity/runners/slurm.py puts the experiment name
+  into log file names and the job name. It is packed with the run
+  (`run_export_dirs`, when it exists), sealed with it, and its 05_Plots go
+  into the artifacts zip.
+- Per stage, in that experiment's 05_Plots: one per-loop figure per group,
+  the merged figure, `<exp>_cal_1_recap.txt` (every loop's sweep points, fit,
+  status, the ranges swept, and the same in the settings file's shape) and
+  `<exp>_cal_1_loops.csv`; likewise `_cal_2_`.
+
+### --auto-seeds: the loops' seeds for one run
+
+- `--auto-seeds N` overrides `auto_calibration.seeds` (simulations per NSR
+  point in each range-finder loop) for one run, so a short check run can use 2
+  seeds without its own settings file. Not the real sweep's seeds (`--cal-seeds`).
+- scripts/launchers/run_pipeline_and_grid.sh: parsed and checked before the
+  settings are read; the resolved auto line and the loop-simulation upper bound
+  use it (Test_R_switch.json at 2: 144, at the file's 10: 720); passed to stage 1
+  only when given.
+- run_impact_long_shedders_pipeline.py: recorded in setup_data/ as
+  `auto_calibration.seeds` (effective_settings), like `--auto`; always passed to
+  cal_1 and cal_2 as the recorded value, and named on the log's NSR ranges line.
+- impact_long_shedders_cal_1.py / _cal_2.py: `--auto-seeds` (default: the file)
+  reaches nsr_range_finder.auto_calibrate through config `auto_settings`.
+- Floor 2 (config `AUTO_MIN_SEEDS`, `auto_seeds_arg`): with one seed a sweep
+  point's yield is 0 or 1, so one lost simulation makes it a low-sims OSR point
+  (min_yield 25%), and its mean OSR is a single simulation. The settings file's
+  `auto_calibration.seeds` has the same floor: experiment_settings.py
+  `AUTO_MIN_SEEDS` = 2, which the config's `AUTO_MIN_SEEDS` now reads, so the
+  file, `--auto-seeds` and the launcher refuse 1 alike.
+- tests/test_auto_calibration.py `test_auto_seeds`: refusals (1, 0, x, 2.5);
+  cal_1 and cal_2 loops dispatched at 2 seeds while the real sweep keeps
+  `--seeds`; recap states 2; effective_settings records it; the orchestrator's
+  main (run_stage stubbed) passes `--auto-seeds 2` to both stages and writes
+  seeds 2 to setup_data/.
+
+### One range finder for the test and the pipeline
+
+- scripts/experiments_pipeline/nsr_range_finder.py: the measurement, the
+  sweep-point gates (low-sims, saturated OSR points), the OSR tuning window,
+  zoom, convergence, final range, fit, per-loop plots, recap and CSV, moved
+  from tests/test_nsr_range_finder.py; `run_loops` drives the loops for any
+  dispatch, `loop_settings` builds a loop through build_cal1_settings /
+  build_cal2_settings, `auto_calibrate` is the pipeline's. Groups are matched
+  by group name, no longer by re-reading (tau_3_long, R_long) off each output.
+- tests/test_nsr_range_finder.py submits only, through the module, so it runs
+  the pipeline's code; manual calibration now probes each group's own settings
+  range (`--nsr-min/--nsr-max` still set one for all), and the paste lines are
+  `cal_1.nsr_long_groups` per group. `combine_ranges` (one range covering
+  every group) is gone. tests/run_nsr_range_finder.sh no longer passes bounds.
+- tests/test_nsr_range_zoom_logic.py imports the module; the combine case is
+  replaced by one where two groups loop on their own ranges and converge in 2
+  and 3 loops.
+
+### Settings tool
+
+- Calibration long tab: an Auto calibration row (on/off, loops, sweep
+  points, seeds, loop 1 width) and an "NSR_long range per group" table (empty
+  = cal_1.nsr_long; × reverts a group; a key naming no group is listed with ×
+  to remove it). The cohort table shows each group's sweep, or loop 1 with
+  auto on; Calibration global shows which mode cal_2 runs in. Simulations
+  submitted adds the loops' upper bound. The hand-calibrated-ranges warning
+  is skipped with auto on and counts per-group ranges. `initial_window` moved
+  to the config so the server need not import the range finder.
+
+### Prevalence after onset and total prevalence
+
+- With a long-shedder onset (a day, or at the R switch) the studio's
+  prevalence is the prevalence after the onset: `long_shedders_ratio`, the
+  share of the hosts not yet infected at the onset who are long shedders. The
+  total prevalence is measured beside it (GLOSSARY.md: prevalence, total
+  prevalence). Measurement and labels only; the simulator is unchanged
+  (population.py `_assign_long_shedders` checked against GLOSSARY.md).
+- Total prevalence: n_long / n_infected per simulation, the counts
+  export_transmissions.py already stores per run in `tx/tx_<scenario>.json`
+  from `individuals_data.csv` `type`, which lists only hosts ever infected; so
+  among infected hosts, not all hosts. Per scenario, `panels.prevalence`: mean
+  over simulations and the 2.5-97.5 percentile range of the simulations (their
+  spread), n; no range below 3. Old stores have the counts, so every store
+  gets it without a re-export.
+- export_transmissions.py: `onset_meta` reads the onset from the settings
+  `scenario_meta` reads; `tx/index.json` meta gains per scenario `onset`:
+  null, {"day": d} or {"at_switch": true, "threshold": n}. Not in
+  `_scenarios.scenario_meta`, which fig1's hash covers.
+- panels.py: `/api/index` gains `prevalence` {scenario: {design, scope,
+  onset, total}}; every `/api/panel` answer gains per scenario
+  `prevalence_scope` ("after_onset", "whole", or null for a table exported
+  before this release), `onset`, `prevalence_total` {n, mean, lo, hi},
+  attached outside the memo (`_with_prevalence`), so no scoped hash moves.
+- Store 20261127-1353 (no onset): total prevalence mean (range) SOT 0.99%
+  (0.90-1.06) at 1%, HIV_low 0.99% (0.87-1.12) at 1%, HIV_high 11.97%
+  (11.54-12.28) at 12%, edge_case 0.099% (0.068-0.122) at 0.1%, control 0;
+  50 simulations each.
+- Hashes: build `c5502e4250cf` unchanged, every panels scoped hash unchanged,
+  fig1 `61460eed5227` unchanged; tx stamp `260c776c895a` -> `154631523dfd`
+  (re-export `tx/` for the onset labels; the counts are unchanged, but the
+  index is not byte-identical, so no alias); panels.py whole-file hash
+  (`/api/index` `panels_code`, keys nothing) `223efbad1e2c` -> `82e5c7686488`.
+- For the suite (tools/studio/web/, not edited here): show `prevalence_scope`
+  and `prevalence_total`. Exact strings in the hand-off of this change; not yet
+  applied.
+
+### Tests
+
+- tests/test_auto_calibration.py (new): both stages' main() with the
+  dispatch stubbed and a synthetic OSR response per group.
+- tests/test_total_prevalence.py (new): export_transmissions._one on synthetic
+  individuals data with and without an onset (counts exact; no onset agrees
+  with the design within 4 SE; onset after half the infections gives half),
+  panels.prevalence's mean and range, an old table, onset_meta on three
+  settings files. 15 checks.
+- tests/test_experiment_settings.py: per-group range and auto_calibration
+  validation (`seeds` 1 refused), defaults, `cal1_ranges`, a per-group build.
+
+### On main's intra-host clock (v2.6.18)
+
+- Merged onto v2.6.18. nsr_range_finder.py stage 1 and cal_1's fit
+  (long_nsr_calibration_plot.py) both call extract_ih_regression_data with its
+  defaults (10-day sampling, one row per slot from the 'copies' history), so the
+  loops measure the clock cal_1 fits. The range finder's own simulations write
+  'copies', so no loop falls back to one point per distinct lineage.
+- nsr_range_finder.ungated_osr, stage 1: `len(pts) >= 2` no longer meant a
+  slope could be measured: one row per slot puts several rows at day 0 in any
+  host. It now needs a row after day 0; a seed whose long shedders all ended
+  within 10 days of infection has none, and the through-origin fit on day-0
+  rows alone returns 0. Plots only, as before.
+- A loop of auto calibration made before this merge measured the old clock:
+  Recalibration required for test #20261204-0017's loop crossings
+  (tests/test_auto_calibration.py still uses them, as a synthetic shape only).
+
+------------------------------------------------------------------------
+
 ## Version 2.6.18 — 2026-12-04 — pietro gerletti
 
 ### The intra-host clock: fixed sampling days, one point per slot

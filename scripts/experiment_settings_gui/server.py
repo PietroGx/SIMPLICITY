@@ -258,30 +258,41 @@ def derive(s):
             warn(f"{x['name']}: long_shedder_onset {onset} d is not before the end of "
                  f"the window ({pop['final_time']} d), so no host ever becomes a long shedder",
                  f"scenarios.{i}.long_shedder_onset")
-    c1 = s["cal_1"]
+    c1, auto = s["cal_1"], s["auto_calibration"]
+    own = {frozenset(k.split("+")): r for k, r in c1["nsr_long_groups"].items()}
+    grid = lambda r: [float(f"{v:.4g}") for v in np.geomspace(r["min"], r["max"], r["steps"])]
+    loop1 = lambda r: [float(f"{v:.3g}") for v in
+                       cfg.initial_window((r["min"], r["max"]), auto["wide_orders"])]
     cohorts = []
     if all(r["tau_3_long"] > 0 for r, x in zip(rows, scen) if x["long_shedders_ratio"] > 0):
         for pair in cfg.unique_long_tau_r_long_pairs(sp, scen):
+            label = cfg.group_name_for_pair(pair, sp, scen)
+            r = own.get(frozenset(label.split("+")), c1["nsr_long"])
             cohorts.append(dict(
-                group=cfg.calib_long_group(cfg.group_name_for_pair(pair, sp, scen)),
+                group=cfg.calib_long_group(label), label=label,
                 tau_3_long=pair[0], R_long=pair[1],
                 final_time=cfg.cal1_final_time(pair[0], sp, c1["final_time"],
-                                               c1["min_cycles"])))
-    grid = lambda r: [float(f"{v:.4g}") for v in np.geomspace(r["min"], r["max"], r["steps"])]
-    n1, n2 = c1["nsr_long"]["steps"], s["cal_2"]["nsr_std"]["steps"]
-    sims = dict(cal_1=len(cohorts) * n1 * s["seeds"]["cal"],
+                                               c1["min_cycles"]),
+                own=frozenset(label.split("+")) in own, steps=r["steps"],
+                grid=grid(r), loop1=loop1(r)))
+    n2 = s["cal_2"]["nsr_std"]["steps"]
+    sims = dict(cal_1=sum(c["steps"] for c in cohorts) * s["seeds"]["cal"],
                 cal_2=n2 * s["seeds"]["cal"],
                 exp=len(scen) * s["seeds"]["exp"])
+    loops = auto["max_loops"] * auto["steps"] * auto["seeds"] if auto["enabled"] else 0
+    sims.update(auto_cal_1=len(cohorts) * loops, auto_cal_2=loops)
     sims["total"] = sum(sims.values())
 
     ref = es.load(es.DEFAULT_SETTINGS)
     scale = ("population_size", "infected_individuals_at_start", "R", "final_time")
-    same1, same2 = c1["nsr_long"] == ref["cal_1"]["nsr_long"], s["cal_2"]["nsr_std"] == ref["cal_2"]["nsr_std"]
-    if any(pop[k] != ref["population"][k] for k in scale) and (same1 or same2):
+    same1 = c1["nsr_long"] == ref["cal_1"]["nsr_long"] and not c1["nsr_long_groups"]
+    same2 = s["cal_2"]["nsr_std"] == ref["cal_2"]["nsr_std"]
+    if not auto["enabled"] and any(pop[k] != ref["population"][k] for k in scale) and (same1 or same2):
         warn("The NSR ranges are the ones hand-calibrated for "
              + ", ".join(f"{k}={ref['population'][k]}" for k in scale)
              + "; with a different population they may not bracket the targets. "
-               "Re-choose them (tests/run_nsr_range_finder.sh) before trusting a run.",
+               "Re-choose them (tests/run_nsr_range_finder.sh), or turn on auto "
+               "calibration, before trusting a run.",
              "cal_1.nsr_long.min" if same1 else "cal_2.nsr_std.min")
     c1_i0 = c1["infected_individuals_at_start"]
     if c1_i0 is not None and c1_i0 != i0:
@@ -368,17 +379,21 @@ def derive(s):
                 phase_offset=cfg.phase_offset(sp), scenarios=rows, cohorts=cohorts,
                 cal2_final_time=pop["final_time"],
                 nsr_long_grid=grid(c1["nsr_long"]), nsr_std_grid=grid(s["cal_2"]["nsr_std"]),
+                nsr_std_loop1=loop1(s["cal_2"]["nsr_std"]),
                 simulations=sims, warnings=warnings, warning_paths=paths, timeline=tl)
 
 
 def check(s):
+    """Errors, else the derived values; always cal_1's group names, which the
+    per-group ranges are keyed by, so a stale key can be shown and removed."""
+    groups = list(es.cal1_groups(s.get("scenarios") if isinstance(s, dict) else None).values())
     errs = es.validate(s)
     if errs:
-        return dict(errors=errs)
+        return dict(errors=errs, groups=groups)
     try:
-        return dict(errors=[], derived=derive(s))
+        return dict(errors=[], derived=derive(s), groups=groups)
     except Exception as exc:                                     # noqa: BLE001
-        return dict(errors=[f"derived values failed: {type(exc).__name__}: {exc}"])
+        return dict(errors=[f"derived values failed: {type(exc).__name__}: {exc}"], groups=groups)
 
 
 def launch_command(name):

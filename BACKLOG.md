@@ -70,8 +70,13 @@ it invalidates output produced before it.
   changes the build hash). `figures_gui/export_transmissions.py:179` likewise,
   left alone because it re-stamps the tx table.
 
-- **The studio reads `long_shedders_ratio` as the long-shedder share of
-  infections, which is wrong once `long_shedder_onset` > 0.**
+- [x] **The studio reads `long_shedders_ratio` as the long-shedder share of
+  infections, which is wrong once `long_shedder_onset` > 0.** Resolved in the
+  r-switch release (CHANGELOG top section, "Prevalence after onset and total
+  prevalence"): the design value is labelled after onset (`prevalence_scope`),
+  and the measured total prevalence is served beside it (`prevalence_total`).
+  Open: the suite's studio pages must show both (text in that CHANGELOG
+  entry), and `tx/` must be re-exported for the onset record (below).
   `figures_gui/panels.py:434` (`_prev`) passes the config's ratio through as
   the scenario's prevalence, and the studio labels it against infected hosts.
   With an onset every host infected before it is standard, so the share of
@@ -83,7 +88,8 @@ it invalidates output produced before it.
   recorded settings, the suite, prepare.py, `run.py`) leave `_prev` as it was.
 
 - **Rebuild the studio grid at `c5502e4250cf`, the transmission table at
-  `260c776c895a`.** v2.6.16 moved both (compute.py and export_transmissions.py
+  `154631523dfd`** (the r-switch release moved the tx stamp from
+  `260c776c895a`: tx/index.json's meta records each scenario's onset). v2.6.16 moved both (compute.py and export_transmissions.py
   put their checkout first on sys.path and read `codehash.ALIASES`; compute.py
   says "simulations" for "runs"; export_transmissions.py writes `n_starting_infected` for `n_seeded`), as
   v2.6.10 had (compute.py: one task per (k, m_T) group, `--pairs`; meta from
@@ -104,6 +110,14 @@ it invalidates output produced before it.
   and `check_app.js` against the studio. **Recalibration required** for every
   figure-2 number taken from a build before v2.5.25. Figure 1 rebuilds itself
   locally when its tab is opened (v2.5.27).
+
+- **Auto calibration (v2.6.19): first HPC run, and one gap.** Run one
+  pipeline with `auto_calibration.enabled` and compare each group's recap
+  (`<run>_auto_calibration_#<stamp>/05_Plots/*_recap.txt`) with test
+  #20261204-0017, remembering that test measured the pre-v2.6.18 intra-host
+  clock: its stage-1 crossings are expected to move (Recalibration required). Gap: a `--skip-cal1` relaunch after cal_2's loops already ran is
+  refused by `write_experiment_settings` (group `loop1__calib_std__standard_only`
+  exists), as cal_2's own group would be.
 
 - **`check_completed_simulations` counts a seed valid whose end time is
   unknown.** `check_seeded_simulation_output` tests `os.path.isfile` only, so a

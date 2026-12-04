@@ -43,6 +43,7 @@
 # here, in the config.
 # ============================================================================
 
+import argparse
 import os
 import re
 import sys
@@ -363,13 +364,45 @@ def cal1_final_time(tau_3_long, sp, base=None, cycles=None):
     return int(max(base, np.ceil(needed / base) * base))
 
 
+def initial_window(current, orders):
+    """`orders` orders of magnitude, geometrically centred on `current`: loop 1
+    of auto calibration (nsr_range_finder), from a group's settings range."""
+    c = np.sqrt(current[0] * current[1])
+    h = 10 ** (orders / 2)
+    return (c / h, c * h)
+
+
+def cal1_group_labels(sp, scenarios=None):
+    """{group name: (tau_3_long, R_long)} of cal_1's groups, e.g. 'HIV_low+HIV_high'."""
+    return {group_name_for_pair(p, sp, scenarios): p
+            for p in unique_long_tau_r_long_pairs(sp, scenarios)}
+
+
+def cal1_ranges(sp, default=None, groups=None):
+    """{(tau_3_long, R_long): NSR_long range}: each group's cal_1.nsr_long_groups
+    entry, matched by the scenario names it joins, else cal_1.nsr_long. An entry
+    that names no group raises."""
+    default = NSR_RANGES["cal_long"] if default is None else default
+    groups = CAL1_GROUP_RANGES if groups is None else groups
+    by_names = {frozenset(k.split("+")): r for k, r in groups.items()}
+    labels = cal1_group_labels(sp)
+    stale = set(by_names) - {frozenset(l.split("+")) for l in labels}
+    if stale:
+        raise ValueError(f"cal_1.nsr_long_groups names no cal_1 group: "
+                         f"{sorted('+'.join(sorted(n)) for n in stale)}; the groups are "
+                         f"{sorted(labels)}")
+    return {p: dict(by_names.get(frozenset(l.split("+")), default))
+            for l, p in labels.items()}
+
+
 def build_cal1_settings(seeds, ranges, R=None, ih_virus_emergence_rate=None,
                         consensus=DEFAULT_CONSENSUS):
-    """One group per (tau_3_long, R_long) pair, each sweeping the same
-    NSR_long grid in a 100% long-shedder population, each with its own
-    simulated window (see cal1_final_time). The consensus mode is stated,
-    not inherited: it must match the one the experiment phase runs, or the
-    rates calibrated here do not transfer."""
+    """One group per (tau_3_long, R_long) pair in a 100% long-shedder
+    population, each with its own simulated window (see cal1_final_time).
+    `ranges` is one NSR_long range for every group, or {pair: range} with one
+    per group (cal1_ranges): each group is fitted alone, so each sweeps its
+    own. The consensus mode is stated, not inherited: it must match the one
+    the experiment phase runs, or the rates calibrated here do not transfer."""
     sp = sm.read_standard_parameters_values()
     fixed_params = CAL1_ISOLATED_FIXED_PARAMS.copy()
     fixed_params["final_time"] = CAL1_FINAL_TIME
@@ -384,18 +417,24 @@ def build_cal1_settings(seeds, ranges, R=None, ih_virus_emergence_rate=None,
         # read at dispatch, not at construction: --slurm-time reaches the env
         # through set_slurm_resource_env and must reach the guard with it
         fp = dict(fixed_params, max_runtime=dm.graceful_max_runtime())
-        nsr_values = np.geomspace(ranges['min'], ranges['max'], ranges['steps']).tolist()
+        per_group = 'min' not in ranges
+        pairs = unique_long_tau_r_long_pairs(sp)
+        missing = [p for p in pairs if per_group and p not in ranges]
+        if missing:
+            raise KeyError(f"no NSR_long range for cal_1 group(s) {missing}")
+        grid = lambda r: np.geomspace(r['min'], r['max'], r['steps']).tolist()
         scenario_groups = [
             {
                 'name': calib_long_group(group_name_for_pair((tau, r_long), sp)),
-                'nucleotide_substitution_rate_long': nsr_values,
+                'nucleotide_substitution_rate_long':
+                    grid(ranges[(tau, r_long)] if per_group else ranges),
                 'tau_3_long': tau,
                 'R_long': r_long,
                 # per-group scalar: generate_experiment_settings applies group
                 # overrides after fixed_params, so this wins for this group only
                 'final_time': cal1_final_time(tau, sp),
             }
-            for tau, r_long in unique_long_tau_r_long_pairs(sp)
+            for tau, r_long in pairs
         ]
         return ({'_scenario_groups': scenario_groups}, fp, seeds)
 
@@ -676,16 +715,29 @@ def calibration_dir(stamp):
     return os.path.join(dm.get_data_dir(), f"{EXP_NAME}_#{stamp}")
 
 
+def auto_calibration_name():
+    """Experiment-name prefix of a run's range-finder loops (GLOSSARY.md: auto
+    calibration): their own experiment, so no reader of the run's groups and
+    fits can meet a loop group."""
+    return f"{EXP_NAME}_auto_calibration"
+
+
+def auto_calibration_dir(stamp):
+    return os.path.join(dm.get_data_dir(), f"{auto_calibration_name()}_#{stamp}")
+
+
 def run_export_dirs(stamp, consensus=DEFAULT_CONSENSUS):
     """Every directory one run produces: the calibration experiment and the
-    production one, the same directory for the default mode.
+    production one, the same directory for the default mode, and the auto
+    calibration experiment when the run made one.
 
     The export used to be a `Data/*_#<stamp>` glob, which also swept in
     anything else whose name happened to end in the same number -- a
     range-finder probe, a scratch experiment. Then it named only the
     production directory, so an argmax run never packed its calibration.
     """
-    return list(dict.fromkeys([calibration_dir(stamp), run_dir(stamp, consensus)]))
+    auto = [auto_calibration_dir(stamp)] if os.path.isdir(auto_calibration_dir(stamp)) else []
+    return list(dict.fromkeys([calibration_dir(stamp), run_dir(stamp, consensus), *auto]))
 
 
 def build_exp_scenario_settings(row, n_seeds, consensus=DEFAULT_CONSENSUS):
@@ -821,6 +873,29 @@ NSR_RANGES = {
     "cal_long": dict(SETTINGS["cal_1"]["nsr_long"]),
     "cal_std": dict(SETTINGS["cal_2"]["nsr_std"]),
 }
+# Per-group cal_1 ranges, {group name: range}; a group not named sweeps
+# cal_long. Kept out of NSR_RANGES, whose entries tests/cellconfig patches.
+CAL1_GROUP_RANGES = SETTINGS["cal_1"]["nsr_long_groups"]
+AUTO_CALIBRATION = SETTINGS["auto_calibration"]
+# One seed makes a sweep point's yield 0 or 1: one lost simulation drops it
+# as a low-sims OSR point, and its mean OSR is a single draw.
+AUTO_MIN_SEEDS = es.AUTO_MIN_SEEDS
+
+
+def auto_seeds_arg(v):
+    """argparse type for --auto-seeds: an integer >= AUTO_MIN_SEEDS."""
+    try:
+        n = int(v)
+    except ValueError:
+        n = None
+    if n is None or n < AUTO_MIN_SEEDS:
+        raise argparse.ArgumentTypeError(f"an integer >= {AUTO_MIN_SEEDS}, got {v!r}")
+    return n
+
+
+def auto_settings(seeds=None):
+    """auto_calibration, with --auto-seeds applied when given."""
+    return AUTO_CALIBRATION if seeds is None else dict(AUTO_CALIBRATION, seeds=seeds)
 
 def table_flag(value):
     """A boolean frozen-table cell: pandas reads it as bool, or as text."""

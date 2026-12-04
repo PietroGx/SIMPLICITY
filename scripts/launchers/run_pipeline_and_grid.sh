@@ -78,6 +78,8 @@ YES=0
 CHECK_ONLY=0
 NO_COMPRESS=0
 DROP_SLURM_LOGS=0
+AUTO=""
+AUTO_SEEDS_ARG=""
 
 usage() {
     sed -n '2,47p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -99,6 +101,9 @@ Flags (each resolved value is printed in the checks table):
   --log PATH            the one log                            [Data/logs/pipeline/...]
   --no-compress         skip the Data_Export packing (run data and figure data)
   --drop-slurm-logs     let the packager DELETE each experiment's slurm/ logs
+  --auto, --no-auto     auto / manual calibration     [settings: auto_calibration.enabled]
+  --auto-seeds N        seeds per NSR point in each range-finder loop,
+                        integer >= 2               [settings: auto_calibration.seeds]
   --yes, -y             skip the confirmation prompt
   --check-only          run every check, launch nothing
 EOF
@@ -121,6 +126,9 @@ while [ $# -gt 0 ]; do
         --log)              LOG="$2"; shift ;;
         --no-compress)      NO_COMPRESS=1 ;;
         --drop-slurm-logs)  DROP_SLURM_LOGS=1 ;;
+        --auto)             AUTO=1 ;;
+        --no-auto)          AUTO=0 ;;
+        --auto-seeds)       AUTO_SEEDS_ARG="$2"; shift ;;
         --yes|-y)           YES=1 ;;
         --check-only)       CHECK_ONLY=1 ;;
         -h|--help)          usage; exit 0 ;;
@@ -128,6 +136,11 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+# the floor is the pipeline's AUTO_MIN_SEEDS (impact_long_shedders_config.py)
+if [ -n "$AUTO_SEEDS_ARG" ] && ! { [[ "$AUTO_SEEDS_ARG" =~ ^[0-9]+$ ]] && [ "$AUTO_SEEDS_ARG" -ge 2 ]; }; then
+    echo "--auto-seeds: an integer >= 2, got '$AUTO_SEEDS_ARG'" >&2; exit 2
+fi
+[ -z "$AUTO_SEEDS_ARG" ] || AUTO_SEEDS_ARG=$((10#$AUTO_SEEDS_ARG))   # 08 is not octal
 
 # The settings file, through the pipeline's own loader: a file it would
 # refuse is refused here, before anything else runs.
@@ -141,7 +154,10 @@ blank = lambda v: "" if v is None else v
 for v in (os.path.relpath(os.path.abspath(sys.argv[1] or es.DEFAULT_SETTINGS)),
           cfg.check_stamp(sys.argv[2]) if sys.argv[2] else cfg.new_stamp(),
           s["seeds"]["cal"], s["seeds"]["exp"], s["consensus"],
-          s["slurm"]["mem"], blank(s["slurm"]["mem_cal2"]), blank(s["slurm"]["time"])):
+          s["slurm"]["mem"], blank(s["slurm"]["mem_cal2"]), blank(s["slurm"]["time"]),
+          int(s["auto_calibration"]["enabled"]), s["auto_calibration"]["max_loops"],
+          s["auto_calibration"]["steps"], s["auto_calibration"]["seeds"],
+          len(es.cal1_groups(s["scenarios"]))):
     print(v)
 PY
 ) || { echo "error: the settings file or --stamp was refused (above). Nothing launched." >&2; exit 2; }
@@ -154,6 +170,8 @@ CONSENSUS="${CONSENSUS:-${S[4]}}"
 SLURM_MEM="${SLURM_MEM:-${S[5]}}"
 SLURM_MEM_CAL2="${SLURM_MEM_CAL2:-${S[6]}}"
 SLURM_TIME="${SLURM_TIME:-${S[7]}}"
+AUTO="${AUTO:-${S[8]}}"
+AUTO_LOOPS="${S[9]}"; AUTO_STEPS="${S[10]}"; AUTO_SEEDS="${AUTO_SEEDS_ARG:-${S[11]}}"; N_GROUPS="${S[12]}"
 # every python below, and both stages, read the config through this file
 export SIMPLICITY_EXPERIMENT_SETTINGS="$ROOT/$SETTINGS"
 
@@ -319,6 +337,12 @@ note "--slurm-mem-cal2" "${SLURM_MEM_CAL2:---slurm-mem}  (cal_2 profiles at 301 
 note "--slurm-time" "${SLURM_TIME:-pipeline default (SIMPLICITY_SLURM_TIME)}"
 note "login-node fit workers" \
      "${CAL_WORKERS:-auto, cap 4}  (~1.6 GB each, edge_case seeds)"
+if [ "$AUTO" = "1" ]; then
+    note "calibration" "auto: up to $AUTO_LOOPS range-finder loops per group, $AUTO_STEPS NSR points x $AUTO_SEEDS seeds each${AUTO_SEEDS_ARG:+ (--auto-seeds)}"
+    note "" "  $N_GROUPS cal_1 groups + cal_2: at most $(( (N_GROUPS + 1) * AUTO_LOOPS * AUTO_STEPS * AUTO_SEEDS )) loop simulations, before the sweeps"
+else
+    note "calibration" "manual: the settings file's NSR ranges (cal_1.nsr_long, nsr_long_groups, cal_2.nsr_std)"
+fi
 note "grid experiment" "${GRID_EXP_NAME:-?} #$STAMP, gate at $GRID_SEEDS seeds"
 note "grid store" "$STORE${LIMIT:+  (array throttled to $LIMIT)}"
 note "packing" "$([ "$NO_COMPRESS" -eq 1 ] \
@@ -335,6 +359,8 @@ if [ -n "$SLURM_MEM_CAL2" ]; then STAGE1+=(--slurm-mem-cal2 "$SLURM_MEM_CAL2"); 
 if [ -n "$SLURM_TIME" ]; then STAGE1+=(--slurm-time "$SLURM_TIME"); fi
 if [ "$NO_COMPRESS" -eq 0 ]; then STAGE1+=(--pack-results); fi
 if [ "$DROP_SLURM_LOGS" -eq 1 ]; then STAGE1+=(--drop-slurm-logs); fi
+if [ "$AUTO" = "1" ]; then STAGE1+=(--auto); else STAGE1+=(--no-auto); fi
+if [ -n "$AUTO_SEEDS_ARG" ]; then STAGE1+=(--auto-seeds "$AUTO_SEEDS_ARG"); fi
 
 STAGE2=(python -I figures_gui/prepare.py --slurm --yes --stamp "$STAMP"
         --exp-name "$GRID_EXP_NAME" --seeds "$GRID_SEEDS" --store "$STORE")
@@ -346,6 +372,7 @@ echo "  plan"
 echo "    stage 1  ${STAGE1[*]}"
 echo "             blocks: ${N_SCEN:-?} scenarios x $EXP_SEEDS seeds plus both"
 echo "             calibration sweeps at $CAL_SEEDS seeds per grid point"
+if [ "$AUTO" = "1" ]; then echo "             preceded by the range-finder loops (auto calibration)"; fi
 echo "    stage 2  STAMP=$STAMP EXP_NAME=$GRID_EXP_NAME SEEDS=$GRID_SEEDS" \
      "STORE=$STORE ${STAGE2[*]}"
 echo "             only if stage 1 exits 0; $WANT builds, the transmission table,"

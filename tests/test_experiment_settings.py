@@ -80,6 +80,10 @@ def test_config_reads_the_file():
     check('NSR ranges', cfg.NSR_RANGES,
           {'cal_long': s['cal_1']['nsr_long'], 'cal_std': s['cal_2']['nsr_std']})
     check('scenarios', cfg.SCENARIOS, s['scenarios'])
+    check('no per-group cal_1 range unless the file names one', cfg.CAL1_GROUP_RANGES,
+          s['cal_1']['nsr_long_groups'])
+    check('auto calibration off unless the file turns it on',
+          cfg.AUTO_CALIBRATION, es.OPTIONAL_SECTIONS['auto_calibration'])
     check('the code-level default consensus does not follow the file',
           cfg.DEFAULT_CONSENSUS, 'distribution')
 
@@ -110,6 +114,29 @@ def test_validation():
         'bad Slurm time': (lambda s: s['slurm'].update(time='5h'), 'slurm.time'),
         'unknown consensus': (lambda s: s.update(consensus='mode'), 'consensus'),
         'the old schema, with exp_num': (lambda s: s.update(schema=1, exp_num=2), 'schema'),
+        'a per-group range for no group': (
+            lambda s: s['cal_1'].update(nsr_long_groups={'HIV_low': {'min': 1e-4, 'max': 1e-3,
+                                                                     'steps': 5}}),
+            "cal_1.nsr_long_groups 'HIV_low': not a cal_1 group"),
+        'one group named twice': (
+            lambda s: s['cal_1'].update(nsr_long_groups={
+                'HIV_low+HIV_high': {'min': 1e-4, 'max': 1e-3, 'steps': 5},
+                'HIV_high+HIV_low': {'min': 1e-4, 'max': 1e-3, 'steps': 5}}), 'the same group'),
+        'a per-group range without steps': (
+            lambda s: s['cal_1'].update(nsr_long_groups={'SOT': {'min': 1e-4, 'max': 1e-3}}),
+            "cal_1.nsr_long_groups 'SOT': missing 'steps'"),
+        'a per-group range upside down': (
+            lambda s: s['cal_1'].update(nsr_long_groups={'SOT': {'min': 1e-3, 'max': 1e-4,
+                                                                 'steps': 5}}),
+            'must exceed min'),
+        'auto calibration with 4 sweep points': (
+            lambda s: s.update(auto_calibration={'steps': 4}), 'auto_calibration.steps'),
+        'auto calibration with 1 seed': (
+            lambda s: s.update(auto_calibration={'seeds': 1}), 'auto_calibration.seeds'),
+        'auto calibration on as a string': (
+            lambda s: s.update(auto_calibration={'enabled': 'yes'}), 'auto_calibration.enabled'),
+        'a misspelt auto calibration key': (
+            lambda s: s.update(auto_calibration={'loops': 2}), "unknown key 'loops'"),
     }
     check('the default file is valid', es.validate(default()), [])
     for label, (mutate, needle) in cases.items():
@@ -120,6 +147,37 @@ def test_validation():
     s = default()
     s['population']['R'] = 1
     check('an integer R is stored as a float', type(es.check(s)['population']['R']), float)
+    s = default()
+    s['cal_1']['nsr_long_groups'] = {'HIV_high+HIV_low': {'min': 1, 'max': 2, 'steps': 5},
+                                     'edge_case': {'min': 1e-4, 'max': 1e-3, 'steps': 7}}
+    s['auto_calibration'] = {'enabled': True, 'wide_orders': 2}
+    check('per-group ranges, in any name order, and a partial auto section are valid',
+          es.validate(s), [])
+    n = es.check(s)
+    check('auto calibration keys left out take their defaults',
+          n['auto_calibration'], dict(es.OPTIONAL_SECTIONS['auto_calibration'],
+                                      enabled=True, wide_orders=2.0))
+    check('per-group bounds are stored as floats',
+          type(n['cal_1']['nsr_long_groups']['HIV_high+HIV_low']['min']), float)
+    sp = sm.read_standard_parameters_values()
+    by_pair = cfg.cal1_ranges(sp, groups=n['cal_1']['nsr_long_groups'])
+    labels = cfg.cal1_group_labels(sp)
+    check('cal1_ranges: each group its own, the rest cal_1.nsr_long',
+          {l: by_pair[p] for l, p in labels.items()},
+          {'SOT': cfg.NSR_RANGES['cal_long'],
+           'HIV_low+HIV_high': {'min': 1.0, 'max': 2.0, 'steps': 5},
+           'edge_case': {'min': 1e-4, 'max': 1e-3, 'steps': 7}})
+    try:
+        cfg.cal1_ranges(sp, groups={'nobody': {'min': 1, 'max': 2, 'steps': 3}})
+        got = 'accepted'
+    except ValueError:
+        got = 'refused'
+    check('cal1_ranges refuses a range for no group', got, 'refused')
+    v, _, _ = cfg.build_cal1_settings(1, by_pair)()
+    check('build_cal1_settings sweeps each group over its own range',
+          {g['name']: len(g['nucleotide_substitution_rate_long']) for g in v['_scenario_groups']},
+          {'calib_long__SOT': cfg.NSR_RANGES['cal_long']['steps'],
+           'calib_long__HIV_low+HIV_high': 5, 'calib_long__edge_case': 7})
 
 
 def test_env_var_reaches_a_fresh_interpreter():
@@ -287,13 +345,18 @@ def test_optional_keys():
             with open(path) as fh:
                 raw = json.load(fh)
             s = es.load(path)
-            filled = [s['population'][k] == v for k, v in es.OPTIONAL['population'].items()
-                      if k not in raw['population']]
+            filled = [s[sec][k] == v for sec in es.OPTIONAL for k, v in es.OPTIONAL[sec].items()
+                      if k not in raw[sec]]
+            filled += [s[sec] == d for sec, d in es.OPTIONAL_SECTIONS.items() if sec not in raw]
             filled += [y[k] == v for x, y in zip(raw['scenarios'], s['scenarios'])
                        for k, v in es.SCENARIO_OPTIONAL.items() if k not in x]
             check(f'{f} loads, every optional key it leaves out at its default',
                   all(filled), True)
     raw = default()
+    for sec in es.OPTIONAL_SECTIONS:
+        raw.pop(sec, None)
+    for k in es.OPTIONAL['cal_1']:
+        raw['cal_1'].pop(k, None)
     for k in es.OPTIONAL['population']:
         raw['population'].pop(k, None)
     for x in raw['scenarios']:

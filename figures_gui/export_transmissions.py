@@ -33,7 +33,7 @@ import simplicity.dir_manager as dm
 import simplicity.output_manager as om
 import burnin as pre
 from simplicity.phenotype.distance import hamming_iw
-from _scenarios import EXP_NAME, resolve_scenarios, one_sod, scenario_meta
+from _scenarios import EXP_NAME, resolve_scenarios, one_sod, scenario_meta, setup_dir, consensus_of, es
 
 SCEN_ORDER = ["control", "SOT", "HIV_low", "HIV_high", "edge_case"]
 CELLS = ["ll", "ls", "sl", "ss"]          # transmitter -> recipient, l=long s=standard
@@ -44,6 +44,24 @@ def code_hash():
     """Stamped into index.json so a table built by older code is visible as
     such rather than silently trusted. AST, not bytes (codehash.py)."""
     return ch.published("tx", ch.files_hash([os.path.abspath(__file__)]))
+
+
+def onset_meta(exp_name, stamp):
+    """{scenario: long-shedder onset}, from the settings scenario_meta reads:
+    None (types from creation), {"day": d} or {"at_switch": True, "threshold": n}."""
+    path = os.path.join(setup_dir(stamp, consensus_of(exp_name)), es.RUN_SETTINGS_FILENAME)
+    s = es.load(path if os.path.isfile(path) else es.settings_path())
+    thr = s["population"].get("R_switch_threshold")
+    out = {}
+    for x in s["scenarios"]:
+        on = None
+        if x.get("long_shedders_ratio"):
+            if x.get("long_shedder_onset_at_switch") and thr is not None:
+                on = {"at_switch": True, "threshold": int(thr)}
+            elif (x.get("long_shedder_onset") or 0) > 0:
+                on = {"day": float(x["long_shedder_onset"])}
+        out[x["name"]] = on
+    return out
 
 
 def _b64(a):
@@ -179,6 +197,12 @@ def main():
     except Exception as exc:
         print(f"[tx] scenario_meta unavailable: {exc}")
         meta = {}
+    try:
+        for sc, on in onset_meta(a.exp_name, a.exp_num).items():
+            if sc in meta:
+                meta[sc]["onset"] = on
+    except Exception as exc:
+        print(f"[tx] onset_meta unavailable, meta gets no onset: {exc}")
     for sc in per_scen:
         per_scen[sc].sort(key=lambda r: r["seed"])
         with open(os.path.join(a.out, f"tx_{sc}.json"), "w") as fh:

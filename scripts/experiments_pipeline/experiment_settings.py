@@ -57,7 +57,12 @@ RANGE_KEYS = ("min", "max", "steps")
 # Keys a file may leave out, with the value an absent key means. Files written
 # before they existed load unchanged; with_defaults fills them in.
 OPTIONAL = {"population": {"R_after_switch": None, "R_switch_threshold": None},
-            "cal_1": {"infected_individuals_at_start": None}}
+            "cal_1": {"infected_individuals_at_start": None, "nsr_long_groups": {}}}
+# Whole sections a file may leave out; every key in them has a default.
+OPTIONAL_SECTIONS = {"auto_calibration": {"enabled": False, "max_loops": 3, "steps": 6,
+                                          "seeds": 10, "wide_orders": 3.0}}
+AUTO_MIN_SEEDS = 2   # one seed makes a sweep point's yield 0 or 1 (impact_long_shedders_config, the launcher)
+AUTO_MIN_STEPS = 5   # an OSR tuning window plus one spacing each side narrows only from 5
 SCENARIO_OPTIONAL = {"long_shedder_onset": 0.0, "R_long_after_switch": None,
                      "R_long_switch_threshold": None, "long_shedder_onset_at_switch": False}
 _NAME = re.compile(r"^[A-Za-z0-9]+(_[A-Za-z0-9]+)*$")
@@ -75,6 +80,22 @@ def _is_num(v):
 
 def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
+
+
+def cal1_groups(scenarios):
+    """{frozenset of scenario names: group name} of cal_1's groups: long-shedder
+    scenarios sharing inf_duration_long and R_long, names joined by '+' in file
+    order. The config groups by (tau_3_long, R_long); tau_3_long is
+    inf_duration_long less one constant, so the partition is the same."""
+    by_pair = {}
+    for x in scenarios if isinstance(scenarios, list) else []:
+        try:
+            if x["long_shedders_ratio"] > 0:
+                pair = (round(float(x["inf_duration_long"]), 3), round(float(x["R_long"]), 3))
+                by_pair.setdefault(pair, []).append(x["name"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return {frozenset(n): "+".join(n) for _, n in sorted(by_pair.items())}
 
 
 def validate(s):
@@ -120,7 +141,25 @@ def validate(s):
             if ok and r["max"] <= r["min"]:
                 errs.append(f"{where}: max ({r['max']}) must exceed min ({r['min']})")
 
-    if not obj(s, tuple(KEYS), "settings"):
+    def cal1_group_ranges(groups, scenarios):
+        if not isinstance(groups, dict):
+            errs.append("cal_1.nsr_long_groups: expected an object {group: range}")
+            return
+        known = cal1_groups(scenarios)
+        seen = {}
+        for key, r in groups.items():
+            where = f"cal_1.nsr_long_groups '{key}'"
+            names = frozenset(str(key).split("+"))
+            if names not in known:
+                errs.append(f"{where}: not a cal_1 group; the groups are "
+                            f"{', '.join(known.values()) or 'none'} (long-shedder "
+                            f"scenarios sharing inf_duration_long and R_long, joined by '+')")
+            elif names in seen:
+                errs.append(f"{where}: the same group as '{seen[names]}'")
+            seen.setdefault(names, key)
+            nsr_range(r, where)
+
+    if not obj(s, tuple(KEYS), "settings", OPTIONAL_SECTIONS):
         if not isinstance(s, dict):
             return errs
     if s.get("schema") != SCHEMA:
@@ -202,6 +241,7 @@ def validate(s):
         num(c1["final_time"], "cal_1.final_time", 0, integer=True)
         num(c1["min_cycles"], "cal_1.min_cycles", 1, integer=True, strict=False)
         nsr_range(c1["nsr_long"], "cal_1.nsr_long")
+        cal1_group_ranges(c1.get("nsr_long_groups", {}), sc)
     c2 = s.get("cal_2")
     if obj(c2, KEYS["cal_2"], "cal_2"):
         nsr_range(c2["nsr_std"], "cal_2.nsr_std")
@@ -215,6 +255,16 @@ def validate(s):
         num(sd["exp"], "seeds.exp", 1, integer=True, strict=False)
     if "consensus" in s and s["consensus"] not in CONSENSUS_MODES:
         errs.append(f"consensus: one of {list(CONSENSUS_MODES)}, got {s['consensus']!r}")
+    a = s.get("auto_calibration", {})
+    if obj(a, (), "auto_calibration", OPTIONAL_SECTIONS["auto_calibration"]):
+        if not isinstance(a.get("enabled", False), bool):
+            errs.append(f"auto_calibration.enabled: true or false, got {a['enabled']!r}")
+        num(a.get("max_loops", 1), "auto_calibration.max_loops", 1, integer=True, strict=False)
+        num(a.get("steps", AUTO_MIN_STEPS), "auto_calibration.steps", AUTO_MIN_STEPS,
+            integer=True, strict=False)
+        num(a.get("seeds", AUTO_MIN_SEEDS), "auto_calibration.seeds", AUTO_MIN_SEEDS,
+            integer=True, strict=False)
+        num(a.get("wide_orders", 1.0), "auto_calibration.wide_orders", 0)
     sl = s.get("slurm")
     if obj(sl, KEYS["slurm"], "slurm"):
         if not (isinstance(sl["mem"], str) and _MEM.match(sl["mem"])):
@@ -243,10 +293,13 @@ def with_defaults(s):
     s = json.loads(json.dumps(s))
     if not isinstance(s, dict):
         return s
-    for sec, defaults in OPTIONAL.items():
+    if s.get("schema") == SCHEMA:
+        for sec in OPTIONAL_SECTIONS:
+            s.setdefault(sec, {})
+    for sec, defaults in {**OPTIONAL, **OPTIONAL_SECTIONS}.items():
         if isinstance(s.get(sec), dict):
             for k, v in defaults.items():
-                s[sec].setdefault(k, v)
+                s[sec].setdefault(k, json.loads(json.dumps(v)))
     scenarios = s.get("scenarios")
     for x in scenarios if isinstance(scenarios, list) else []:
         if isinstance(x, dict):
@@ -270,8 +323,10 @@ def normalize(s):
         for k in SCENARIO_FLOATS:
             if x[k] is not None:
                 x[k] = float(x[k])
-    for r in (s["cal_1"]["nsr_long"], s["cal_2"]["nsr_std"]):
+    for r in (s["cal_1"]["nsr_long"], s["cal_2"]["nsr_std"],
+              *s["cal_1"]["nsr_long_groups"].values()):
         r["min"], r["max"] = float(r["min"]), float(r["max"])
+    s["auto_calibration"]["wide_orders"] = float(s["auto_calibration"]["wide_orders"])
     return s
 
 

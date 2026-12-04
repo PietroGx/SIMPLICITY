@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Auto-calibration logic of tests/test_nsr_range_finder.py on synthetic node
-# tables: no simulation runs. Each case builds the table a loop would measure
-# and checks what the finder does next. Run from the repo root:
+# Auto-calibration logic of scripts/experiments_pipeline/nsr_range_finder.py
+# (what the pipeline's --auto and tests/test_nsr_range_finder.py both run) on
+# synthetic sweep-point tables: no simulation runs. Each case builds the table
+# a loop would measure and checks what the finder does next. Run from the repo
+# root:
 #   python tests/test_nsr_range_zoom_logic.py
 
 import os
@@ -11,8 +13,9 @@ import sys
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import test_nsr_range_finder as f
+REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
+sys.path[:0] = [REPO, os.path.join(REPO, 'scripts', 'experiments_pipeline')]
+import nsr_range_finder as f
 
 TARGET = 1e-3
 WINDOW_D = 365.25          # d == mean OSR, so saturation sits at OSR 0.1
@@ -204,22 +207,56 @@ def case_confirmed():
     check("no previous loop", not f.confirmed({'lo': 2, 'hi': 4}, None))
 
 
-def case_combine():
-    print("cohorts disagree")
-    finals = {'SOT': {'min': 1e-4, 'max': 1e-3}, 'edge_case': {'min': 1e-5, 'max': 1e-4}}
-    hist = {'SOT': table([1e-4, 1e-3], [1e-4, 1e-3]),
-            'edge_case': table([1e-5, 1e-4, 5e-4], [1e-5, 1e-4, 0.5])}
-    c = f.combine_ranges(finals, hist)
-    check("combined range covers both", c['min'] == 1e-5 and c['max'] == 1e-3)
-    check("warns past one order", any('orders' in w for w in c['warnings']), str(c['warnings']))
-    check("warns that edge_case saturates inside it",
-          any(w.startswith('edge_case') for w in c['warnings']))
+def case_groups_independent():
+    print("groups loop on their own ranges and stop on their own")
+    truth = {'near': 3e-4, 'far': 3e-6}            # crossing NSR = TARGET / slope
+    slope = {k: TARGET / v for k, v in truth.items()}
+    starts = {'near': f.initial_window((1e-4, 1e-3), 3), 'far': f.initial_window((1e-4, 1e-3), 3)}
+    seen = []
+
+    def dispatch(p, windows):
+        seen.append((p, dict(windows)))
+        return 'test_zoom_logic', {l: l for l in windows}
+
+    def collect(experiment, stage, groups, min_seq, min_len):
+        pts, att = [], []
+        for l in groups:
+            for n in np.geomspace(*seen[-1][1][l], STEPS):
+                att.append({'group': l, 'nsr': n, 'n_seeds': 10, 'reasons': {}, 'gated_osr': []})
+                pts += [{'group': l, 'nsr': n, 'observed_substitution_rate': slope[l] * n}] * 10
+        return pd.DataFrame(pts), pd.DataFrame(att)
+
+    real = f.collect_points
+    f.collect_points = collect
+    try:
+        res = f.run_loops(1, starts, {'near': WINDOW_D, 'far': WINDOW_D}, TARGET, dispatch,
+                          STEPS, 5, 30, 100, model='lin')
+    finally:
+        f.collect_points = real
+    check("each loop is given only the groups still looping",
+          all(set(w) == {l for l in starts if any(r['group'] == l and r['loop'] == p
+                                                 for r in res['rows'])}
+              for p, w in seen), str([(p, sorted(w)) for p, w in seen]))
+    check("loop 1: both groups start from their own range", set(seen[0][1]) == {'near', 'far'})
+    for l in starts:
+        fin = res['finals'].get(l)
+        check(f"{l}: converged", res['state'][l]['status'] == 'converged',
+              res['state'][l]['status'])
+        check(f"{l}: final range contains its own crossing",
+              fin is not None and fin['min'] < truth[l] < fin['max'],
+              f"{fin and (round(fin['min'], 9), round(fin['max'], 9))}")
+    loops = {l: max(r['loop'] for r in res['rows'] if r['group'] == l) for l in starts}
+    check("the far group needs more loops than the near one", loops['far'] > loops['near'],
+          str(loops))
+    rec = f.recommended(res['finals'], {'near': 10, 'far': 7})
+    check("each recommended range keeps its own steps",
+          (rec['near']['steps'], rec['far']['steps']) == (10, 7))
 
 
 if __name__ == "__main__":
     for case in (case_monotone_noise, case_saturated_tail, case_low_sims_point,
                  case_target_outside, case_shift_anchor, case_gap_below_saturation,
-                 case_all_unusable, case_max_loops, case_confirmed, case_combine):
+                 case_all_unusable, case_max_loops, case_confirmed, case_groups_independent):
         case()
     print(f"\n{'FAILED: ' + ', '.join(FAILS) if FAILS else 'all passed'}")
     sys.exit(1 if FAILS else 0)

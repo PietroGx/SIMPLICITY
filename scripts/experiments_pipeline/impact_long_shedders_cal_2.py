@@ -44,14 +44,15 @@ import simplicity.phenotype.distance as dis
 from experiment_script_runner import run_experiment_phase_script
 from impact_long_shedders_config import (
     SETTINGS, check_stamp,
-    SCENARIOS, EXP_NAME, NSR_RANGES, calib_std_group,
+    SCENARIOS, EXP_NAME, NSR_RANGES, calib_std_group, CAL2_GROUP_NAME,
     setup_dir, TABLE_FILENAME, TABLE_COLUMNS,
     CAL2_FINAL_TIME, USER_FIXED_PARAMS,
     derive_scenario_params, lookup_long_nsr, build_cal2_settings,
     CONSENSUS_MODES, DEFAULT_CONSENSUS,
     add_slurm_resource_args, set_slurm_resource_env, print_fixed_params,
-    set_calibration_output_env,
+    set_calibration_output_env, auto_seeds_arg, auto_settings,
 )
+import nsr_range_finder
 from long_nsr_calibration_plot import (read_calibrated_long_nsr,
                                        write_osr_per_seed,
                                        EXPECTED_SEED_SKIPS, record_seed_skip,
@@ -276,6 +277,15 @@ def main():
                         choices=['lin', 'log', 'exp', 'tan'])
     parser.add_argument('--min-seq', type=int, default=30)
     parser.add_argument('--min-len', type=int, default=100)
+    parser.add_argument('--auto', action=argparse.BooleanOptionalAction,
+                        default=SETTINGS['auto_calibration']['enabled'],
+                        help="Auto calibration: range-finder loops before the sweep "
+                             "(settings: auto_calibration; default: "
+                             f"{'on' if SETTINGS['auto_calibration']['enabled'] else 'off'}).")
+    parser.add_argument('--auto-seeds', type=auto_seeds_arg, default=None,
+                        help="Seeds per NSR point in each range-finder loop, for this "
+                             "run (default: auto_calibration.seeds, "
+                             f"{SETTINGS['auto_calibration']['seeds']}).")
     parser.add_argument('--workers', type=int, default=None,
                         help="Processes for the per-seed extraction "
                              "(default: SLURM_CPUS_PER_TASK, else the core "
@@ -288,12 +298,23 @@ def main():
     # calibration reads four files; do not write the other three
     set_calibration_output_env()
 
+    numbered = f"{EXP_NAME}_#{args.stamp}"
+    dm.mark_experiment_started(numbered)
+    ranges = NSR_RANGES['cal_std']
+    if args.auto:
+        ranges = nsr_range_finder.auto_calibrate(
+            2, args.stamp, args.runner, args.target_osr_std,
+            dict(R=args.R, ih_virus_emergence_rate=args.ih_virus_emergence_rate,
+                 consensus=args.consensus),
+            min_seq=args.min_seq, min_len=args.min_len,
+            model=args.model, auto=auto_settings(args.auto_seeds))[CAL2_GROUP_NAME]
     settings_func = build_cal2_settings(
-        args.seeds, NSR_RANGES['cal_std'], args.R,
+        args.seeds, ranges, args.R,
         args.ih_virus_emergence_rate, consensus=args.consensus)
 
     print(f"\n[Stage 2] Standard-only sweep (R={args.R}, no long shedders, "
-         f"final_time={CAL2_FINAL_TIME}, consensus={args.consensus})")
+         f"final_time={CAL2_FINAL_TIME}, consensus={args.consensus}, "
+         f"{'auto' if args.auto else 'manual'} calibration)")
     varying, fixed_params, n_seeds = settings_func()
     print_fixed_params(fixed_params)
     print(f"Seeds per grid point: {n_seeds}")
@@ -305,8 +326,6 @@ def main():
         print(f"  {g['name']:14s} NSR grid: {len(nsr_vals)} pts "
              f"[{min(nsr_vals):.6f} .. {max(nsr_vals):.6f}]")
 
-    numbered = f"{EXP_NAME}_#{args.stamp}"
-    dm.mark_experiment_started(numbered)
     # append: cal_1 wrote this experiment, and its groups are finished. Only
     # the groups below are run.
     groups = run_experiment_phase_script(args.runner, args.stamp,
