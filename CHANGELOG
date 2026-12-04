@@ -5,6 +5,29 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.29 — 2026-12-04 — pietro gerletti
+
+### Slurm runner: a controller error while releasing tasks is retried, not fatal
+
+The full Test_R_switch run #20261204-2135 died at 22:06, 30 min in: range-finder
+loop 1 had completed (180/180) and cal_1's sweep was releasing its tasks (61/300
+completed) when squeue printed `slurm_load_jobs error: Socket timed out on
+send/recv operation` and exited non-zero. `release_simulations`
+(simplicity/runners/slurm.py) asserted on squeue's and scontrol release's exit
+code, so cal_1 raised, the orchestrator job failed, cancelled its arrays and
+dropped stage 2. A timeout of the same calls was already retried; a non-zero exit
+now is too: one `[release] ... exited N; leaving these tasks ... for the next
+pass` line, and the next poll (7 s) tries again. Tasks that did start record their
+own state, so a partly applied `scontrol release` is not repeated for them.
+tests/test_slurm_release_transient.py drives the real polling loop with the first
+two squeue calls and the first scontrol release failing: all repeats complete,
+each once; without the fix it raises the same AssertionError. sbatch's own exit
+check at submission (line ~329) is unchanged: it fails before anything runs and
+the run resumes with `--stamp`.
+
+Owner's recovery: pull, then resume with `--stamp 20261204-2135`; completed
+simulations are kept.
+
 ## Version 2.6.28 — 2026-12-04 — pietro gerletti
 
 ### Launcher: `--begin TIME` holds the orchestrator job until TIME

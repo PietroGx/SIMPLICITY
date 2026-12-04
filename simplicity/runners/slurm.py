@@ -639,7 +639,12 @@ def release_simulations(experiment_name, pairs, n: int):
         print(f"[release] squeue timed out after {SLURM_QUERY_TIMEOUT_S}s; "
               f"leaving these tasks held for the next pass")
         return
-    assert slurm_process.returncode == 0
+    if slurm_process.returncode != 0:
+        # a transient controller error (e.g. "slurm_load_jobs error: Socket
+        # timed out"): same as a timeout, the next poll tries again
+        print(f"[release] squeue exited {slurm_process.returncode}; "
+              f"leaving these tasks held for the next pass")
+        return
     array_job_id_set = set(line.strip() for line in slurm_process.stdout.decode().splitlines(keepends=False)[1:])
     if len(array_job_id_set) == 0:
         raise Exception("no held task in the job array. Hint: check slurm log output for error occurring before the started state ")
@@ -660,7 +665,12 @@ def release_simulations(experiment_name, pairs, n: int):
         print(f"[release] scontrol release timed out after "
               f"{SLURM_QUERY_TIMEOUT_S}s; leaving these tasks held")
         return
-    assert slurm_process.returncode == 0
+    if slurm_process.returncode != 0:
+        # tasks that did start record their own state; the rest stay
+        # SUBMITTED and the next poll releases them again
+        print(f"[release] scontrol release exited {slurm_process.returncode}; "
+              f"leaving these tasks for the next pass")
+        return
 
     for group, index in to_release.values():
         jobs.set_state(experiment_name, group, index, jobs.RELEASED)
