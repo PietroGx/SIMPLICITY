@@ -140,7 +140,9 @@ DEFAULT_CONSENSUS = "distribution"
 # ONE experiment per run (stage 8e). Every phase is a set of named GROUPS
 # inside impact_long_shedders_#N; there is no longer an experiment per
 # calibration stage or per scenario.
-EXP_NAME = "impact_long_shedders"
+# SIMPLICITY_SMOKE=1, the smoke test (GLOSSARY.md): every name carries test.
+SMOKE_PREFIX = "test_smoke_"
+EXP_NAME = (SMOKE_PREFIX if os.environ.get("SIMPLICITY_SMOKE") == "1" else "") + "impact_long_shedders"
 TABLE_FILENAME = "nsr_calibration_table.csv"
 
 

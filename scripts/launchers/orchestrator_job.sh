@@ -11,8 +11,8 @@
 # exit code passed through.
 #
 # --cancel-stamp S: when CMD exits non-zero or the job is cancelled or hits
-# its time limit (SIGTERM), every other job of this user whose name starts
-# with impact_long_shedders and carries #S -- the stage arrays CMD submitted
+# its time limit (SIGTERM), every other job of this user whose name holds
+# impact_long_shedders and #S -- the stage arrays CMD submitted, smoke ones too
 # -- is scancelled. Otherwise their held tasks would sit in the queue forever,
 # and a resume would race the tasks still running. Completed simulations stay
 # on disk; relaunching with --stamp S resumes from them.
@@ -37,7 +37,7 @@ done
 stamp_jobs() {
     squeue -u "$USER" -h -o '%A %j' 2>/dev/null \
         | awk -v s="#$CANCEL" -v me="${SLURM_JOB_ID:-}" \
-              '$1 != me && $2 ~ /^impact_long_shedders/ && index($2, s) { print $1 }' | sort -u
+              '$1 != me && index($2, "impact_long_shedders") && index($2, s) { print $1 }' | sort -u
 }
 cancel_stamp() {
     [ -n "$CANCEL" ] || return 0

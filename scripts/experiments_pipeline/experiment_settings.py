@@ -404,3 +404,38 @@ def reservoir(population_size):
     """Individuals a simulation of this size allocates (simplicity/population.py)."""
     from simplicity.population import RESERVOIR_PER_CAPITA
     return RESERVOIR_PER_CAPITA * population_size
+
+
+# The smoke test (GLOSSARY.md): the same file, sizes shrunk. Values and their
+# reasons in CHANGELOG 2.6.26.
+SMOKE = {"population_size": 1000, "final_time": 365, "cal1_final_time": 365,
+         "cal1_infected": 50, "steps": 4, "seeds": 2, "auto_steps": AUTO_MIN_STEPS,
+         "auto_seeds": AUTO_MIN_SEEDS, "time": "00:30:00", "orchestrator_time": "02:00:00"}
+
+
+def smoke(s):
+    """A valid settings dict shrunk for the smoke test: population, windows,
+    sweep points, seeds, one range-finder loop, short walltimes. Scenarios,
+    groups, R switch and onset, targets, consensus, qos and memory are kept;
+    switch thresholds scale with the population."""
+    s = normalize(s)
+    p, k = s["population"], SMOKE["population_size"] / s["population"]["population_size"]
+    scale = lambda n: None if n is None else max(1, int(round(n * min(k, 1))))
+    p["population_size"] = min(p["population_size"], SMOKE["population_size"])
+    p["infected_individuals_at_start"] = min(p["infected_individuals_at_start"],
+                                             p["population_size"] // 10)
+    p["final_time"] = min(p["final_time"], SMOKE["final_time"])
+    p["R_switch_threshold"] = scale(p["R_switch_threshold"])
+    for x in s["scenarios"]:
+        x["R_long_switch_threshold"] = scale(x["R_long_switch_threshold"])
+    c1 = s["cal_1"]
+    c1.update(final_time=min(c1["final_time"], SMOKE["cal1_final_time"]), min_cycles=1,
+              infected_individuals_at_start=min(c1["infected_individuals_at_start"]
+                                                or p["infected_individuals_at_start"],
+                                                SMOKE["cal1_infected"]))
+    for r in (c1["nsr_long"], s["cal_2"]["nsr_std"], *c1["nsr_long_groups"].values()):
+        r["steps"] = min(r["steps"], SMOKE["steps"])
+    s["seeds"] = {"cal": SMOKE["seeds"], "exp": SMOKE["seeds"]}
+    s["auto_calibration"].update(max_loops=1, steps=SMOKE["auto_steps"], seeds=SMOKE["auto_seeds"])
+    s["slurm"].update(time=SMOKE["time"], orchestrator_time=SMOKE["orchestrator_time"])
+    return check(s, "smoke settings")

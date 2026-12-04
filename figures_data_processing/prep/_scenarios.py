@@ -42,15 +42,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 from impact_long_shedders_config import (
     exp_group, scenario_experiment, scenario_output_dirs, scenario_label,
-    resolve_stamp, setup_dir, consensus_of)
+    resolve_stamp, setup_dir, consensus_of, exp_name as _exp_name)
 import experiment_settings as es
 
 # The DEFAULT consensus mode owns the bare name. v2.4.92 made that
 # distribution; before it, a bare name meant argmax and "_dist" meant
 # distribution. Older runs on disk still carry the old convention.
-EXP_NAME = "impact_long_shedders"
-# impact_long_shedders_config.CONSENSUS_SUFFIX['argmax']
-ARGMAX_EXP_NAME = "impact_long_shedders_amx"
+# impact_long_shedders, or test_smoke_impact_long_shedders under SIMPLICITY_SMOKE=1
+EXP_NAME = _exp_name("distribution")
+ARGMAX_EXP_NAME = _exp_name("argmax")
 
 # exp_name -> the module holding the SCENARIOS
 _CONFIG_MODULES = {

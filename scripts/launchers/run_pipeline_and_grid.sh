@@ -70,6 +70,7 @@ SETTINGS=""
 STAMP=""
 STAMP_TYPED=0
 RESUME=0
+SMOKE=0
 SEEDS_ALL=""
 CAL_SEEDS=""
 EXP_SEEDS=""
@@ -100,6 +101,9 @@ usage() {
 Usage: run_pipeline_and_grid.sh F [flags]       (or --settings F)
 
   --check-only          run every check, launch nothing
+  --smoke               the smoke test: F shrunk (experiment_settings.smoke),
+                        every name test_smoke_*, store Data/test_smoke_figures,
+                        a PASS/FAIL summary; ~10-15 min (CHANGELOG 2.6.26)
   --yes, -y             skip the confirmation prompt
   --verbose             print the full checks table, resolved settings and
                         stage commands on screen too (always in the log)
@@ -156,6 +160,7 @@ while [ $# -gt 0 ]; do
         --auto-seeds)       AUTO_SEEDS_ARG="$2"; typed "$1" "$2"; shift ;;
         --yes|-y)           YES=1 ;;
         --check-only)       CHECK_ONLY=1 ;;
+        --smoke)            SMOKE=1; typed "$1" ;;
         --verbose)          VERBOSE=1 ;;
         -h|--help)          usage; exit 0 ;;
         -*) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -181,15 +186,29 @@ EXP_SEEDS="${EXP_SEEDS:-$SEEDS_ALL}"; EXP_OVR="$EXP_SEEDS"
 
 # The settings file, through the pipeline's own loader: a file it would
 # refuse is refused here, before anything else runs.
-RESOLVED=$(python - "$SETTINGS" "$STAMP" <<'PY'
+SETTINGS_ORIG="$SETTINGS"
+SMOKE_ENV=(); JPFX=""
+if [ "$SMOKE" -eq 1 ]; then
+    export SIMPLICITY_SMOKE=1
+    SMOKE_ENV=(env SIMPLICITY_SMOKE=1); JPFX="test_smoke_"
+    [ "$STORE" != "$DEFAULT_STORE" ] || STORE="$ROOT/Data/test_smoke_figures"
+fi
+RESOLVED=$(python - "$SETTINGS" "$STAMP" "$SMOKE" <<'PY'
 import os, sys
 sys.path.insert(0, "scripts/experiments_pipeline")
 import experiment_settings as es
 import impact_long_shedders_config as cfg
 s = es.load(sys.argv[1])
+stamp = cfg.check_stamp(sys.argv[2]) if sys.argv[2] else cfg.new_stamp()
+path = sys.argv[1]
+if sys.argv[3] == "1":
+    s = es.smoke(s)
+    path = os.path.join("Data", "logs", "pipeline", f"{cfg.SMOKE_PREFIX}settings_"
+                        f"{os.path.splitext(os.path.basename(sys.argv[1]))[0]}_#{stamp}.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    es.write(s, path)
 blank = lambda v: "" if v is None else v
-for v in (os.path.relpath(os.path.abspath(sys.argv[1])),
-          cfg.check_stamp(sys.argv[2]) if sys.argv[2] else cfg.new_stamp(),
+for v in (os.path.relpath(os.path.abspath(path)), stamp,
           s["seeds"]["cal"], s["seeds"]["exp"], s["consensus"],
           s["slurm"]["mem"], blank(s["slurm"]["mem_cal2"]), blank(s["slurm"]["time"]),
           blank(s["slurm"]["qos"]),
@@ -356,14 +375,17 @@ fi
 # Not clean is a warning, not a refusal: the pipeline records the file it ran
 # with in the run's setup_data/, which is what attributes the run.
 SETTINGS_STATE="clean"
-if ! git ls-files --error-unmatch "$SETTINGS" >/dev/null 2>&1; then
+if ! git ls-files --error-unmatch "$SETTINGS_ORIG" >/dev/null 2>&1; then
     SETTINGS_STATE="untracked"
-    warn "settings file" "$SETTINGS untracked (recorded in the run's setup_data/)"
-elif [ -n "$(git status --porcelain -- "$SETTINGS")" ]; then
+    warn "settings file" "$SETTINGS_ORIG untracked (recorded in the run's setup_data/)"
+elif [ -n "$(git status --porcelain -- "$SETTINGS_ORIG")" ]; then
     SETTINGS_STATE="modified"
-    warn "settings file" "$SETTINGS modified (recorded in the run's setup_data/)"
+    warn "settings file" "$SETTINGS_ORIG modified (recorded in the run's setup_data/)"
 else
-    note "settings file" "$SETTINGS (tracked, clean)"
+    note "settings file" "$SETTINGS_ORIG (tracked, clean)"
+fi
+if [ "$SMOKE" -eq 1 ]; then
+    note "smoke settings" "$SETTINGS (shrunk from $SETTINGS_ORIG)"
 fi
 
 # --- the grid that follows ----------------------------------------------
@@ -425,11 +447,11 @@ fi
 ORCH_OUT="$ROOT/Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_orchestrator_#$STAMP.out"
 PREP_OUT="$ROOT/Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_prepare_#$STAMP.out"
 JOB=(--chdir="$ROOT" --export="ALL,SIMPLICITY_ROOT=$ROOT" --open-mode=append)
-SB1=(sbatch --parsable "${QOS[@]}" --job-name="orchestrator_#$STAMP"
+SB1=(sbatch --parsable "${QOS[@]}" --job-name="${JPFX}orchestrator_#$STAMP"
      --cpus-per-task="$ORCH_CPUS" --mem="$ORCH_MEM" --time="$ORCH_TIME"
      --output="$ORCH_OUT" "${JOB[@]}"
      scripts/launchers/orchestrator_job.sh --cancel-stamp "$STAMP" --)
-SB2=(sbatch --parsable "${QOS[@]}" --job-name="prepare_#$STAMP"
+SB2=(sbatch --parsable "${QOS[@]}" --job-name="${JPFX}prepare_#$STAMP"
      --dependency=afterok:JOB1 --kill-on-invalid-dep=yes
      --cpus-per-task=1 --mem="$ORCH_MEM" --time=04:00:00
      --output="$PREP_OUT" "${JOB[@]}"
@@ -440,7 +462,15 @@ STAGE2=(python -I figures_data_processing/prepare.py --slurm --yes --stamp "$STA
 [ "$STORE" = "$DEFAULT_STORE" ] || STAGE2+=(--store "$STORE")
 [ "$SLURM_QOS_SET" -eq 0 ] || STAGE2+=(--slurm-qos "$SLURM_QOS")
 [ "$NO_COMPRESS" -eq 1 ] || STAGE2+=(--pack)
-[ -z "$LIMIT" ] || STAGE2+=(-- --limit "$LIMIT")
+EXTRA2=()
+[ "$SMOKE" -eq 0 ] || EXTRA2+=(--warm-shards 4)
+[ -z "$LIMIT" ] || EXTRA2+=(--limit "$LIMIT")
+[ "${#EXTRA2[@]}" -eq 0 ] || STAGE2+=(-- "${EXTRA2[@]}")
+PIPE_LOG="Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_pipeline_#$STAMP.log"
+# what job 2 runs: prepare.py, or under --smoke prepare.py and the check job after it
+JOB2=(env SIMPLICITY_SLURM_QOS="$SLURM_QOS" "${SMOKE_ENV[@]:1}")
+[ "$SMOKE" -eq 0 ] || JOB2+=(bash scripts/launchers/smoke_stage2.sh "$STAMP" "$ROOT/$PIPE_LOG" --)
+JOB2+=("${STAGE2[@]}")
 
 # --- what was resolved: the log, and the screen with --verbose -----------
 DETAIL+=$'\n'"  resolved settings"$'\n'
@@ -469,14 +499,14 @@ row "overrides" "${TYPED[*]:-none}"
 DETAIL+=$'\n'"  plan"$'\n'
 DETAIL+="    stage 1  PYTHONUNBUFFERED=1 ${STAGE1[*]}"$'\n'
 DETAIL+="    stage 2  SIMPLICITY_SLURM_QOS=$SLURM_QOS ${STAGE2[*]}   (only if stage 1 exits 0)"$'\n'
-DETAIL+="    job 1    ${SB1[*]} ${STAGE1[*]}"$'\n'
-DETAIL+="    job 2    ${SB2[*]} env SIMPLICITY_SLURM_QOS=$SLURM_QOS ${STAGE2[*]}"$'\n'
+DETAIL+="    job 1    ${SB1[*]} ${SMOKE_ENV[*]} ${STAGE1[*]}"$'\n'
+DETAIL+="    job 2    ${SB2[*]} ${JOB2[*]}"$'\n'
 
 # --- the screen ------------------------------------------------------------
-PIPE_LOG="Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_pipeline_#$STAMP.log"
 SCREEN="$(
     [ "$VERBOSE" -eq 0 ] || printf '%s\n' "$DETAIL"
-    printf '%-10s %s\n' "${RUN_NAME:-?} #$STAMP" "  $(basename "$SETTINGS") ($TREE)"
+    printf '%-10s %s\n' "${RUN_NAME:-?} #$STAMP" "  $(basename "$SETTINGS_ORIG") ($TREE)"
+    [ "$SMOKE" -eq 0 ] || printf '%-10s %s\n' SMOKE "shrunk copy ${SETTINGS#Data/logs/pipeline/}, figure store ${STORE#$ROOT/}"
     printf '%-10s %s\n' run "${N_SCEN:-?} scenarios x $EXP_SEEDS seeds, consensus $CONSENSUS"
     if [ "$AUTO" = "1" ]; then
         printf '%-10s %s\n' calib "$N_GROUPS cal_1 groups + cal_2 x $CAL_SEEDS seeds; auto (<=$AUTO_LOOPS loops of $AUTO_STEPS NSR points x $AUTO_SEEDS seeds)"
@@ -522,16 +552,16 @@ exec > >(tee -a "$LOG") 2>&1
 mkdir -p "$(dirname "$ORCH_OUT")"
 
 echo
-log_line "job 1 (orchestrator, stage 1): ${SB1[*]} ${STAGE1[*]}"
-if ! OUT1=$("${SB1[@]}" "${STAGE1[@]}"); then
+log_line "job 1 (orchestrator, stage 1): ${SB1[*]} ${SMOKE_ENV[*]} ${STAGE1[*]}"
+if ! OUT1=$("${SB1[@]}" "${SMOKE_ENV[@]}" "${STAGE1[@]}"); then
     log_line "sbatch refused the orchestrator job. Nothing submitted."
     exit 1
 fi
 J1="${OUT1%%;*}"
 SB2=("${SB2[@]/afterok:JOB1/afterok:$J1}")
 log_line "job 1 = $J1"
-log_line "job 2 (prepare, stage 2): ${SB2[*]} env SIMPLICITY_SLURM_QOS=$SLURM_QOS ${STAGE2[*]}"
-if ! OUT2=$("${SB2[@]}" env SIMPLICITY_SLURM_QOS="$SLURM_QOS" "${STAGE2[@]}"); then
+log_line "job 2 (prepare, stage 2): ${SB2[*]} ${JOB2[*]}"
+if ! OUT2=$("${SB2[@]}" "${JOB2[@]}"); then
     log_line "sbatch refused the prepare job. Stage 1 runs anyway (job $J1); submit stage 2"
     log_line "after it, or scancel $J1."
     exit 1
@@ -546,4 +576,6 @@ echo "  progress:  tail -f ${ORCH_OUT#$ROOT/}"
 echo "  full log:  tail -f $PIPE_LOG"
 echo "  queue:     squeue -u $USER"
 echo "  stop:      scancel $J1   (cancels its arrays, drops $J2; resume: --stamp $STAMP)"
+echo "  verdict:   sed -n '/===== run summary/,\$p' $PIPE_LOG"
+[ "$SMOKE" -eq 0 ] || echo "             (stage 1's PASS/FAIL, then stage 2's from test_smoke_check_#$STAMP)"
 echo "  launcher log: $LOG"

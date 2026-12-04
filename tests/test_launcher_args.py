@@ -19,7 +19,9 @@ Checked:
   cal_1 the same command for the v2.6.22 long stage-1 command and the new
   short one, plain and with --seeds 2 (run_stage stubbed: nothing runs);
   the pipeline's run_stage shows a stage's milestones on the console and
-  keeps everything in the log (a scratch child process stands in for a stage).
+  keeps everything in the log (a scratch child process stands in for a stage);
+  --smoke hands stage 1 the shrunk settings copy and stage 2 the test_smoke_
+  experiment, 2 seeds and the test store.
 
 Scratch lives in a temporary directory named test_launcher_args_*.
 '''
@@ -127,6 +129,16 @@ def test_launcher():
     check('--no-compress: neither --pack-results nor --pack', '--pack-results' not in s1 and '--pack' not in s2)
     check('--store/--limit reach stage 2 only', opt(s2, '--store') == os.path.join(SCRATCH, 'test_store')
           and s2[-2:] == ['--limit', '4'] and '--store' not in s1, str(s2))
+
+    _, s1, s2, out, stamp = launch(F, '--smoke')
+    check('--smoke: stage 1 on the shrunk copy, stage 2 on test_smoke_* at 2 seeds, test store',
+          s1 == ['python', PIPELINE, '--settings',
+                 f'Data/logs/pipeline/test_smoke_settings_Test_R_switch_#{stamp}.json',
+                 '--stamp', stamp, '--runner', 'slurm', '--pack-results']
+          and opt(s2, '--exp-name') == 'test_smoke_impact_long_shedders' and opt(s2, '--seeds') == '2'
+          and opt(s2, '--store') == os.path.join(REPO, 'Data', 'test_smoke_figures')
+          and s2[-3:] == ['--', '--warm-shards', '4'], f'{s1} {s2}')
+    os.remove(os.path.join(REPO, 'Data', 'logs', 'pipeline', f'test_smoke_settings_Test_R_switch_#{stamp}.json'))
 
     for args, what in (((F, F), 'two settings files'), ((), 'no settings file'),
                        ((F, '--auto-seeds', '1'), '--auto-seeds 1')):

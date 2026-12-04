@@ -5,6 +5,106 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.26 — 2026-12-04 — pietro gerletti
+
+### The smoke test: the whole production path in ~10-15 minutes
+
+- `bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --smoke`,
+  run on Curta before an overnight launch, so the overnight run cannot die on
+  plumbing. Same launcher checks, same two jobs (orchestrator, then prepare
+  with afterok), `--qos` on every sbatch, arrays submitted from inside the
+  job, auto calibration (one range-finder loop per stage), the cal_1 sweep
+  and fit, cal_2 (loop, sweep, fit, frozen table), the experiment phase with
+  the R switch and onset, health reports, sanity plots, the artifacts zip,
+  the stage-1 pack job, and stage 2 (prepare.py: grid, tx, runs, explore,
+  warm, fig1_model, pack). It tests plumbing, not results.
+- Sizes: `experiment_settings.smoke(s)` shrinks the file it is given; the
+  launcher writes the copy to
+  `Data/logs/pipeline/test_smoke_settings_<file>_#<stamp>.json` and stage 1
+  runs on it. Changed: population_size 1000 (from 10000); R_switch_threshold
+  and R_long_switch_threshold scaled with it (9000 -> 900); final_time 365
+  (cal_2 too, it runs on the population window); cal_1.final_time 365,
+  min_cycles 1 (edge_case's window 1095 -> 365);
+  cal_1.infected_individuals_at_start 50 (from 100); infected at start
+  min(file, N/10) (10 kept); every NSR range 4 sweep points; seeds 2 and 2;
+  auto_calibration max_loops 1, steps 5 (the floor), seeds 2; slurm.time
+  00:30:00, slurm.orchestrator_time 02:00:00 (short walltimes schedule
+  sooner). Kept: scenarios, groups, R, R_after_switch, onset flags,
+  targets, consensus, auto on/off, qos, mem. About 82 simulations in five
+  array waves (cal_1 loop 30, cal_1 sweep 24, cal_2 loop 10, sweep 8,
+  experiment 10).
+- Why these sizes (measured on this machine, 300 hosts, 365 days, one
+  simulation at a time, systemd-run MemoryMax=2G; reading, not a cluster
+  measurement): cal_2 6.3 s, cal_1 edge_case 3.9 s, experiment HIV_high
+  13.0 s, edge_case 7.3 s. At 300 hosts with threshold 270 the R switch fired
+  at day 51-53 (HIV_high: 2,075 infections, 232 long shedders, the first at
+  day 51.5, after the switch as long_shedder_onset_at_switch requires), so
+  at 1000 hosts / 900 it is expected well inside 365 days with ~300 days of
+  long shedders after it. Infections scale ~linearly with population here
+  (the population is open: 2,751 infections in 300 hosts), so a 1000-host
+  simulation should take ~3.3x, well under a minute; unmeasured at 1000.
+  sequencing_data_regression.csv, phylogenetic_data.csv and
+  lineage_frequency.csv.gz were written in every case.
+- Names: `SIMPLICITY_SMOKE=1` (set by the launcher and passed explicitly
+  in both job commands) makes impact_long_shedders_config.EXP_NAME
+  `test_smoke_impact_long_shedders`, so every experiment, the auto
+  calibration experiment, the sanity grid, the frozen table, the pipeline
+  log, the artifacts zip and the stage-1 pack carry it; the job names are
+  `test_smoke_orchestrator_#S`, `test_smoke_prepare_#S`,
+  `test_smoke_check_#S`; the figure store is `Data/test_smoke_figures`, and
+  the figure pack goes to Data_Export/figures/test_smoke_*. Nothing can
+  collide with a production name or store.
+  figures_data_processing/prep/_scenarios.py takes its two experiment names
+  from the config (`exp_name("distribution")`, `exp_name("argmax")`) instead
+  of literals, so stage 2 accepts the smoke experiment. This moves two
+  hashes: fig1 `01edb1857b8c` -> `2502ccf58530`, fig1_model `565329263c69`
+  -> `721aa80ec6bb` (_scenarios.py is in their SOURCES). An existing
+  fig1_model/ in a store is stale after this: the next stage 2 rebuilds it
+  (one 1-CPU job), and the studio rebuilds fig1/ from it. Build hash
+  `378a7672e3e2`, panels `0f1db86270f2`, tx `7c53170704c8` unchanged, so no
+  clade build is orphaned.
+- Verdict, stage 1: run_impact_long_shedders_pipeline.py now ends every run
+  (smoke or not) with `===== run summary <experiment> #S: PASS|FAIL =====`
+  in the pipeline log and on its console: each stage reached (cal_1, cal_2,
+  experiment, the health reports with V/N valid, sanity plots (FAILED if
+  the figure is missing), seal, artifacts archive, pack job submitted with
+  `pack_job=N`), ok or FAILED with the reason. A failing stage and anything
+  raised between stages are named; SIGTERM (scancel, time limit) is turned
+  into an exit so the summary is still written.
+- Verdict, stage 2: scripts/launchers/smoke_stage2.sh (new) runs inside the
+  prepare job around prepare.py, reads the job ids run_precompute.sh prints
+  and the stage-1 `pack_job=N`, and submits `test_smoke_check_#S` (afterany
+  on all of them, --qos, 10 min, 1G). That job reads sacct for every job and
+  array task and appends `===== stage 2 summary #S: PASS|FAIL =====` (per job
+  name: completed/total; any task not COMPLETED listed) to the same pipeline
+  log; exit 1 on FAIL. prepare.py failing is a FAIL written at once.
+- The launcher prints the one command for both verdicts:
+  `sed -n '/===== run summary/,$p' Data/logs/pipeline/test_smoke_impact_long_shedders_pipeline_#S.log`
+  (production runs print it too, for their run summary).
+- Stage 2 under --smoke: `--seeds 2 --store <repo>/Data/test_smoke_figures
+  --pack -- --warm-shards 4`. `--limit` does not cut builds: it throttles the
+  grid array (run_precompute.sh), and pack_cache.sh refuses a partial grid.
+  So the smoke builds the whole grid (168 builds, 21 tasks) on its tiny
+  experiment, which also exercises the full-grid check of the pack.
+- `--smoke-first` (smoke chain, then the production chain afterok on the
+  check job) is not implemented: the launcher resolves one run per
+  invocation (settings, names, stamp checks, two jobs), and chaining a
+  second would mean running every resolution twice in one script. Launch the
+  smoke, read PASS, launch the full run.
+- orchestrator_job.sh's cancel filter matches `impact_long_shedders`
+  anywhere in the job name (with #S), so smoke arrays are cancelled too.
+- Tests: tests/test_orchestrator_job.py now 64 checks (smoke settings, the
+  smoke launch's two sbatch calls and commands, every name carrying test,
+  --check-only, the run summary PASS and FAIL at cal_2 on the stubbed
+  pipeline, smoke_stage2.sh's check job, its PASS/FAIL from a fake sacct, a
+  failing prepare.py); tests/test_launcher_args.py 27 (`--smoke` plan).
+  Rerun: test_experiment_settings, test_slurm_qos, test_stage_dispatch,
+  test_auto_calibration, test_resume, test_stale_state,
+  test_settings_append, figures_data_processing/test_layout_pack and
+  test_fig1_model: all pass.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.25 — 2026-12-04 — pietro gerletti
 
 ### Stage 1 runs as a Slurm job: nothing computational on the login node

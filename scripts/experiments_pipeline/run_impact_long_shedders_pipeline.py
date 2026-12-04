@@ -52,6 +52,7 @@ import zipfile
 from collections import deque
 import argparse
 import shlex
+import signal
 import subprocess
 from datetime import datetime
 
@@ -84,6 +85,32 @@ CHECK_SCRIPT = os.path.join(SCRIPT_DIR, os.pardir, "checks",
 # unset SIMPLICITY_SKIP_OUTPUTS killed stage 3's report on every run and the
 # log said [skip] and moved on.
 HEALTH_REPORT_FAILURES = []
+# The run summary (PASS/FAIL), appended to the pipeline log at exit: one
+# [step, "ok" | "FAILED", note] per stage reached, the log once it exists.
+RUN = {"log": None, "stamp": None, "steps": []}
+
+
+def step(name, ok=True, note=""):
+    RUN["steps"].append([name, "ok" if ok else "FAILED", note])
+
+
+def write_run_summary(error=None):
+    """One screen: each stage ok/FAILED and PASS only if all are ok and the
+    run reached its end. The prepare job's smoke check appends its own."""
+    if not RUN["log"]:
+        return
+    open_steps = [x for x in RUN["steps"] if x[1] == "running"]
+    for x in open_steps:
+        x[1], x[2] = "FAILED", (error or "did not finish")[:200]
+    ok = error is None and all(x[1] == "ok" for x in RUN["steps"])
+    lines = [f"\n===== run summary {EXP_NAME} #{RUN['stamp']}: {'PASS' if ok else 'FAIL'} ====="]
+    lines += [f"  {n:32s} {st:7s} {note}" for n, st, note in RUN["steps"]]
+    if error and not open_steps:
+        where = f"(after {RUN['steps'][-1][0]})" if RUN["steps"] else "(before any stage)"
+        lines.append(f"  {where:32s} FAILED  {error[:200]}")
+    with open(RUN["log"], "a") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("\n".join(lines), flush=True)
 
 _SBATCH_JOB_ID_RE = re.compile(r'Submitted batch job (\d+)')
 SANITY_PLOT_POLL_INTERVAL_S = 15
@@ -178,6 +205,7 @@ def report_simulation_health(experiment, groups, log_fh, label,
     """
     def _failed(reason):
         HEALTH_REPORT_FAILURES.append(f"{label}: {reason}")
+        step(f"health, {label}", False, reason)
         _log(log_fh, f"  [!! NO HEALTH REPORT !!] {label}: {reason}. This "
                      f"stage's completeness is UNKNOWN, not healthy.", console=True)
 
@@ -203,6 +231,8 @@ def report_simulation_health(experiment, groups, log_fh, label,
     valid = [tuple(map(int, m)) for m in re.findall(r'Valid simulations: (\d+)/(\d+)', result.stdout)]
     _say(log_fh, f"  health, {label}: {sum(v for v, _ in valid)}/{sum(n for _, n in valid)} "
                  f"simulations valid (detail in the log)")
+    step(f"health, {label.split(' (')[0]}", True,
+         f"{sum(v for v, _ in valid)}/{sum(n for _, n in valid)} simulations valid")
 
 
 def submit_sanity_plots(stamp, target_osr_std, target_osr_long, log_fh,
@@ -547,6 +577,16 @@ def parse_args(argv=None):
 
 
 def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("SIGTERM (scancel or time limit)"))
+    try:
+        _main()
+    except BaseException as e:
+        write_run_summary(str(e) or type(e).__name__)
+        raise
+    write_run_summary()
+
+
+def _main():
     args = parse_args()
     if args.resume:
         if args.stamp is None:
@@ -610,12 +650,17 @@ def main():
     with open(log_file, "a") as log_fh:
         t_stage = [time.time()]
 
+        RUN.update(log=log_file, stamp=args.stamp)
+
         def start(name):
             t_stage[0] = time.time()
             _say(log_fh, f"{name} start")
+            RUN["steps"].append([name, "running", ""])
 
-        def done(name):
+        def done(name, ok=True, note=""):
             _say(log_fh, f"{name} done ({(time.time() - t_stage[0]) / 60:.0f} min)")
+            RUN["steps"][-1][1:] = ["ok" if ok else "FAILED",
+                                    note or f"{(time.time() - t_stage[0]) / 60:.0f} min"]
 
         _log(log_fh, f"\n===== {EXP_NAME} pipeline: stamp={args.stamp} "
                     f"@ {datetime.now().isoformat(timespec='seconds')} =====")
@@ -690,17 +735,18 @@ def main():
             args.stamp, args.target_osr_std, args.target_osr_long, log_fh,
             args.consensus)
         wait_for_sanity_plots(submitted, log_fh)
-        done("sanity plots")
+        missing = [m for m in args.consensus if not os.path.isfile(sanity_plot_path(args.stamp, m))]
+        done("sanity plots", not missing, f"no figure for {missing}" if missing else "")
 
         # Every stage returned 0 and the sanity jobs have left the queue, so
         # nothing is left that writes into these experiments: seal them. A
         # stage that fails raises SystemExit out of run_stage and never
         # reaches this, which is what leaves a half-run experiment writable.
-        for name in run_experiments:
-            if not os.path.isdir(os.path.join(dm.get_data_dir(), name)):
-                continue
+        sealed = [n for n in run_experiments if os.path.isdir(os.path.join(dm.get_data_dir(), n))]
+        for name in sealed:
             dm.mark_experiment_complete(name)
             _log(log_fh, f"[lifecycle] sealed {name}")
+        step("seal", True, f"{len(sealed)} experiment(s)")
 
         table_path = frozen_table_path(args.stamp, consensus)
         archive_path = artifacts_archive_path(args.stamp)
@@ -736,6 +782,7 @@ def main():
 
         write_artifacts_archive(archive_path, args.stamp, log_file,
                                 args.consensus)
+        step("artifacts archive", os.path.isfile(archive_path), archive_path)
 
         if args.prepare_figures:
             _log(log_fh, "\n===== Preparing the figure data =====")
@@ -746,9 +793,13 @@ def main():
 
         if args.pack_results:
             _log(log_fh, "\n===== Packing results for download =====")
-            if compress_results(args.stamp, log_fh, consensus,
-                                keep_slurm_logs=not args.drop_slurm_logs) is not None:
+            packed = compress_results(args.stamp, log_fh, consensus,
+                                      keep_slurm_logs=not args.drop_slurm_logs)
+            if packed is not None:
                 _say(log_fh, "pack job submitted: Data_Export/*.tar.xz when it finishes")
+            job = _SBATCH_JOB_ID_RE.search(packed or "")
+            step("pack job submitted", packed is not None,
+                 f"pack_job={job.group(1)}" if job else "no job id")
 
 
 if __name__ == "__main__":

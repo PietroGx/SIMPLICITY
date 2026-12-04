@@ -90,7 +90,8 @@ The settings file is the run. On the login node, in the shell
 
 ```bash
 bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --check-only
-bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json            # check, ask, submit
+bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --smoke    # first: ~10-15 min
+bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json            # then: check, ask, submit
 bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --seeds 2  # a short test
 ```
 
@@ -107,6 +108,13 @@ squeue -u $USER
 scancel <orchestrator job>     # stop: cancels its arrays, drops the prepare job
 bash scripts/launchers/run_pipeline_and_grid.sh <same file> --stamp <stamp> [same overrides]   # resume
 ```
+
+Smoke test first: `--smoke` runs the same path on a shrunk copy of the file
+(1,000 hosts, 365 days, 2 seeds, one range-finder loop), every name
+`test_smoke_*`, figure store `Data/test_smoke_figures`. Its verdict, stage 1's
+run summary and stage 2's check, is at the end of the pipeline log:
+`sed -n '/===== run summary/,$p' Data/logs/pipeline/test_smoke_impact_long_shedders_pipeline_#<stamp>.log`.
+Launch the full run once it says PASS twice.
 
 A resume keeps every completed simulation and re-runs the rest; it is refused
 while a job of that stamp is still queued, once the run is sealed, or when the

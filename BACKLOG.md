@@ -46,6 +46,18 @@ it invalidates output produced before it.
     repeats kept, the loops' decisions unchanged, no refusal.
   - [ ] the prepare job runs run_precompute.sh's checks inside 8G / 4 h.
 
+- [ ] **First smoke test on Curta (v2.6.26).** `--smoke` with Test_R_switch:
+  - [ ] wall time end to end (target 10-15 min) and per-simulation time at
+    1000 hosts / 365 days (the local measurement was at 300 hosts).
+  - [ ] the R switch fires before day 365 in the experiment scenarios and
+    long shedders appear after it (individuals_data.csv).
+  - [ ] range-finder loop 1 with 5 points x 2 seeds yields a usable window
+    or falls back to the settings range with a warning, without failing.
+  - [ ] run_precompute.sh's checks (check_clustering_module.py, the seed
+    gate) accept a 2-seed experiment; the grid, warm and pack finish.
+  - [ ] both summaries appear at the end of the pipeline log; sacct lists
+    array tasks with -X on Curta.
+
 ## Bugs
 
 - [x] **`scripts/archive_paper_runs.sh` ships the patient data.** Resolved
