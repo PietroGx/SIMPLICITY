@@ -5,6 +5,81 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.23 — 2026-12-04 — pietro gerletti
+
+### The launcher: the settings file is the run, a short screen, live progress
+
+- New invocation, the settings file positional (`--settings F` still works):
+  `bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json`
+  (`--check-only`, `--yes` as before). Short test:
+  `bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --seeds 2`.
+- `--seeds N`: calibration seeds, experiment seeds, range-finder seeds (when
+  auto calibration is on) and the grid gate's seeds, all N. A single flag wins
+  over it (`--seeds 2 --exp-seeds 5`). `--seeds 1` with auto calibration on is
+  refused (the range-finder floor is 2). `--cal-seeds`, `--exp-seeds`,
+  `--auto/--no-auto`, `--auto-seeds`, `--consensus`, `--slurm-mem`,
+  `--slurm-mem-cal2`, `--slurm-time`, `--slurm-qos` and the rest are unchanged.
+- Test_R_switch.json: `auto_calibration` written in the file, `enabled: true`,
+  the other four at the values the loader already gave an absent section
+  (max_loops 3, steps 6, seeds 10, wide_orders 3.0), so a plain launch runs
+  auto calibration without `--auto`. impact_long_shedders_N3000_T1095.json and
+  impact_long_shedders_BIG_N10000_T1825.json unchanged: no section, auto off.
+- Stage 1 now receives `--settings F --stamp S --runner slurm`, the overrides
+  typed on the launcher (`--seeds N` expanded to `--cal-seeds N --exp-seeds N
+  [--auto-seeds N]`), `--pack-results` unless `--no-compress`, and
+  `--drop-slurm-logs` when given. It no longer re-passes `--cal-seeds`,
+  `--exp-seeds`, `--consensus`, `--slurm-mem`, `--slurm-mem-cal2`,
+  `--slurm-qos` or `--auto/--no-auto` from the file: each of those already
+  defaulted to the file in run_impact_long_shedders_pipeline.py
+  (`--slurm-qos` to the file, else `$SBATCH_QOS`, as the launcher resolved it).
+  tests/test_launcher_args.py runs the pipeline's main (run_stage stubbed) on
+  v2.6.22's long command and on the new short one for Test_R_switch.json:
+  the recorded setup_data/experiment_settings.json and the cal_1 command are
+  identical, plain and with `--seeds 2` against `--cal-seeds 2 --exp-seeds 2
+  --auto-seeds 2`.
+- Stage 2: `prepare.py --slurm --yes --stamp S --exp-name E --seeds G
+  [--pack]`; `--store` only when it is not `<repo>/Data/figures`, `--slurm-qos`
+  only when typed. The QOS otherwise reaches it as `SIMPLICITY_SLURM_QOS`,
+  which prepare.py already reads. The `STAMP= EXP_NAME= SEEDS= STORE=` prefix
+  is gone: prepare.py passes those on itself.
+- The screen: the header (experiment, stamp, settings file, tree state), run,
+  calib, slurm, figures, overrides (only when typed), checks (passing ones as a
+  count; a failing or warning one printed in full above), log, then
+  `Run? [y/N]`. A settings file that is untracked or modified is now a
+  warning. The full checks table, the resolved settings and both stage
+  commands go to the launcher's log, written before the prompt; `--verbose`
+  prints them on screen too. `--check-only` shows the same screen and writes
+  no log.
+- Live progress: stage 1 runs with `PYTHONUNBUFFERED=1`, and run_stage starts
+  each stage script unbuffered too. run_impact_long_shedders_pipeline.py's
+  new `--console progress` (default; `full` is the old behaviour) shows only
+  progress lines (GLOSSARY.md) on the console: `cal_1 start`/`done (N min)`,
+  likewise cal_2, the experiment, sanity plots, figure data, `pack job
+  submitted`; `cal_1 range-finder loop k/3: <groups>`, `N tasks submitted
+  (job J)` (sbatch's job line paired with simplicity/runners/slurm.py's
+  `queued N repeats` line), `reading N simulations' intra-host clock ...` /
+  `read N simulations in T s` around nsr_range_finder.collect_points, `cal_1
+  loop k done: <group> <zoom|shift_up|shift_down|stop|converged>, ...`, the
+  ranges auto calibration settled on, `cal_1 sweep: G groups x P NSR points x
+  S seeds` (and cal_2's), one health line per stage (`V/N simulations
+  valid`). Lines with WARNING, Error, Traceback, [warn], [FAILED], [!! or
+  [reconciled] are shown too; a failing stage prints its last 40 lines. The
+  per-task Slurm status lines and the health reports' detail go to
+  `Data/logs/pipeline/impact_long_shedders_pipeline_#<stamp>.log` only.
+  Stage scripts mark progress lines with impact_long_shedders_config
+  `progress()` (`[progress] ...`).
+- tests/test_launcher_args.py (new, 26 checks): positional file and
+  `--settings`, the stage-1 and stage-2 commands, `--seeds` expansion and
+  precedence, refusals, typed overrides reaching the right stage, the
+  effective-settings equivalence above, and run_stage's console/log split on a
+  scratch child process. A fake sbatch on PATH; no Slurm, no simulations.
+- Suite: the settings schema is unchanged (`auto_calibration` was already an
+  optional section; a file without it keeps auto calibration off). A file the
+  settings tool writes should carry the section when the run is meant to be
+  auto, since the launcher no longer needs `--auto`.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.22 — 2026-12-04 — pietro gerletti
 
 ### figures_gui/ renamed figures_data_processing/

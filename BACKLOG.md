@@ -49,6 +49,13 @@ it invalidates output produced before it.
 
 ## To do
 
+- [ ] **The launcher's console on the cluster** (v2.6.23): the first run under
+  `scripts/launchers/run_pipeline_and_grid.sh F` is the first time the progress
+  lines meet real Slurm output. Check that each array submission shows its job
+  id (`run_stage` pairs sbatch's `Submitted batch job N` with
+  simplicity/runners/slurm.py's `queued N repeats` line) and that nothing
+  between the milestones is missing from the console that should be there.
+
 - [ ] **Figure 1's model frames: compare the cluster's export of #2 with the
   local one** (v2.6.17, proposal check step 3), before any simulation output of
   #2 is deleted here. After the cluster's prepare, compare its

@@ -991,3 +991,12 @@ def set_slurm_resource_env(mem, time):
     the serial/multiprocessing runners, which never read them."""
     os.environ["SIMPLICITY_SLURM_MEM"] = mem
     os.environ["SIMPLICITY_SLURM_TIME"] = time
+
+
+# A line starting with PROGRESS is a milestone: the orchestrator's run_stage
+# shows it on the console; every other stage line goes to the pipeline log only.
+PROGRESS = "[progress]"
+
+
+def progress(msg):
+    print(f"{PROGRESS} {msg}", flush=True)

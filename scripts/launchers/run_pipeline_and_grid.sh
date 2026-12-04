@@ -1,53 +1,46 @@
 #!/usr/bin/env bash
 # ============================================================================
 # run_pipeline_and_grid.sh -- one overnight command: the impact_long_shedders
-# production pipeline, then the studio's clade-build grid over the run it just
-# produced.
+# production pipeline, then the clade-build grid over the run it just produced.
 #
 # Runs on the LOGIN node, INSIDE tmux, from the repo root:
 #
-#     bash scripts/launchers/run_pipeline_and_grid.sh --settings F --check-only
-#     bash scripts/launchers/run_pipeline_and_grid.sh --settings F   # check, ask, run
-#     bash scripts/launchers/run_pipeline_and_grid.sh --settings F --yes
+#     bash scripts/launchers/run_pipeline_and_grid.sh F --check-only
+#     bash scripts/launchers/run_pipeline_and_grid.sh F            # check, ask, run
+#     bash scripts/launchers/run_pipeline_and_grid.sh F --seeds 2  # a short test
 #
-# F is an experiment settings file in scripts/experiments_settings/, written by
-# hand or by the SIMPLICITY-suite settings tool. It defines the run: population,
-# scenarios, windows, NSR ranges, targets, seeds, consensus and Slurm resources.
-# The flags below override single values; the pipeline records what it actually
-# ran with in the experiment's setup_data/. The experiment is named by its stamp,
-# the minute this launcher started (GLOSSARY.md: stamp): no number to pick.
+# F is an experiment settings file in scripts/experiments_settings/ (--settings F
+# works too), written by hand or by the SIMPLICITY-suite settings tool. The file
+# is the run: population, scenarios, NSR ranges, targets, seeds, consensus,
+# auto_calibration, Slurm resources. The flags below override single values for
+# one run; the pipeline records what it ran with in the experiment's setup_data/.
+# The experiment is named by its stamp, the minute this launcher started
+# (GLOSSARY.md: stamp).
 #
 # stage 1  scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py
-#          --settings F --runner slurm: submits each stage's array and BLOCKS until done,
-#          so this process is the run. Hence tmux: a login session that dies
-#          takes the orchestrator with it, and nohup is not the answer here --
-#          it leaves no session to reattach to and no terminal to confirm in.
+#          --settings F --stamp S --runner slurm, plus only the overrides typed
+#          here: the pipeline reads everything else from F. It submits each
+#          stage's array and BLOCKS until done, so this process is the run.
+#          Hence tmux: a login session that dies takes the orchestrator with
+#          it, and nohup leaves nothing to reattach to. Its console shows
+#          milestones (stage start/end, array submissions, range-finder loops,
+#          warnings, errors); everything is in its own log,
+#          Data/logs/pipeline/impact_long_shedders_pipeline_#<stamp>.log.
 # stage 2  figures_data_processing/prepare.py --slurm --yes for THIS run's stamp and
 #          experiment: run_precompute.sh's checks, then the grid array, tx,
 #          runs, explore, warm and (unless --no-compress) the afterany pack job.
-#          ONLY if stage 1 exited 0. Returns without blocking. Figure 1 is not
-#          built on the cluster: the studio builds it locally.
-#          (The pipeline's own --prepare-figures does the same for a run started
-#          without this launcher.)
+#          ONLY if stage 1 exited 0. Returns without blocking.
 #
 # Every check runs before anything is submitted; one failure submits nothing.
-# The two checks that also guard the grid -- the three hashed files and
-# compute.code_hash() -- are spelled as figures_data_processing/run_precompute.sh spells
-# them, not a second time in a second way. run_precompute.sh re-runs its own
-# gate at stage 2, against run output that only exists by then.
-#
-# Memory: --slurm-mem reaches cal_1, where edge_case lives, and the experiment
-# phase (run_impact_long_shedders_pipeline.py:441,460,493). cal_2 takes its
-# own --slurm-mem-cal2 (cal2_memory, :84-96), 1G in the default settings: it
-# profiles at 301 MB and is the cheapest stage in the pipeline.
+# The screen shows a summary: passing checks as a count, a failing or warning
+# check in full. The full checks table, the resolved settings and both stage
+# commands go to this launcher's log,
+# Data/logs/pipeline/<name>_pipeline_and_grid_#<stamp>_<time>.log (--verbose
+# prints them on screen too). --check-only writes no log.
 #
 # Nothing is destructive by default: the pipeline keeps each experiment's
-# slurm/ logs and this launcher still packs Data_Export (it passes the
-# pipeline's --pack-results, and --pack to stage 2). --drop-slurm-logs and
-# --no-compress are opt-in and are named on the plan line.
-#
-# One log, Data/logs/pipeline/<name>_pipeline_and_grid_#<stamp>_<time>.log, with
-# every stage boundary timestamped. --check-only writes no log.
+# slurm/ logs and the run is packed into Data_Export. --drop-slurm-logs and
+# --no-compress are opt-in.
 #
 # No 'set -u': conda's activate.d hooks are not nounset-safe.
 # ============================================================================
@@ -59,10 +52,12 @@ cd "$ROOT"
 PIPELINE="scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py"
 HASHED=(figures_data_processing/compute.py simplicity/clustering.py
         figures_data_processing/prep/clade_preprocess.py)
+DEFAULT_STORE="$ROOT/Data/figures"
 
 # empty = take it from the settings file
 SETTINGS=""
 STAMP=""
+SEEDS_ALL=""
 CAL_SEEDS=""
 EXP_SEEDS=""
 CONSENSUS=""
@@ -73,82 +68,102 @@ SLURM_QOS=""
 SLURM_QOS_SET=0
 CAL_WORKERS=""
 GRID_SEEDS=""
-STORE="${STORE:-$ROOT/Data/figures}"
+STORE="${STORE:-$DEFAULT_STORE}"
 LIMIT=""
 LOG=""
 YES=0
 CHECK_ONLY=0
+VERBOSE=0
 NO_COMPRESS=0
 DROP_SLURM_LOGS=0
 AUTO=""
 AUTO_SEEDS_ARG=""
+TYPED=()      # the overrides as typed, for the screen
+PASS1=()      # the typed overrides stage 1 takes as they are
 
 usage() {
-    sed -n '2,47p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
-    cat <<'EOF'
-Flags (each resolved value is printed in the checks table):
-  --settings FILE       experiment settings file    [the config's default file]
+    sed -n '2,44p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    cat <<'EOF2'
+Usage: run_pipeline_and_grid.sh F [flags]       (or --settings F)
+
+  --check-only          run every check, launch nothing
+  --yes, -y             skip the confirmation prompt
+  --verbose             print the full checks table, resolved settings and
+                        stage commands on screen too (always in the log)
   --stamp S             names the experiment, must be free [now, YYYYMMDD-HHMM]
-  --cal-seeds N         seeds per calibration grid point       [settings]
-  --exp-seeds N         seeds per production scenario          [settings]
-  --consensus MODE      distribution | argmax, one mode        [settings]
-  --slurm-mem SPEC      per-task memory, cal_1 + experiment    [settings]
-  --slurm-mem-cal2 SPEC per-task memory, cal_2 only            [settings]
-  --slurm-time SPEC     per-task walltime        [settings, else pipeline default]
-  --slurm-qos QOS       --qos on every sbatch, both stages
-                                     [settings: slurm.qos, else $SBATCH_QOS]
-  --cal-workers N       SIMPLICITY_CALIBRATION_WORKERS for the
-                        login-node per-seed fit, ~1.6 GB each  [auto, cap 4]
-  --grid-seeds N        seeds run_precompute.sh's gate demands [--exp-seeds]
-  --store PATH          studio store for the grid              [<repo>/Data/figures]
-  --limit N             throttle the grid array                [none]
-  --log PATH            the one log                            [Data/logs/pipeline/...]
+  --seeds N             a short test: calibration, experiment, range-finder
+                        and grid-gate seeds all N (each flag below wins over it)
+
+Single-value overrides (default: the settings file):
+  --cal-seeds N         seeds per calibration grid point
+  --exp-seeds N         seeds per production scenario
+  --auto, --no-auto     auto / manual calibration   (auto_calibration.enabled)
+  --auto-seeds N        seeds per NSR point in each range-finder loop, >= 2
+  --consensus MODE      distribution | argmax, one mode
+  --slurm-mem SPEC      per-task memory, cal_1 + experiment
+  --slurm-mem-cal2 SPEC per-task memory, cal_2 only
+  --slurm-time SPEC     per-task walltime       [file, else SIMPLICITY_SLURM_TIME]
+  --slurm-qos QOS       --qos on every sbatch, both stages [file, else $SBATCH_QOS]
+
+Launcher behaviour:
+  --cal-workers N       SIMPLICITY_CALIBRATION_WORKERS for the login-node
+                        per-seed fit, ~1.6 GB each              [auto, cap 4]
+  --grid-seeds N        seeds run_precompute.sh's gate demands  [experiment seeds]
+  --store PATH          figure store for the grid               [<repo>/Data/figures]
+  --limit N             throttle the grid array                 [none]
+  --log PATH            this launcher's log                     [Data/logs/pipeline/...]
   --no-compress         skip the Data_Export packing (run data and figure data)
   --drop-slurm-logs     let the packager DELETE each experiment's slurm/ logs
-  --auto, --no-auto     auto / manual calibration     [settings: auto_calibration.enabled]
-  --auto-seeds N        seeds per NSR point in each range-finder loop,
-                        integer >= 2               [settings: auto_calibration.seeds]
-  --yes, -y             skip the confirmation prompt
-  --check-only          run every check, launch nothing
-EOF
+EOF2
 }
 
+typed() { TYPED+=("$@"); }
 while [ $# -gt 0 ]; do
     case "$1" in
         --settings)         SETTINGS="$2"; shift ;;
-        --stamp)          STAMP="$2"; shift ;;
-        --cal-seeds)        CAL_SEEDS="$2"; shift ;;
-        --exp-seeds)        EXP_SEEDS="$2"; shift ;;
-        --consensus)        CONSENSUS="$2"; shift ;;
-        --slurm-mem)        SLURM_MEM="$2"; shift ;;
-        --slurm-mem-cal2)   SLURM_MEM_CAL2="$2"; shift ;;
-        --slurm-time)       SLURM_TIME="$2"; shift ;;
-        --slurm-qos)        SLURM_QOS="$2"; SLURM_QOS_SET=1; shift ;;
-        --cal-workers)      CAL_WORKERS="$2"; shift ;;
-        --grid-seeds)       GRID_SEEDS="$2"; shift ;;
-        --store)            STORE="$2"; shift ;;
-        --limit)            LIMIT="$2"; shift ;;
+        --stamp)            STAMP="$2"; shift ;;
+        --seeds)            SEEDS_ALL="$2"; typed "$1" "$2"; shift ;;
+        --cal-seeds)        CAL_SEEDS="$2"; typed "$1" "$2"; shift ;;
+        --exp-seeds)        EXP_SEEDS="$2"; typed "$1" "$2"; shift ;;
+        --consensus)        CONSENSUS="$2"; typed "$1" "$2"; PASS1+=("$1" "$2"); shift ;;
+        --slurm-mem)        SLURM_MEM="$2"; typed "$1" "$2"; PASS1+=("$1" "$2"); shift ;;
+        --slurm-mem-cal2)   SLURM_MEM_CAL2="$2"; typed "$1" "$2"; PASS1+=("$1" "$2"); shift ;;
+        --slurm-time)       SLURM_TIME="$2"; typed "$1" "$2"; PASS1+=("$1" "$2"); shift ;;
+        --slurm-qos)        SLURM_QOS="$2"; SLURM_QOS_SET=1; typed "$1" "'$2'"; PASS1+=("$1" "$2"); shift ;;
+        --cal-workers)      CAL_WORKERS="$2"; typed "$1" "$2"; shift ;;
+        --grid-seeds)       GRID_SEEDS="$2"; typed "$1" "$2"; shift ;;
+        --store)            STORE="$2"; typed "$1" "$2"; shift ;;
+        --limit)            LIMIT="$2"; typed "$1" "$2"; shift ;;
         --log)              LOG="$2"; shift ;;
-        --no-compress)      NO_COMPRESS=1 ;;
-        --drop-slurm-logs)  DROP_SLURM_LOGS=1 ;;
-        --auto)             AUTO=1 ;;
-        --no-auto)          AUTO=0 ;;
-        --auto-seeds)       AUTO_SEEDS_ARG="$2"; shift ;;
+        --no-compress)      NO_COMPRESS=1; typed "$1" ;;
+        --drop-slurm-logs)  DROP_SLURM_LOGS=1; typed "$1" ;;
+        --auto)             AUTO=1; typed "$1"; PASS1+=("$1") ;;
+        --no-auto)          AUTO=0; typed "$1"; PASS1+=("$1") ;;
+        --auto-seeds)       AUTO_SEEDS_ARG="$2"; typed "$1" "$2"; shift ;;
         --yes|-y)           YES=1 ;;
         --check-only)       CHECK_ONLY=1 ;;
+        --verbose)          VERBOSE=1 ;;
         -h|--help)          usage; exit 0 ;;
-        *) echo "unknown argument: $1" >&2; exit 2 ;;
+        -*) echo "unknown argument: $1" >&2; exit 2 ;;
+        *)  [ -z "$SETTINGS" ] || { echo "two settings files: $SETTINGS and $1" >&2; exit 2; }
+            SETTINGS="$1" ;;
     esac
     shift
 done
-# the floor is the pipeline's AUTO_MIN_SEEDS (impact_long_shedders_config.py)
-if [ -n "$AUTO_SEEDS_ARG" ] && ! { [[ "$AUTO_SEEDS_ARG" =~ ^[0-9]+$ ]] && [ "$AUTO_SEEDS_ARG" -ge 2 ]; }; then
-    echo "--auto-seeds: an integer >= 2, got '$AUTO_SEEDS_ARG'" >&2; exit 2
-fi
-[ -z "$AUTO_SEEDS_ARG" ] || AUTO_SEEDS_ARG=$((10#$AUTO_SEEDS_ARG))   # 08 is not octal
+[ -n "$SETTINGS" ] || { usage >&2; echo >&2; echo "error: name a settings file" >&2; exit 2; }
+int_ge() {   # flag value floor
+    { [[ "$2" =~ ^[0-9]+$ ]] && [ "$((10#$2))" -ge "$3" ]; } \
+        || { echo "$1: an integer >= $3, got '$2'" >&2; exit 2; }
+}
+# the auto-seeds floor is the pipeline's AUTO_MIN_SEEDS (experiment_settings.py)
+[ -z "$SEEDS_ALL" ]      || { int_ge --seeds "$SEEDS_ALL" 1; SEEDS_ALL=$((10#$SEEDS_ALL)); }
+[ -z "$AUTO_SEEDS_ARG" ] || { int_ge --auto-seeds "$AUTO_SEEDS_ARG" 2; AUTO_SEEDS_ARG=$((10#$AUTO_SEEDS_ARG)); }
 if [[ "$SLURM_QOS" =~ [[:space:]] ]]; then
     echo "--slurm-qos: a QOS name without whitespace, got '$SLURM_QOS'" >&2; exit 2
 fi
+# --seeds fills every seed count no single flag set
+CAL_SEEDS="${CAL_SEEDS:-$SEEDS_ALL}"; CAL_OVR="$CAL_SEEDS"
+EXP_SEEDS="${EXP_SEEDS:-$SEEDS_ALL}"; EXP_OVR="$EXP_SEEDS"
 
 # The settings file, through the pipeline's own loader: a file it would
 # refuse is refused here, before anything else runs.
@@ -157,9 +172,9 @@ import os, sys
 sys.path.insert(0, "scripts/experiments_pipeline")
 import experiment_settings as es
 import impact_long_shedders_config as cfg
-s = es.load(sys.argv[1] or es.DEFAULT_SETTINGS)
+s = es.load(sys.argv[1])
 blank = lambda v: "" if v is None else v
-for v in (os.path.relpath(os.path.abspath(sys.argv[1] or es.DEFAULT_SETTINGS)),
+for v in (os.path.relpath(os.path.abspath(sys.argv[1])),
           cfg.check_stamp(sys.argv[2]) if sys.argv[2] else cfg.new_stamp(),
           s["seeds"]["cal"], s["seeds"]["exp"], s["consensus"],
           s["slurm"]["mem"], blank(s["slurm"]["mem_cal2"]), blank(s["slurm"]["time"]),
@@ -181,40 +196,40 @@ SLURM_MEM_CAL2="${SLURM_MEM_CAL2:-${S[6]}}"
 SLURM_TIME="${SLURM_TIME:-${S[7]}}"
 [ "$SLURM_QOS_SET" -eq 1 ] || SLURM_QOS="${S[8]:-${SBATCH_QOS:-}}"
 AUTO="${AUTO:-${S[9]}}"
-AUTO_LOOPS="${S[10]}"; AUTO_STEPS="${S[11]}"; AUTO_SEEDS="${AUTO_SEEDS_ARG:-${S[12]}}"; N_GROUPS="${S[13]}"
+AUTO_LOOPS="${S[10]}"; AUTO_STEPS="${S[11]}"; N_GROUPS="${S[13]}"
+if [ -z "$AUTO_SEEDS_ARG" ] && [ -n "$SEEDS_ALL" ] && [ "$AUTO" = "1" ]; then
+    [ "$SEEDS_ALL" -ge 2 ] || { echo "--seeds $SEEDS_ALL: the range finder needs >= 2 (auto calibration is on); pass --seeds 2 or --no-auto" >&2; exit 2; }
+    AUTO_SEEDS_ARG="$SEEDS_ALL"
+fi
+AUTO_SEEDS="${AUTO_SEEDS_ARG:-${S[12]}}"
 # every python below, and both stages, read the config through this file
 export SIMPLICITY_EXPERIMENT_SETTINGS="$ROOT/$SETTINGS"
 
 GRID_SEEDS="${GRID_SEEDS:-$EXP_SEEDS}"
 LOG_TIME="$(date +%Y%m%d_%H%M%S)"
+[ "$CHECK_ONLY" -eq 1 ] || LOG="${LOG:-Data/logs/pipeline/impact_long_shedders_pipeline_and_grid_#${STAMP}_${LOG_TIME}.log}"
 
 log_line() { printf '[%s] %s\n' "$(date -Is)" "$*"; }
 
-if [ "$CHECK_ONLY" -eq 0 ]; then
-    LOG="${LOG:-Data/logs/pipeline/impact_long_shedders_pipeline_and_grid_#${STAMP}_${LOG_TIME}.log}"
-    mkdir -p "$(dirname "$LOG")"
-    # everything below -- checks, prompt, both stages -- goes to the one log
-    exec > >(tee -a "$LOG") 2>&1
-fi
-
-echo
-echo "================================================================"
-echo " pipeline + clade-build grid -- checks"
-echo "================================================================"
-
-fail=0
-note() { printf "  %-54s %s\n" "$1" "$2"; }
-bad()  { printf "  %-54s %s\n" "$1" "$2"; fail=1; }
+# Checks: every line goes to DETAIL (the log); a failing or warning one is
+# also printed now, a passing one only counted.
+DETAIL=""
+fail=0; npass=0; nwarn=0
+row()  { printf -v r "  %-54s %s" "$1" "$2"; DETAIL+="$r"$'\n'; }
+note() { row "$1" "$2"; npass=$((npass + 1)); }
+loud() { row "$1" "$2"; printf "  %-22s %s\n" "$1" "$2"; }
+bad()  { loud "$1" "$2"; fail=1; }
+warn() { loud "$1" "$2"; nwarn=$((nwarn + 1)); }
+more() { DETAIL+="$1"$'\n'; echo "$1"; }
 
 # --- the session this must survive in -----------------------------------
 if [ -n "${TMUX:-}" ]; then
     note "tmux" "$(tmux display-message -p '#S' 2>/dev/null || echo yes)"
 else
     bad "tmux" "NOT in tmux (\$TMUX unset)"
-    echo "      Stage 1 blocks for hours on the login node: a session that"
-    echo "      dies takes it with it. nohup is not the answer -- there would"
-    echo "      be nothing to reattach to. Use:"
-    echo "        bash scripts/launchers/start_simplicity_session.sh"
+    more "      Stage 1 blocks for hours on the login node: a session that"
+    more "      dies takes it with it. Use:"
+    more "        bash scripts/launchers/start_simplicity_session.sh"
 fi
 
 # --- the env and the tools ----------------------------------------------
@@ -222,14 +237,12 @@ if [ "${CONDA_DEFAULT_ENV:-}" = "simplicity" ]; then
     note "conda env" "simplicity"
 else
     bad "conda env" "'${CONDA_DEFAULT_ENV:-none}', not simplicity"
-    echo "      conda activate simplicity   (the system python has no numpy)"
+    more "      conda activate simplicity   (the system python has no numpy)"
 fi
 PY="$(command -v python || true)"
-[ -n "$PY" ] && note "python" "$PY" || bad "python" "not on PATH"
-
+if [ -n "$PY" ]; then note "python" "$PY"; else bad "python" "not on PATH"; fi
 SBATCH="$(command -v sbatch || true)"
-[ -n "$SBATCH" ] && note "sbatch" "$SBATCH" \
-                 || bad  "sbatch" "not on PATH -- this is not a login node"
+if [ -n "$SBATCH" ]; then note "sbatch" "$SBATCH"; else bad "sbatch" "not on PATH -- this is not a login node"; fi
 
 # --- the tree that will produce the output ------------------------------
 # Tracked modifications are refused: an overnight run whose code is not in the
@@ -238,11 +251,13 @@ SBATCH="$(command -v sbatch || true)"
 # content IS baked into a build are checked for tracking separately below.
 HEAD_SHA="$(git rev-parse --short HEAD)"
 MODIFIED=$(git status --porcelain --untracked-files=no | wc -l)
+TREE="clean"
 if [ "$MODIFIED" -eq 0 ]; then
     note "tracked files" "clean at $HEAD_SHA"
 else
+    TREE="$MODIFIED modified"
     bad "tracked files" "$MODIFIED MODIFIED -- the run would not be attributable"
-    git status --short --untracked-files=no | sed 's/^/      /'
+    while read -r l; do more "      $l"; done < <(git status --short --untracked-files=no)
 fi
 UNTRACKED=$(git status --porcelain --untracked-files=normal | grep -c '^??' || true)
 note "untracked files" "$UNTRACKED (not part of the run's provenance)"
@@ -250,12 +265,15 @@ note "untracked files" "$UNTRACKED (not part of the run's provenance)"
 if UPSTREAM="$(git rev-parse --abbrev-ref '@{u}' 2>/dev/null)"; then
     if [ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ]; then
         note "HEAD == pushed commit" "$UPSTREAM at $HEAD_SHA"
+        TREE+=", pushed"
     else
+        TREE+=", NOT pushed"
         bad "HEAD vs pushed commit" \
             "$HEAD_SHA != $(git rev-parse --short '@{u}') ($UPSTREAM)"
-        echo "      (the comparison is against the last fetch; git pull first)"
+        more "      (the comparison is against the last fetch; git pull first)"
     fi
 else
+    TREE+=", no upstream"
     bad "HEAD vs pushed commit" "this branch has no upstream"
 fi
 
@@ -267,10 +285,10 @@ done
 DIRTY=$(git status --porcelain -- "${HASHED[@]}" | wc -l)
 if [ "${#MISSING_HASHED[@]}" -gt 0 ]; then
     bad "the 3 hashed files" "${#MISSING_HASHED[@]} NOT IN THE REPO"
-    for f in "${MISSING_HASHED[@]}"; do echo "      untracked: $f"; done
+    for f in "${MISSING_HASHED[@]}"; do more "      untracked: $f"; done
 elif [ "$DIRTY" -ne 0 ]; then
     bad "the 3 hashed files" "$DIRTY MODIFIED -- this hash is not reproducible"
-    git status --short -- "${HASHED[@]}" | sed 's/^/      /'
+    while read -r l; do more "      $l"; done < <(git status --short -- "${HASHED[@]}")
 else
     note "the 3 hashed files" "tracked and clean at $HEAD_SHA"
 fi
@@ -282,8 +300,7 @@ import compute
 print(compute.code_hash())
 PY
 )
-[ -n "$HASH" ] && note "build hash" "$HASH" \
-               || bad  "build hash" "compute.code_hash() printed nothing"
+if [ -n "$HASH" ]; then note "build hash" "$HASH"; else bad "build hash" "compute.code_hash() printed nothing"; fi
 
 # --- is the stamp free? --------------------------------------------------
 # The names come from the config's own helpers (run_exp_name/EXP_NAME), not
@@ -310,116 +327,124 @@ WRITES=$(printf '%s\n' "$IDENT" | sed -n 's/^writes //p')
 TAKEN=$(printf '%s\n' "$IDENT" | sed -n 's/^taken //p')
 if [ -z "$RUN_NAME" ]; then
     bad "stamp $STAMP free" "could not resolve the names to write"
-    printf '%s\n' "$IDENT" | sed 's/^/      /'
+    while read -r l; do more "      $l"; done <<<"$IDENT"
 elif [ -n "${ident_fail:-}" ] || [ -n "$TAKEN" ]; then
     bad "stamp $STAMP free" "TAKEN: $TAKEN"
-    echo "      Launched twice this minute? Wait a minute, or pass --stamp."
+    more "      Launched twice this minute? Wait a minute, or pass --stamp."
 else
     note "stamp $STAMP free" "will write: $WRITES"
 fi
 
 # --- the settings file ---------------------------------------------------
-# Untracked is reported, not refused: the pipeline records the file it ran
+# Not clean is a warning, not a refusal: the pipeline records the file it ran
 # with in the run's setup_data/, which is what attributes the run.
+SETTINGS_STATE="clean"
 if ! git ls-files --error-unmatch "$SETTINGS" >/dev/null 2>&1; then
-    note "settings file" "$SETTINGS  (untracked; recorded in the run's setup_data/)"
+    SETTINGS_STATE="untracked"
+    warn "settings file" "$SETTINGS untracked (recorded in the run's setup_data/)"
 elif [ -n "$(git status --porcelain -- "$SETTINGS")" ]; then
-    note "settings file" "$SETTINGS  (modified; recorded in the run's setup_data/)"
+    SETTINGS_STATE="modified"
+    warn "settings file" "$SETTINGS modified (recorded in the run's setup_data/)"
 else
-    note "settings file" "$SETTINGS  (tracked, clean)"
+    note "settings file" "$SETTINGS (tracked, clean)"
 fi
 
 # --- the grid that follows ----------------------------------------------
 WANT=$(python -I figures_data_processing/sweep.py --list | wc -l)
-[ "$WANT" -gt 0 ] && note "grid size" "$WANT builds" \
-                  || bad  "grid size" "sweep.py --list printed nothing"
+if [ "$WANT" -gt 0 ]; then note "grid size" "$WANT builds"; else bad "grid size" "sweep.py --list printed nothing"; fi
 
-# --- what was resolved ---------------------------------------------------
-echo
-echo "  resolved settings"
-note "settings" "$SETTINGS"
-note "experiment" "${RUN_NAME:-?}_#$STAMP  (consensus: $CONSENSUS)"
-note "--cal-seeds" "$CAL_SEEDS per calibration grid point"
-note "--exp-seeds" "$EXP_SEEDS per scenario, ${N_SCEN:-?} scenarios"
-note "--slurm-mem (cal_1 + experiment)" \
-     "$SLURM_MEM  (edge_case peaks ~1.57 GB; the default is 1G)"
-note "--slurm-mem-cal2" "${SLURM_MEM_CAL2:---slurm-mem}  (cal_2 profiles at 301 MB)"
-note "--slurm-time" "${SLURM_TIME:-pipeline default (SIMPLICITY_SLURM_TIME)}"
-note "--slurm-qos (every sbatch)" "${SLURM_QOS:-none (no --qos passed)}"
-note "login-node fit workers" \
-     "${CAL_WORKERS:-auto, cap 4}  (~1.6 GB each, edge_case seeds)"
-if [ "$AUTO" = "1" ]; then
-    note "calibration" "auto: up to $AUTO_LOOPS range-finder loops per group, $AUTO_STEPS NSR points x $AUTO_SEEDS seeds each${AUTO_SEEDS_ARG:+ (--auto-seeds)}"
-    note "" "  $N_GROUPS cal_1 groups + cal_2: at most $(( (N_GROUPS + 1) * AUTO_LOOPS * AUTO_STEPS * AUTO_SEEDS )) loop simulations, before the sweeps"
-else
-    note "calibration" "manual: the settings file's NSR ranges (cal_1.nsr_long, nsr_long_groups, cal_2.nsr_std)"
-fi
-note "grid experiment" "${GRID_EXP_NAME:-?} #$STAMP, gate at $GRID_SEEDS seeds"
-note "grid store" "$STORE${LIMIT:+  (array throttled to $LIMIT)}"
-note "packing" "$([ "$NO_COMPRESS" -eq 1 ] \
-     && echo 'SKIPPED (--no-compress)' || echo 'Data_Export: run tar.xz + figure tar.gz')"
-note "slurm logs" "$([ "$DROP_SLURM_LOGS" -eq 1 ] \
-     && echo 'DELETED by the packager (--drop-slurm-logs)' || echo 'kept')"
-note "log" "${LOG:---check-only: none}"
-
-# --- the plan -------------------------------------------------------------
-STAGE1=(python "$PIPELINE" --settings "$SETTINGS" --stamp "$STAMP"
-        --runner slurm --cal-seeds "$CAL_SEEDS" --exp-seeds "$EXP_SEEDS"
-        --consensus "$CONSENSUS" --slurm-mem "$SLURM_MEM")
-if [ -n "$SLURM_MEM_CAL2" ]; then STAGE1+=(--slurm-mem-cal2 "$SLURM_MEM_CAL2"); fi
-if [ -n "$SLURM_TIME" ]; then STAGE1+=(--slurm-time "$SLURM_TIME"); fi
-STAGE1+=(--slurm-qos "$SLURM_QOS")
-if [ "$NO_COMPRESS" -eq 0 ]; then STAGE1+=(--pack-results); fi
-if [ "$DROP_SLURM_LOGS" -eq 1 ]; then STAGE1+=(--drop-slurm-logs); fi
-if [ "$AUTO" = "1" ]; then STAGE1+=(--auto); else STAGE1+=(--no-auto); fi
-if [ -n "$AUTO_SEEDS_ARG" ]; then STAGE1+=(--auto-seeds "$AUTO_SEEDS_ARG"); fi
+# --- the plan: only what the file does not already say --------------------
+STAGE1=(python "$PIPELINE" --settings "$SETTINGS" --stamp "$STAMP" --runner slurm)
+[ -z "$CAL_OVR" ] || STAGE1+=(--cal-seeds "$CAL_OVR")
+[ -z "$EXP_OVR" ] || STAGE1+=(--exp-seeds "$EXP_OVR")
+[ -z "$AUTO_SEEDS_ARG" ] || STAGE1+=(--auto-seeds "$AUTO_SEEDS_ARG")
+STAGE1+=("${PASS1[@]}")
+[ "$NO_COMPRESS" -eq 1 ] || STAGE1+=(--pack-results)
+[ "$DROP_SLURM_LOGS" -eq 0 ] || STAGE1+=(--drop-slurm-logs)
 
 STAGE2=(python -I figures_data_processing/prepare.py --slurm --yes --stamp "$STAMP"
-        --exp-name "$GRID_EXP_NAME" --seeds "$GRID_SEEDS" --store "$STORE"
-        --slurm-qos "$SLURM_QOS")
-if [ "$NO_COMPRESS" -eq 0 ]; then STAGE2+=(--pack); fi
-if [ -n "$LIMIT" ]; then STAGE2+=(-- --limit "$LIMIT"); fi
+        --exp-name "$GRID_EXP_NAME" --seeds "$GRID_SEEDS")
+[ "$STORE" = "$DEFAULT_STORE" ] || STAGE2+=(--store "$STORE")
+[ "$SLURM_QOS_SET" -eq 0 ] || STAGE2+=(--slurm-qos "$SLURM_QOS")
+[ "$NO_COMPRESS" -eq 1 ] || STAGE2+=(--pack)
+[ -z "$LIMIT" ] || STAGE2+=(-- --limit "$LIMIT")
 
-echo
-echo "  plan"
-echo "    stage 1  ${STAGE1[*]}"
-echo "             blocks: ${N_SCEN:-?} scenarios x $EXP_SEEDS seeds plus both"
-echo "             calibration sweeps at $CAL_SEEDS seeds per grid point"
-if [ "$AUTO" = "1" ]; then echo "             preceded by the range-finder loops (auto calibration)"; fi
-echo "    stage 2  STAMP=$STAMP EXP_NAME=$GRID_EXP_NAME SEEDS=$GRID_SEEDS" \
-     "STORE=$STORE ${STAGE2[*]}"
-echo "             only if stage 1 exits 0; $WANT builds, the transmission table,"
-echo "             the per-seed export, the explore warm and the afterany pack job;"
-echo "             it gates again on its own before submitting"
-
-echo
-if [ "$fail" -ne 0 ]; then
-    echo "  One or more checks FAILED. Nothing launched, nothing submitted."
-    exit 1
+# --- what was resolved: the log, and the screen with --verbose -----------
+DETAIL+=$'\n'"  resolved settings"$'\n'
+row "settings" "$SETTINGS"
+row "experiment" "${RUN_NAME:-?}_#$STAMP  (consensus: $CONSENSUS)"
+row "calibration seeds" "$CAL_SEEDS per calibration grid point"
+row "experiment seeds" "$EXP_SEEDS per scenario, ${N_SCEN:-?} scenarios"
+row "slurm mem (cal_1 + experiment)" "$SLURM_MEM  (edge_case peaks ~1.57 GB)"
+row "slurm mem cal_2" "${SLURM_MEM_CAL2:-as cal_1}  (cal_2 profiles at 301 MB)"
+row "slurm time" "${SLURM_TIME:-pipeline default (SIMPLICITY_SLURM_TIME)}"
+row "slurm qos (every sbatch)" "${SLURM_QOS:-none (no --qos passed)}"
+row "login-node fit workers" "${CAL_WORKERS:-auto, cap 4}  (~1.6 GB each, edge_case seeds)"
+if [ "$AUTO" = "1" ]; then
+    row "calibration" "auto: up to $AUTO_LOOPS range-finder loops per group, $AUTO_STEPS NSR points x $AUTO_SEEDS seeds each"
+    row "" "$N_GROUPS cal_1 groups + cal_2: at most $(( (N_GROUPS + 1) * AUTO_LOOPS * AUTO_STEPS * AUTO_SEEDS )) loop simulations, before the sweeps"
+else
+    row "calibration" "manual: the settings file's NSR ranges (cal_1.nsr_long, nsr_long_groups, cal_2.nsr_std)"
 fi
-echo "  All checks passed."
+row "grid experiment" "${GRID_EXP_NAME:-?} #$STAMP, gate at $GRID_SEEDS seeds"
+row "grid store" "$STORE${LIMIT:+  (array throttled to $LIMIT)}"
+row "packing" "$([ "$NO_COMPRESS" -eq 1 ] && echo 'SKIPPED (--no-compress)' || echo 'Data_Export: run tar.xz + figure tar.gz')"
+row "slurm logs" "$([ "$DROP_SLURM_LOGS" -eq 1 ] && echo 'DELETED by the packager (--drop-slurm-logs)' || echo 'kept')"
+row "overrides" "${TYPED[*]:-none}"
+DETAIL+=$'\n'"  plan"$'\n'
+DETAIL+="    stage 1  PYTHONUNBUFFERED=1 ${STAGE1[*]}"$'\n'
+DETAIL+="    stage 2  SIMPLICITY_SLURM_QOS=$SLURM_QOS ${STAGE2[*]}   (only if stage 1 exits 0)"$'\n'
 
-if [ "$CHECK_ONLY" -eq 1 ]; then
-    echo "  --check-only: launching nothing."
-    exit 0
+# --- the screen ------------------------------------------------------------
+PIPE_LOG="Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_pipeline_#$STAMP.log"
+SCREEN="$(
+    [ "$VERBOSE" -eq 0 ] || printf '%s\n' "$DETAIL"
+    printf '%-10s %s\n' "${RUN_NAME:-?} #$STAMP" "  $(basename "$SETTINGS") ($TREE)"
+    printf '%-10s %s\n' run "${N_SCEN:-?} scenarios x $EXP_SEEDS seeds, consensus $CONSENSUS"
+    if [ "$AUTO" = "1" ]; then
+        printf '%-10s %s\n' calib "$N_GROUPS cal_1 groups + cal_2 x $CAL_SEEDS seeds; auto (<=$AUTO_LOOPS loops of $AUTO_STEPS NSR points x $AUTO_SEEDS seeds)"
+    else
+        printf '%-10s %s\n' calib "$N_GROUPS cal_1 groups + cal_2 x $CAL_SEEDS seeds; manual (the file's NSR ranges)"
+    fi
+    printf '%-10s %s\n' slurm "$SLURM_MEM${SLURM_MEM_CAL2:+ (cal_2 $SLURM_MEM_CAL2)}${SLURM_TIME:+, time $SLURM_TIME}, qos ${SLURM_QOS:-none}"
+    printf '%-10s %s\n' figures "$WANT builds, gate $GRID_SEEDS seeds, $([ "$NO_COMPRESS" -eq 1 ] && echo 'NO pack' || echo 'pack after')$([ "$DROP_SLURM_LOGS" -eq 1 ] && echo ', slurm logs DELETED')"
+    [ "${#TYPED[@]}" -eq 0 ] || printf '%-10s %s\n' overrides "${TYPED[*]}"
+    printf '%-10s %s\n' checks "$npass passed$([ "$nwarn" -eq 0 ] || echo ", $nwarn warning(s) above")$([ "$fail" -eq 0 ] || echo ', FAILED above: nothing will launch')"
+    if [ "$CHECK_ONLY" -eq 1 ]; then
+        printf '%-10s %s\n' log "none (--check-only)"
+    else
+        printf '%-10s %s\n' log "$LOG"
+        printf '%-10s %s\n' "" "stage 1 detail: $PIPE_LOG"
+    fi
+)"
+echo
+echo "$SCREEN"
+
+if [ "$CHECK_ONLY" -eq 0 ]; then
+    mkdir -p "$(dirname "$LOG")"
+    { echo "  checks"; printf '%s\n' "$DETAIL"; echo "$SCREEN"; } >> "$LOG"
 fi
+[ "$fail" -eq 0 ] || exit 1
+[ "$CHECK_ONLY" -eq 0 ] || exit 0
 
 if [ "$YES" -ne 1 ]; then
-    echo
-    read -r -p "Run stage 1 (blocks for hours) and then stage 2? [y/N] " reply
+    read -r -p "Run? [y/N] " reply
+    echo "Run? [y/N] $reply" >> "$LOG"
     case "$reply" in
         y|Y|yes|YES) ;;
-        *) echo "  Nothing launched."; exit 0 ;;
+        *) echo "Nothing launched." | tee -a "$LOG"; exit 0 ;;
     esac
 fi
 
-if [ -n "$CAL_WORKERS" ]; then export SIMPLICITY_CALIBRATION_WORKERS="$CAL_WORKERS"; fi
+# from here on everything goes to the screen and the log
+exec > >(tee -a "$LOG") 2>&1
+[ -z "$CAL_WORKERS" ] || export SIMPLICITY_CALIBRATION_WORKERS="$CAL_WORKERS"
 
 echo
 log_line "stage 1 START  ${STAGE1[*]}"
 T0=$SECONDS
 set +e
-"${STAGE1[@]}"
+PYTHONUNBUFFERED=1 "${STAGE1[@]}"
 RC1=$?
 set -e
 log_line "stage 1 END    exit $RC1 after $(( (SECONDS - T0) / 60 )) min"
@@ -432,12 +457,10 @@ if [ "$RC1" -ne 0 ]; then
 fi
 
 echo
-log_line "stage 2 START  STAMP=$STAMP EXP_NAME=$GRID_EXP_NAME" \
-      "SEEDS=$GRID_SEEDS STORE=$STORE ${STAGE2[*]}"
+log_line "stage 2 START  ${STAGE2[*]}"
 T1=$SECONDS
 set +e
-STAMP="$STAMP" EXP_NAME="$GRID_EXP_NAME" SEEDS="$GRID_SEEDS" \
-    STORE="$STORE" "${STAGE2[@]}"
+SIMPLICITY_SLURM_QOS="$SLURM_QOS" "${STAGE2[@]}"
 RC2=$?
 set -e
 log_line "stage 2 END    exit $RC2 after $(( (SECONDS - T1) / 60 )) min"

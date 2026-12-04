@@ -38,7 +38,7 @@ from impact_long_shedders_config import (
     CONSENSUS_MODES, DEFAULT_CONSENSUS,
     add_slurm_resource_args, set_slurm_resource_env,
     set_calibration_output_env,
-    print_fixed_params,
+    print_fixed_params, progress,
 )
 from long_nsr_calibration_plot import plot_and_fit_long_nsr_calibration
 import nsr_range_finder
@@ -89,6 +89,9 @@ def run_long_calibration(stamp, runner, seeds, target_osr_long, R,
 
     print(f"\nDispatching the long-calibration phase of {numbered} to "
           f"{runner}...")
+    progress(f"cal_1 sweep: {len(varying_params['_scenario_groups'])} groups x "
+             f"{len(varying_params['_scenario_groups'][0]['nucleotide_substitution_rate_long'])} "
+             f"NSR points x {n_seeds} seeds")
     # append=False: cal_1 is the FIRST phase of a run, so it writes the
     # experiment rather than adding to one. Re-running it against an existing
     # experiment is what --skip-cal1 is for.

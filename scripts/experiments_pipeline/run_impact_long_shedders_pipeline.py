@@ -45,6 +45,7 @@ import sys
 import json
 import time
 import zipfile
+from collections import deque
 import argparse
 import shlex
 import subprocess
@@ -68,7 +69,7 @@ from impact_long_shedders_config import (
     add_slurm_resource_args, CONSENSUS_MODES, DEFAULT_CONSENSUS, exp_name,
     run_dir, run_exp_name, sanity_plot_path, run_export_dirs, calibration_dir,
     SETTINGS, SETTINGS_PATH, setup_dir, check_stamp, new_stamp,
-    auto_calibration_name, auto_calibration_dir, auto_seeds_arg,
+    auto_calibration_name, auto_calibration_dir, auto_seeds_arg, PROGRESS,
 )
 
 CHECK_SCRIPT = os.path.join(SCRIPT_DIR, os.pardir, "checks",
@@ -82,6 +83,12 @@ HEALTH_REPORT_FAILURES = []
 
 _SBATCH_JOB_ID_RE = re.compile(r'Submitted batch job (\d+)')
 SANITY_PLOT_POLL_INTERVAL_S = 15
+# --console progress: what of a stage's output reaches the console besides
+# PROGRESS lines. Everything goes to the log either way.
+_QUEUED_RE = re.compile(r'queued (\d+) repeats as one held Slurm array')
+_CONSOLE_RE = re.compile(r'Traceback|Error|\[FAILED\]|\[warn\]|WARNING|\[!!|\[reconciled\]')
+CONSOLE = "progress"
+FAILURE_TAIL = 40
 
 def cal2_memory(slurm_mem, slurm_mem_cal2=None):
     """cal_2's per-task memory: the standard request unless overridden.
@@ -99,32 +106,53 @@ def cal2_memory(slurm_mem, slurm_mem_cal2=None):
 
 
 
-def _log(log_fh, line):
-    print(line)
+def _log(log_fh, line, console=None):
+    """To the log; to the console too unless console is False, or None under
+    --console progress."""
+    if console or (console is None and CONSOLE == "full"):
+        print(line, flush=True)
     log_fh.write(line + "\n")
     log_fh.flush()
 
 
-def run_stage(cmd, log_fh):
-    """Run one stage, streaming output live and to the log. Raises SystemExit
-    on non-zero exit."""
-    header = f"\n$ {' '.join(cmd)}"
-    print(header)
-    log_fh.write(header + "\n")
+def _say(log_fh, msg):
+    """A milestone: timestamped, on the console and in the log."""
+    _log(log_fh, f"[{datetime.now():%H:%M:%S}] {msg}", console=True)
 
+
+def run_stage(cmd, log_fh):
+    """Run one stage, streaming its output to the log, and to the console:
+    all of it under --console full, else its PROGRESS lines, each array
+    submission, warnings and errors, and the last FAILURE_TAIL lines if it
+    fails. Raises SystemExit on non-zero exit."""
+    _log(log_fh, f"\n$ {' '.join(cmd)}")
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, bufsize=1)
+                            text=True, bufsize=1, env=dict(os.environ, PYTHONUNBUFFERED="1"))
+    tail, job = deque(maxlen=FAILURE_TAIL), None
     for raw_line in proc.stdout:
         line = raw_line.rstrip("\n")
-        print(line)
+        tail.append(line)
         # blank lines are printed liberally as visual spacing and carry no
         # diagnostic value in a saved log; everything else is kept
         if line.strip():
             log_fh.write(line + "\n")
             log_fh.flush()
+        if CONSOLE == "full":
+            print(line, flush=True)
+        elif line.startswith(PROGRESS):
+            print(f"[{datetime.now():%H:%M:%S}]   {line[len(PROGRESS):].strip()}", flush=True)
+        elif (m := _SBATCH_JOB_ID_RE.search(line)):
+            job = m.group(1)
+        elif (m := _QUEUED_RE.search(line)):
+            print(f"[{datetime.now():%H:%M:%S}]     {m.group(1)} tasks submitted (job {job or '?'})",
+                  flush=True)
+        elif _CONSOLE_RE.search(line):
+            print(line, flush=True)
     proc.wait()
 
     if proc.returncode != 0:
+        if CONSOLE != "full":
+            print(f"--- last {len(tail)} lines of the stage ---", *tail, sep="\n", flush=True)
         raise SystemExit(f"[FAILED] stage exited {proc.returncode}: {' '.join(cmd)}")
 
 
@@ -147,7 +175,7 @@ def report_simulation_health(experiment, groups, log_fh, label,
     def _failed(reason):
         HEALTH_REPORT_FAILURES.append(f"{label}: {reason}")
         _log(log_fh, f"  [!! NO HEALTH REPORT !!] {label}: {reason}. This "
-                     f"stage's completeness is UNKNOWN, not healthy.")
+                     f"stage's completeness is UNKNOWN, not healthy.", console=True)
 
     _log(log_fh, f"\n===== simulation health: {label} =====")
     cmd = [sys.executable, CHECK_SCRIPT, experiment]
@@ -167,6 +195,10 @@ def report_simulation_health(experiment, groups, log_fh, label,
             _log(log_fh, line)
     if result.returncode != 0:
         _failed(f"exited {result.returncode}")
+        return
+    valid = [tuple(map(int, m)) for m in re.findall(r'Valid simulations: (\d+)/(\d+)', result.stdout)]
+    _say(log_fh, f"  health, {label}: {sum(v for v, _ in valid)}/{sum(n for _, n in valid)} "
+                 f"simulations valid (detail in the log)")
 
 
 def submit_sanity_plots(stamp, target_osr_std, target_osr_long, log_fh,
@@ -190,15 +222,11 @@ def submit_sanity_plots(stamp, target_osr_std, target_osr_long, log_fh,
                f"--error={os.path.join(logs, 'sanity_%j.err')}",
                sanity_sh, str(stamp), str(target_osr_std),
                str(target_osr_long), name]
-        header = f"\n$ {' '.join(cmd)}"
-        print(header)
-        log_fh.write(header + "\n")
-
+        _log(log_fh, f"\n$ {' '.join(cmd)}")
         result = subprocess.run(cmd, capture_output=True, text=True)
         for stream in (result.stdout, result.stderr):
             if stream:
-                print(stream, end="")
-                log_fh.write(stream)
+                _log(log_fh, stream.rstrip("\n"), console=None if result.returncode == 0 else True)
         if result.returncode != 0:
             raise SystemExit(
                 f"[FAILED] sbatch submission for the {mode} sanity plot")
@@ -358,7 +386,8 @@ def prepare_figures(stamp, log_fh, consensus_modes, runner, seeds, pack):
             _log(log_fh, line)
         if result.returncode != 0:
             _log(log_fh, f"[warn] figure preparation exited {result.returncode}; "
-                         f"the run itself is unaffected. Rerun with:\n  {' '.join(cmd)}")
+                         f"the run itself is unaffected. Rerun with:\n  {' '.join(cmd)}",
+                 console=True)
 
 
 def compress_results(stamp, log_fh, consensus, keep_slurm_logs=True):
@@ -396,7 +425,7 @@ def compress_results(stamp, log_fh, consensus, keep_slurm_logs=True):
         _log(log_fh, f"[warn] packaging exited {result.returncode}; "
                      f"the run itself is unaffected. Pack it by hand with:\n"
                      f"  SIMPLICITY_KEEP_SLURM_LOGS={keep} "
-                     f"{' '.join(shlex.quote(c) for c in cmd)}")
+                     f"{' '.join(shlex.quote(c) for c in cmd)}", console=True)
         return None
     return result.stdout.strip()
 
@@ -460,6 +489,10 @@ def main():
                             "Data_Export/*.tar.xz (a Slurm job); with "
                             "--prepare-figures, also the figure files into "
                             "Data_Export/figures/. Off by default since v2.5.27.")
+    parser.add_argument('--console', choices=['progress', 'full'], default='progress',
+                        help="progress (default): the console shows milestones, warnings "
+                             "and errors, the log everything; full: the console shows "
+                             "everything too.")
     parser.add_argument('--drop-slurm-logs', action='store_true',
                         help="Let the packager delete each experiment's slurm/ "
                             "directory (its old behaviour). They are kept by "
@@ -479,6 +512,8 @@ def main():
                              "(default: the settings file's slurm.qos, else $SBATCH_QOS, "
                              "else none).")
     args = parser.parse_args()
+    global CONSOLE
+    CONSOLE = args.console
     os.environ["SIMPLICITY_SLURM_QOS"] = args.slurm_qos
     if os.path.abspath(args.settings) != SETTINGS_PATH:
         raise SystemExit(f"--settings {args.settings} was not loaded (the config "
@@ -533,8 +568,18 @@ def main():
                  "--auto-seeds", str(eff["auto_calibration"]["seeds"])]
 
     with open(log_file, "a") as log_fh:
+        t_stage = [time.time()]
+
+        def start(name):
+            t_stage[0] = time.time()
+            _say(log_fh, f"{name} start")
+
+        def done(name):
+            _say(log_fh, f"{name} done ({(time.time() - t_stage[0]) / 60:.0f} min)")
+
         _log(log_fh, f"\n===== {EXP_NAME} pipeline: stamp={args.stamp} "
                     f"@ {datetime.now().isoformat(timespec='seconds')} =====")
+        _say(log_fh, f"pipeline log: {log_file}")
         _log(log_fh, f"settings: {args.settings}\n  recorded as {settings_file}")
         _log(log_fh, f"NSR ranges: {'auto' if auto else 'manual'} calibration"
                      + (f" (range-finder loops in {auto_calibration_name()}_#{args.stamp})"
@@ -543,8 +588,9 @@ def main():
 
         if args.skip_cal1:
             _log(log_fh, f"[skip] cal_1 skipped; reusing the "
-                         f"calib_long__* groups of {EXP_NAME}_#{args.stamp}")
+                         f"calib_long__* groups of {EXP_NAME}_#{args.stamp}", console=True)
         else:
+            start("cal_1")
             run_stage([py, cal1_path,
                       "--stamp", str(args.stamp),
                       "--runner", args.runner,
@@ -554,6 +600,7 @@ def main():
                       "--ih-virus-emergence-rate", str(args.ih_virus_emergence_rate),
                       "--consensus", consensus, *auto_args,
                       *slurm_res_args], log_fh)
+            done("cal_1")
 
         # read the groups off the experiment rather than rebuilding the names
         # here: the phase that wrote them is the authority on what it wrote
@@ -562,6 +609,7 @@ def main():
             log_fh, "stage 1 (long shedders alone)",
             skip_outputs=CALIBRATION_SKIPPED_OUTPUTS)
 
+        start("cal_2")
         run_stage([py, cal2_path,
                   "--stamp", str(args.stamp),
                   "--runner", args.runner,
@@ -574,6 +622,7 @@ def main():
                   "--slurm-mem", cal2_memory(args.slurm_mem,
                                              args.slurm_mem_cal2),
                   "--slurm-time", args.slurm_time], log_fh)
+        done("cal_2")
 
         report_simulation_health(
             numbered, [calib_std_group()],
@@ -581,12 +630,14 @@ def main():
             skip_outputs=CALIBRATION_SKIPPED_OUTPUTS)
 
         for mode in args.consensus:
+            start(f"experiment ({mode})")
             run_stage([py, exp_path,
                       "--stamp", str(args.stamp),
                       "--runner", args.runner,
                       "--seeds", str(args.exp_seeds),
                       "--consensus", mode,
                       *slurm_res_args], log_fh)
+            done(f"experiment ({mode})")
 
             report_simulation_health(
                 f"{exp_name(mode)}_#{args.stamp}",
@@ -594,10 +645,12 @@ def main():
                 log_fh, f"stage 3 (experiment phase, consensus={mode})",
                 skip_outputs=EXPERIMENT_SKIPPED_OUTPUTS)
 
+        start("sanity plots")
         submitted = submit_sanity_plots(
             args.stamp, args.target_osr_std, args.target_osr_long, log_fh,
             args.consensus)
         wait_for_sanity_plots(submitted, log_fh)
+        done("sanity plots")
 
         # Every stage returned 0 and the sanity jobs have left the queue, so
         # nothing is left that writes into these experiments: seal them. A
@@ -639,20 +692,23 @@ def main():
                                  + (", packed into Data_Export/figures/" if args.pack_results else ""))
 
         for line in summary_lines:
-            _log(log_fh, line)
+            _log(log_fh, line, console=True)
 
         write_artifacts_archive(archive_path, args.stamp, log_file,
                                 args.consensus)
 
         if args.prepare_figures:
             _log(log_fh, "\n===== Preparing the figure data =====")
+            start("figure data")
             prepare_figures(args.stamp, log_fh, args.consensus, args.runner,
                             args.exp_seeds, args.pack_results)
+            done("figure data")
 
         if args.pack_results:
             _log(log_fh, "\n===== Packing results for download =====")
-            compress_results(args.stamp, log_fh, consensus,
-                             keep_slurm_logs=not args.drop_slurm_logs)
+            if compress_results(args.stamp, log_fh, consensus,
+                                keep_slurm_logs=not args.drop_slurm_logs) is not None:
+                _say(log_fh, "pack job submitted: Data_Export/*.tar.xz when it finishes")
 
 
 if __name__ == "__main__":

@@ -83,6 +83,22 @@ To initialize a simulation that matches specific empirical data (e.g., $OSR_{tar
 python scripts/tuning/fit_OSR_mixed_pop.py --target-osr 0.0008 --M 2 --verify
 ```
 
+### Production run (HPC)
+The settings file is the run. On the login node, inside the tmux session
+`bash scripts/launchers/start_simplicity_session.sh` opens, from the repo root:
+
+```bash
+bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --check-only
+bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json            # check, ask, run
+bash scripts/launchers/run_pipeline_and_grid.sh scripts/experiments_settings/Test_R_switch.json --seeds 2  # a short test
+```
+
+`--seeds N` sets the calibration, experiment, range-finder and grid-gate seeds
+together; `--help` lists the single-value overrides. The screen shows a summary
+and the run's milestones; the full checks, settings and stage commands are in
+the launcher's log, every stage line in
+`Data/logs/pipeline/impact_long_shedders_pipeline_#<stamp>.log`.
+
 ---
 
 ## Model Components

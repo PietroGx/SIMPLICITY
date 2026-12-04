@@ -25,6 +25,7 @@ import json
 import os
 import sys
 import textwrap
+import time
 
 import matplotlib
 matplotlib.use("Agg")  # headless / cluster-safe
@@ -225,31 +226,35 @@ def collect_points(experiment, stage, groups, min_seq, min_len):
     measure = measure_stage1 if stage == 1 else measure_stage2
     nsr_param = STAGES[stage]['nsr_param']
     points, attempts = [], []
-    for label, group in groups.items():
-        for sod in dm.get_simulation_output_dirs(experiment, group=group):
-            nsr_val = float(sm.get_parameter_value_from_simulation_output_dir(sod, nsr_param))
-            seeded_dirs = dm.get_seeded_simulation_output_dirs(sod)
-            reasons, gated = {}, []
-            for ssod in seeded_dirs:
-                try:
-                    osr, reason = measure(ssod, min_seq, min_len)
-                except Exception as exc:
-                    osr, reason = None, f'error: {type(exc).__name__}'
-                # a non-positive slope is a measurement (no clock yet), kept as
-                # cal_1/cal_2 keep it; only a missing or non-finite one is dropped
-                if osr is not None and not np.isfinite(osr):
-                    osr, reason = None, 'non-finite OSR'
-                if osr is not None:
-                    points.append({'group': label, 'nsr': nsr_val,
-                                   'observed_substitution_rate': osr})
-                else:
-                    reasons[reason] = reasons.get(reason, 0) + 1
-                    if reason in GATED_REASONS:
-                        g = ungated_osr(stage, ssod)
-                        if g is not None:
-                            gated.append(g)
-            attempts.append({'group': label, 'nsr': nsr_val, 'n_seeds': len(seeded_dirs),
-                             'reasons': reasons, 'gated_osr': gated})
+    sods = [(label, sod, dm.get_seeded_simulation_output_dirs(sod))
+            for label, group in groups.items()
+            for sod in dm.get_simulation_output_dirs(experiment, group=group)]
+    n_sims, t0 = sum(len(x[2]) for x in sods), time.time()
+    cfg.progress(f"reading {n_sims} simulations' {STAGES[stage]['clock']} ...")
+    for label, sod, seeded_dirs in sods:
+        nsr_val = float(sm.get_parameter_value_from_simulation_output_dir(sod, nsr_param))
+        reasons, gated = {}, []
+        for ssod in seeded_dirs:
+            try:
+                osr, reason = measure(ssod, min_seq, min_len)
+            except Exception as exc:
+                osr, reason = None, f'error: {type(exc).__name__}'
+            # a non-positive slope is a measurement (no clock yet), kept as
+            # cal_1/cal_2 keep it; only a missing or non-finite one is dropped
+            if osr is not None and not np.isfinite(osr):
+                osr, reason = None, 'non-finite OSR'
+            if osr is not None:
+                points.append({'group': label, 'nsr': nsr_val,
+                               'observed_substitution_rate': osr})
+            else:
+                reasons[reason] = reasons.get(reason, 0) + 1
+                if reason in GATED_REASONS:
+                    g = ungated_osr(stage, ssod)
+                    if g is not None:
+                        gated.append(g)
+        attempts.append({'group': label, 'nsr': nsr_val, 'n_seeds': len(seeded_dirs),
+                         'reasons': reasons, 'gated_osr': gated})
+    cfg.progress(f"read {n_sims} simulations in {time.time() - t0:.0f} s")
     return pd.DataFrame(points), pd.DataFrame(attempts)
 
 
@@ -546,6 +551,7 @@ def run_loops(stage, starts, windows_d, target, dispatch, steps, max_loops,
         active = [l for l in starts if state[l]['active']]
         if not active:
             break
+        cfg.progress(f"{STAGES[stage]['cal']} range-finder loop {p}/{max_loops}: {', '.join(active)}")
         print(f"\n--- stage {stage} range-finder loop {p} ---")
         for l in active:
             w = state[l]['window']
@@ -561,6 +567,8 @@ def run_loops(stage, starts, windows_d, target, dispatch, steps, max_loops,
             row['fit'] = loop_fit(row, nsr_param, target, model)
             rows.append(row)
             print(f"  {l:20s} {row['action']}: {row['reason']}")
+        cfg.progress(f"{STAGES[stage]['cal']} loop {p} done: "
+                     + ", ".join(f"{r['group']} {r['action']}" for r in rows if r['loop'] == p))
     finals = {l: f for l in starts if (f := zoom_finish(state[l])) is not None}
     return {'rows': rows, 'state': state, 'finals': finals}
 
@@ -947,4 +955,6 @@ def auto_calibrate(stage, stamp, runner, target, build, min_seq=30, min_len=100,
                                            index=False)
     print("\n" + "\n".join(tail))
     print(f"Auto calibration recap: {recap_path}")
+    cfg.progress(f"{spec['cal']} auto calibration done, sweep ranges: " + ", ".join(
+        f"{l} {r['min']:g}..{r['max']:g}" for l, r in ranges.items()))
     return ranges

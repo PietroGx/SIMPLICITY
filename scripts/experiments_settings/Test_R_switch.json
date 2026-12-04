@@ -94,6 +94,13 @@
     "exp": 10
   },
   "consensus": "distribution",
+  "auto_calibration": {
+    "enabled": true,
+    "max_loops": 3,
+    "steps": 6,
+    "seeds": 10,
+    "wide_orders": 3.0
+  },
   "slurm": {
     "mem": "3G",
     "mem_cal2": "1G",

@@ -50,7 +50,7 @@ from impact_long_shedders_config import (
     derive_scenario_params, lookup_long_nsr, build_cal2_settings,
     CONSENSUS_MODES, DEFAULT_CONSENSUS,
     add_slurm_resource_args, set_slurm_resource_env, print_fixed_params,
-    set_calibration_output_env, auto_seeds_arg, auto_settings,
+    set_calibration_output_env, auto_seeds_arg, auto_settings, progress,
 )
 import nsr_range_finder
 from long_nsr_calibration_plot import (read_calibrated_long_nsr,
@@ -326,6 +326,9 @@ def main():
         print(f"  {g['name']:14s} NSR grid: {len(nsr_vals)} pts "
              f"[{min(nsr_vals):.6f} .. {max(nsr_vals):.6f}]")
 
+    progress(f"cal_2 sweep: {len(varying['_scenario_groups'])} group x "
+             f"{len(varying['_scenario_groups'][0]['nucleotide_substitution_rate'])} "
+             f"NSR points x {n_seeds} seeds")
     # append: cal_1 wrote this experiment, and its groups are finished. Only
     # the groups below are run.
     groups = run_experiment_phase_script(args.runner, args.stamp,
