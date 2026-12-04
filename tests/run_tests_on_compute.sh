@@ -73,7 +73,8 @@ if [ -z "${SLURM_JOB_ID:-}" ] && [ "${SIMPLICITY_TESTS_LOCAL:-0}" != "1" ]; then
     # itself is single-threaded and waits on Slurm
     CPUS=1
     [ "$WITH_LOCAL" = "1" ] && CPUS=2
-    JOB=$(sbatch --parsable \
+    resolve_slurm_qos
+    JOB=$(sbatch --parsable "${QOS[@]}" \
         --job-name=simplicity_tests \
         --time="${SIMPLICITY_TESTS_TIME:-02:00:00}" \
         --mem="${SIMPLICITY_TESTS_MEM:-8G}" \

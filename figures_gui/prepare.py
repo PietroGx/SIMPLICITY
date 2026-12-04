@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Every figure-preprocessing step after the simulations, from one command.
 
-    python -I figures_gui/prepare.py --stamp S --slurm [--pack] [--yes] [--dry-run] [-- ARGS]
+    python -I figures_gui/prepare.py --stamp S --slurm [--pack] [--yes] [--dry-run] [--slurm-qos Q] [-- ARGS]
     python -I figures_gui/prepare.py --stamp S --local [--procs 2] [--pack] [--all-builds]
                                      [--only tx,runs] [--skip check] [--dry-run]
 
 --slurm hands the chain to run_precompute.sh: its login-node checks, then the
 grid array, tx, runs, fig1_model, explore, warm and, with --pack, the pack job,
 linked by afterany. Anything after `--` goes to it unchanged (--limit, --resubmit, ...).
+--slurm-qos (default $SIMPLICITY_SLURM_QOS, else $SBATCH_QOS, else none) is passed as --qos to every sbatch.
 
 --local runs the same scripts here, one after another, each on --procs cores:
 
@@ -122,6 +123,8 @@ def main(argv=None):
     ap.add_argument("--skip", default="", help="--local: comma-separated steps")
     ap.add_argument("--yes", action="store_true", help="--slurm: no prompt")
     ap.add_argument("--dry-run", action="store_true", help="print, run nothing")
+    ap.add_argument("--slurm-qos", default=os.environ.get("SIMPLICITY_SLURM_QOS") or os.environ.get("SBATCH_QOS", ""),
+                    help="--slurm: --qos for every sbatch (default: $SIMPLICITY_SLURM_QOS, else $SBATCH_QOS, else none)")
     a = ap.parse_args(argv)
 
     if a.slurm:
@@ -129,9 +132,11 @@ def main(argv=None):
             ap.error("--only, --skip and --all-builds are --local options")
         cmd = (["bash", os.path.join("figures_gui", "run_precompute.sh"), "--stamp", a.stamp, "--seeds", str(a.seeds)]
                + (["--exp-name", a.exp_name] if a.exp_name else []) + ([] if a.pack else ["--no-pack"])
-               + (["--yes"] if a.yes else []) + (["--dry-run"] if a.dry_run else []) + extra)
+               + (["--yes"] if a.yes else []) + (["--dry-run"] if a.dry_run else [])
+               + (["--slurm-qos", a.slurm_qos] if a.slurm_qos else []) + extra)
         print(f"[prepare] {' '.join(cmd)}", flush=True)
-        return subprocess.run(cmd, cwd=ROOT, env=dict(os.environ, STORE=a.store)).returncode
+        return subprocess.run(cmd, cwd=ROOT, env=dict(os.environ, STORE=a.store,
+                                                      SIMPLICITY_SLURM_QOS=a.slurm_qos)).returncode
 
     pick = lambda s: [x for x in s.split(",") if x]
     bad = [x for x in pick(a.only) + pick(a.skip) if x not in STEPS]

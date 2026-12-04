@@ -69,6 +69,8 @@ CONSENSUS=""
 SLURM_MEM=""
 SLURM_MEM_CAL2=""
 SLURM_TIME=""
+SLURM_QOS=""
+SLURM_QOS_SET=0
 CAL_WORKERS=""
 GRID_SEEDS=""
 STORE="${STORE:-$ROOT/Data/figures}"
@@ -93,6 +95,8 @@ Flags (each resolved value is printed in the checks table):
   --slurm-mem SPEC      per-task memory, cal_1 + experiment    [settings]
   --slurm-mem-cal2 SPEC per-task memory, cal_2 only            [settings]
   --slurm-time SPEC     per-task walltime        [settings, else pipeline default]
+  --slurm-qos QOS       --qos on every sbatch, both stages
+                                     [settings: slurm.qos, else $SBATCH_QOS]
   --cal-workers N       SIMPLICITY_CALIBRATION_WORKERS for the
                         login-node per-seed fit, ~1.6 GB each  [auto, cap 4]
   --grid-seeds N        seeds run_precompute.sh's gate demands [--exp-seeds]
@@ -119,6 +123,7 @@ while [ $# -gt 0 ]; do
         --slurm-mem)        SLURM_MEM="$2"; shift ;;
         --slurm-mem-cal2)   SLURM_MEM_CAL2="$2"; shift ;;
         --slurm-time)       SLURM_TIME="$2"; shift ;;
+        --slurm-qos)        SLURM_QOS="$2"; SLURM_QOS_SET=1; shift ;;
         --cal-workers)      CAL_WORKERS="$2"; shift ;;
         --grid-seeds)       GRID_SEEDS="$2"; shift ;;
         --store)            STORE="$2"; shift ;;
@@ -141,6 +146,9 @@ if [ -n "$AUTO_SEEDS_ARG" ] && ! { [[ "$AUTO_SEEDS_ARG" =~ ^[0-9]+$ ]] && [ "$AU
     echo "--auto-seeds: an integer >= 2, got '$AUTO_SEEDS_ARG'" >&2; exit 2
 fi
 [ -z "$AUTO_SEEDS_ARG" ] || AUTO_SEEDS_ARG=$((10#$AUTO_SEEDS_ARG))   # 08 is not octal
+if [[ "$SLURM_QOS" =~ [[:space:]] ]]; then
+    echo "--slurm-qos: a QOS name without whitespace, got '$SLURM_QOS'" >&2; exit 2
+fi
 
 # The settings file, through the pipeline's own loader: a file it would
 # refuse is refused here, before anything else runs.
@@ -155,6 +163,7 @@ for v in (os.path.relpath(os.path.abspath(sys.argv[1] or es.DEFAULT_SETTINGS)),
           cfg.check_stamp(sys.argv[2]) if sys.argv[2] else cfg.new_stamp(),
           s["seeds"]["cal"], s["seeds"]["exp"], s["consensus"],
           s["slurm"]["mem"], blank(s["slurm"]["mem_cal2"]), blank(s["slurm"]["time"]),
+          blank(s["slurm"]["qos"]),
           int(s["auto_calibration"]["enabled"]), s["auto_calibration"]["max_loops"],
           s["auto_calibration"]["steps"], s["auto_calibration"]["seeds"],
           len(es.cal1_groups(s["scenarios"]))):
@@ -170,8 +179,9 @@ CONSENSUS="${CONSENSUS:-${S[4]}}"
 SLURM_MEM="${SLURM_MEM:-${S[5]}}"
 SLURM_MEM_CAL2="${SLURM_MEM_CAL2:-${S[6]}}"
 SLURM_TIME="${SLURM_TIME:-${S[7]}}"
-AUTO="${AUTO:-${S[8]}}"
-AUTO_LOOPS="${S[9]}"; AUTO_STEPS="${S[10]}"; AUTO_SEEDS="${AUTO_SEEDS_ARG:-${S[11]}}"; N_GROUPS="${S[12]}"
+[ "$SLURM_QOS_SET" -eq 1 ] || SLURM_QOS="${S[8]:-${SBATCH_QOS:-}}"
+AUTO="${AUTO:-${S[9]}}"
+AUTO_LOOPS="${S[10]}"; AUTO_STEPS="${S[11]}"; AUTO_SEEDS="${AUTO_SEEDS_ARG:-${S[12]}}"; N_GROUPS="${S[13]}"
 # every python below, and both stages, read the config through this file
 export SIMPLICITY_EXPERIMENT_SETTINGS="$ROOT/$SETTINGS"
 
@@ -335,6 +345,7 @@ note "--slurm-mem (cal_1 + experiment)" \
      "$SLURM_MEM  (edge_case peaks ~1.57 GB; the default is 1G)"
 note "--slurm-mem-cal2" "${SLURM_MEM_CAL2:---slurm-mem}  (cal_2 profiles at 301 MB)"
 note "--slurm-time" "${SLURM_TIME:-pipeline default (SIMPLICITY_SLURM_TIME)}"
+note "--slurm-qos (every sbatch)" "${SLURM_QOS:-none (no --qos passed)}"
 note "login-node fit workers" \
      "${CAL_WORKERS:-auto, cap 4}  (~1.6 GB each, edge_case seeds)"
 if [ "$AUTO" = "1" ]; then
@@ -357,13 +368,15 @@ STAGE1=(python "$PIPELINE" --settings "$SETTINGS" --stamp "$STAMP"
         --consensus "$CONSENSUS" --slurm-mem "$SLURM_MEM")
 if [ -n "$SLURM_MEM_CAL2" ]; then STAGE1+=(--slurm-mem-cal2 "$SLURM_MEM_CAL2"); fi
 if [ -n "$SLURM_TIME" ]; then STAGE1+=(--slurm-time "$SLURM_TIME"); fi
+STAGE1+=(--slurm-qos "$SLURM_QOS")
 if [ "$NO_COMPRESS" -eq 0 ]; then STAGE1+=(--pack-results); fi
 if [ "$DROP_SLURM_LOGS" -eq 1 ]; then STAGE1+=(--drop-slurm-logs); fi
 if [ "$AUTO" = "1" ]; then STAGE1+=(--auto); else STAGE1+=(--no-auto); fi
 if [ -n "$AUTO_SEEDS_ARG" ]; then STAGE1+=(--auto-seeds "$AUTO_SEEDS_ARG"); fi
 
 STAGE2=(python -I figures_gui/prepare.py --slurm --yes --stamp "$STAMP"
-        --exp-name "$GRID_EXP_NAME" --seeds "$GRID_SEEDS" --store "$STORE")
+        --exp-name "$GRID_EXP_NAME" --seeds "$GRID_SEEDS" --store "$STORE"
+        --slurm-qos "$SLURM_QOS")
 if [ "$NO_COMPRESS" -eq 0 ]; then STAGE2+=(--pack); fi
 if [ -n "$LIMIT" ]; then STAGE2+=(-- --limit "$LIMIT"); fi
 

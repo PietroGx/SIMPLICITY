@@ -57,6 +57,17 @@ resolve_python () {
     fi
 }
 
+# QOS=(--qos=Q) for a wrapper's own sbatch: $SIMPLICITY_SLURM_QOS, else the
+# settings file's slurm.qos, else $SBATCH_QOS, else none. Needs PY, repo root as cwd.
+resolve_slurm_qos () {
+    local q="${SIMPLICITY_SLURM_QOS:-}"
+    [ -n "$q" ] || q="$("$PY" -I -c 'import sys; sys.path.insert(0, "scripts/experiments_pipeline")
+import experiment_settings as es; print(es.load(es.settings_path())["slurm"]["qos"] or "")')" || q=""
+    [ -n "$q" ] || q="${SBATCH_QOS:-}"
+    QOS=(); [ -n "$q" ] && QOS=(--qos="$q")
+    return 0
+}
+
 run_test () {
     local name="$1"; shift
     echo

@@ -185,7 +185,7 @@ def submit_sanity_plots(stamp, target_osr_std, target_osr_long, log_fh,
         # get_slurm_logs_dir refuses an experiment that is not on disk
         os.makedirs(run_dir(stamp, mode), exist_ok=True)
         logs = dm.get_slurm_logs_dir(run_exp_name(stamp, mode))
-        cmd = ["sbatch",
+        cmd = ["sbatch", *dm.slurm_qos_args(),
                f"--output={os.path.join(logs, 'sanity_%j.out')}",
                f"--error={os.path.join(logs, 'sanity_%j.err')}",
                sanity_sh, str(stamp), str(target_osr_std),
@@ -248,7 +248,7 @@ def effective_settings(args, consensus):
     s["seeds"] = {"cal": args.cal_seeds, "exp": args.exp_seeds}
     s["consensus"] = consensus
     s["slurm"] = {"mem": args.slurm_mem, "mem_cal2": args.slurm_mem_cal2,
-                  "time": args.slurm_time}
+                  "time": args.slurm_time, "qos": getattr(args, "slurm_qos", None) or None}
     if getattr(args, "auto", None) is not None:
         s["auto_calibration"]["enabled"] = args.auto
     if getattr(args, "auto_seeds", None) is not None:
@@ -473,7 +473,13 @@ def main():
                         help="Per-task SLURM memory for cal_2 only. Defaults "
                              "to --slurm-mem: cal_2 is the cheapest stage in "
                              "the pipeline and has no reason to ask for more.")
+    parser.add_argument('--slurm-qos', type=str,
+                        default=sl["qos"] or os.environ.get("SBATCH_QOS", ""),
+                        help="Slurm QOS passed as --qos to every sbatch of the run "
+                             "(default: the settings file's slurm.qos, else $SBATCH_QOS, "
+                             "else none).")
     args = parser.parse_args()
+    os.environ["SIMPLICITY_SLURM_QOS"] = args.slurm_qos
     if os.path.abspath(args.settings) != SETTINGS_PATH:
         raise SystemExit(f"--settings {args.settings} was not loaded (the config "
                          f"read {SETTINGS_PATH}). Run this file as a script.")

@@ -57,7 +57,8 @@ RANGE_KEYS = ("min", "max", "steps")
 # Keys a file may leave out, with the value an absent key means. Files written
 # before they existed load unchanged; with_defaults fills them in.
 OPTIONAL = {"population": {"R_after_switch": None, "R_switch_threshold": None},
-            "cal_1": {"infected_individuals_at_start": None, "nsr_long_groups": {}}}
+            "cal_1": {"infected_individuals_at_start": None, "nsr_long_groups": {}},
+            "slurm": {"qos": None}}
 # Whole sections a file may leave out; every key in them has a default.
 OPTIONAL_SECTIONS = {"auto_calibration": {"enabled": False, "max_loops": 3, "steps": 6,
                                           "seeds": 10, "wide_orders": 3.0}}
@@ -67,6 +68,7 @@ SCENARIO_OPTIONAL = {"long_shedder_onset": 0.0, "R_long_after_switch": None,
                      "R_long_switch_threshold": None, "long_shedder_onset_at_switch": False}
 _NAME = re.compile(r"^[A-Za-z0-9]+(_[A-Za-z0-9]+)*$")
 _MEM = re.compile(r"^[1-9][0-9]*[KMGT]?$")
+_QOS = re.compile(r"\S+")
 _TIME = re.compile(r"^([0-9]+-)?[0-9]{1,2}(:[0-9]{2}){0,2}$")
 
 
@@ -266,7 +268,7 @@ def validate(s):
             integer=True, strict=False)
         num(a.get("wide_orders", 1.0), "auto_calibration.wide_orders", 0)
     sl = s.get("slurm")
-    if obj(sl, KEYS["slurm"], "slurm"):
+    if obj(sl, KEYS["slurm"], "slurm", OPTIONAL["slurm"]):
         if not (isinstance(sl["mem"], str) and _MEM.match(sl["mem"])):
             errs.append(f"slurm.mem: a Slurm size such as '3G', got {sl['mem']!r}")
         if sl["mem_cal2"] is not None and not (isinstance(sl["mem_cal2"], str)
@@ -275,6 +277,9 @@ def validate(s):
         if sl["time"] is not None and not (isinstance(sl["time"], str)
                                            and _TIME.match(sl["time"])):
             errs.append(f"slurm.time: D-HH:MM:SS or null, got {sl['time']!r}")
+        q = sl.get("qos")
+        if q is not None and not (isinstance(q, str) and _QOS.fullmatch(q)):
+            errs.append(f"slurm.qos: a Slurm QOS name without whitespace, or null, got {q!r}")
     return errs
 
 

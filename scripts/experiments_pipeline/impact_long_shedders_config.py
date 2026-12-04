@@ -59,6 +59,10 @@ import experiment_settings as es
 
 SETTINGS_PATH = es.settings_path()
 SETTINGS = es.load(SETTINGS_PATH)
+# slurm.qos reaches every sbatch through SIMPLICITY_SLURM_QOS (dir_manager.slurm_qos_args);
+# a value already in the environment wins
+if SETTINGS["slurm"]["qos"] and not os.environ.get("SIMPLICITY_SLURM_QOS"):
+    os.environ["SIMPLICITY_SLURM_QOS"] = SETTINGS["slurm"]["qos"]
 
 # =============================================================================
 # SHARED MATH -- tau_3_long derivation (R_long is a plain SCENARIOS value,

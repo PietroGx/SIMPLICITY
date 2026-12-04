@@ -130,7 +130,8 @@ if [ -z "${SLURM_JOB_ID:-}" ] && [ "$RUNNER" = "slurm" ] && [ "$DRY" = "0" ]; th
     # auto calibration blocks loop after loop, each a full Slurm array
     TIME_DEFAULT="12:00:00"; [ "$AUTO" = "1" ] && TIME_DEFAULT="3-00:00:00"
     [ "${#EXTRA[@]}" -gt 0 ] && FORWARD="$FORWARD -- ${EXTRA[*]}"
-    JOB=$(sbatch --parsable \
+    resolve_slurm_qos
+    JOB=$(sbatch --parsable "${QOS[@]}" \
         --job-name=nsr_range_finder \
         --time="${SIMPLICITY_RANGE_TIME:-$TIME_DEFAULT}" \
         --mem="${SIMPLICITY_RANGE_MEM:-8G}" \

@@ -27,5 +27,5 @@
   "targets": {"osr_std": 0.0013, "osr_long": 0.00205},
   "seeds": {"cal": 30, "exp": 50},
   "consensus": "distribution",
-  "slurm": {"mem": "3G", "mem_cal2": "1G", "time": null}
+  "slurm": {"mem": "3G", "mem_cal2": "1G", "time": null, "qos": "standard"}
 }

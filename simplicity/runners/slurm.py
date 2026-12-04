@@ -314,6 +314,7 @@ def submit_simulations(experiment_name: str,
         "--hold",
         f"--time={max_runtime}",
         f"--mem={mem_request}",
+        *dm.slurm_qos_args(),
         # with a name (used later for lookup)
         f"--job-name={experiment_name}",
         f"--output={output_file}",  # Specify the output file path

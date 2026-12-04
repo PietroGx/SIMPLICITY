@@ -107,7 +107,8 @@ def version():
 def submit():
     """A held array of three no-op tasks, under our own job name."""
     script = '#!/bin/sh\nsleep 2\n'
-    reply, error = run(['sbatch', '--parsable', '--array=1-3', '--hold',
+    import simplicity.dir_manager as dm
+    reply, error = run(['sbatch', *dm.slurm_qos_args(), '--parsable', '--array=1-3', '--hold',
                         f'--job-name={JOB_NAME}', '--time=00:05:00',
                         '--mem=100M', '--output=/dev/null',
                         '--error=/dev/null'],

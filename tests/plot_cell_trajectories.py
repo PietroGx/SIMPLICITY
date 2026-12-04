@@ -328,7 +328,8 @@ def submit(args):
     inner = [sys.executable, os.path.abspath(__file__),
              '--stamps', *[str(n) for n in args.stamps],
              '--consensus', args.consensus]
-    cmd = ['sbatch', '--job-name=traj_plot', '--cpus-per-task=1',
+    import simplicity.dir_manager as dm
+    cmd = ['sbatch', *dm.slurm_qos_args(), '--job-name=traj_plot', '--cpus-per-task=1',
            '--mem=8G', '--time=01:00:00',
            '--output=Data/logs/trajectories/traj_%j.out',
            '--error=Data/logs/trajectories/traj_%j.err',

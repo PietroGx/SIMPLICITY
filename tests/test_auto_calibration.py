@@ -370,9 +370,16 @@ def test_manual_matches_previous_commit():
             fh.write(src)
     for path in sorted(os.listdir(es.SETTINGS_DIR)):
         settings = os.path.join(es.SETTINGS_DIR, path)
-        env = dict(os.environ, **{es.SETTINGS_ENV: settings})
+        # slurm.qos (v2.6.20) is a key HEAD's loader may not know; it builds nothing
+        with open(settings) as fh:
+            s = json.load(fh)
+        s['slurm'].pop('qos', None)
+        settings_old = os.path.join(old, 'test_' + path)
+        with open(settings_old, 'w') as fh:
+            json.dump(s, fh)
         out = []
-        for where, new in ((old, False), (PIPE, True)):
+        for where, new, f in ((old, False, settings_old), (PIPE, True, settings)):
+            env = dict(os.environ, **{es.SETTINGS_ENV: f})
             r = subprocess.run([sys.executable, '-c', _OLD % ([REPO, where], new)],
                                capture_output=True, text=True, env=env, cwd=SCRATCH)
             out.append(r.stdout.strip().splitlines()[-1] if r.returncode == 0 else r.stderr[-400:])

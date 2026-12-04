@@ -45,6 +45,11 @@
 #     bash figures_gui/run_precompute.sh --no-pack        # no pack job
 #     bash figures_gui/run_precompute.sh --dry-run        # print the sbatch chain
 #     STAMP=3 bash figures_gui/run_precompute.sh         # another experiment
+#     bash figures_gui/run_precompute.sh --slurm-qos standard
+#
+# --slurm-qos Q (default $SIMPLICITY_SLURM_QOS, else $SBATCH_QOS) passes --qos=Q
+# to every sbatch here and in pack_cache.sh; none set passes none. Curta's
+# job_submit.lua refuses a job without --qos on its command line.
 #
 # STAMP/EXP_NAME (or --stamp/--exp-name) pick the run output the builds
 # read, and reach compute.py through sweep.py. They used to be printed and
@@ -101,6 +106,7 @@ STORE="${STORE:-$ROOT/Data/figures}"
 WARM_SHARDS="${WARM_SHARDS:-32}"
 PACK=1
 DRY_RUN=0
+SIMPLICITY_SLURM_QOS="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -118,6 +124,7 @@ while [ $# -gt 0 ]; do
         --no-fig1)    ;;   # Figure 1 left this chain in v2.5.27; fig1_model/ joined it in v2.6.17
         --no-pack)    PACK=0 ;;
         --dry-run)    DRY_RUN=1; YES=1 ;;
+        --slurm-qos)  SIMPLICITY_SLURM_QOS="$2"; shift ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
     shift
@@ -125,6 +132,9 @@ done
 case "$WARM_SHARDS" in
     ''|*[!0-9]*) echo "--warm-shards wants a whole number, got '$WARM_SHARDS'" >&2; exit 2 ;;
 esac
+
+export SIMPLICITY_SLURM_QOS
+QOS=(); [ -n "$SIMPLICITY_SLURM_QOS" ] && QOS=(--qos="$SIMPLICITY_SLURM_QOS")
 
 # shadowed, not just skipped: no path below can submit under --dry-run
 [ "$DRY_RUN" -eq 1 ] && sbatch() { echo "[dry-run] sbatch blocked" >&2; exit 9; }
@@ -337,7 +347,7 @@ fi
 [ "$CHECK_ONLY" -eq 1 ] && { echo "  --check-only: submitting nothing."; exit 0; }
 
 if [ "$CALIBRATE" -eq 1 ] && [ "$DRY_RUN" -eq 1 ]; then
-    echo "  --dry-run: would run: sbatch --wait --array=${CAL_IDX}-${CAL_IDX}" \
+    echo "  --dry-run: would run: sbatch ${QOS[*]} --wait --array=${CAL_IDX}-${CAL_IDX}" \
          "figures_gui/slurm_precompute.sh $CACHE"
     exit 0
 fi
@@ -348,7 +358,7 @@ if [ "$CALIBRATE" -eq 1 ]; then
     echo "  until it finishes, including any queue time -- expect minutes."
     rm -f "$TIMES/group_${CAL_IDX}.txt"
     STAMP="$STAMP" EXP_NAME="$EXP_NAME" SEEDS="$SEEDS" \
-        sbatch --wait --array="${CAL_IDX}-${CAL_IDX}" \
+        sbatch "${QOS[@]}" --wait --array="${CAL_IDX}-${CAL_IDX}" \
         figures_gui/slurm_precompute.sh "$CACHE" || true
     if [ ! -f "$TIMES/group_${CAL_IDX}.txt" ]; then
         echo "  no timing was written. Either the task failed -- check"
@@ -411,13 +421,13 @@ sub() {
     shift
     if [ "$DRY_RUN" -eq 1 ]; then
         for a in "$@"; do case "$a" in *.sh) sh="$a" ;; esac; done
-        echo "  [dry-run] <$name> = sbatch --parsable $*" >&2
+        echo "  [dry-run] <$name> = sbatch ${QOS[*]} --parsable $*" >&2
         echo "  [dry-run]     $(grep -oE '^#SBATCH --(time|mem|cpus-per-task)=[^ ]+' "$sh" \
              | sed 's/^#SBATCH --//' | paste -sd' ' -)" >&2
         echo "<$name>"
         return 0
     fi
-    sbatch --parsable "$@"
+    sbatch "${QOS[@]}" --parsable "$@"
 }
 
 if [ "$DRY_RUN" -eq 1 ]; then

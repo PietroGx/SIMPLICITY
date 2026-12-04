@@ -97,6 +97,7 @@
   "slurm": {
     "mem": "3G",
     "mem_cal2": "1G",
-    "time": null
+    "time": null,
+    "qos": "standard"
   }
 }

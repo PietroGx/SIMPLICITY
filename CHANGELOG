@@ -5,6 +5,59 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.20 — 2026-12-04 — pietro gerletti
+
+### Slurm QOS passed explicitly on every sbatch
+
+- Curta (FU Berlin), since a login-node reboot: /etc/slurm/job_submit.lua:194
+  fails with `attempt to index a nil value (global 'submit_user')` for any
+  sbatch that does not name its QOS on the command line, even with
+  `SBATCH_QOS=standard` exported. Measured: `sbatch --array=1-2 --hold
+  --time=05:00:00 --mem=3G --job-name=test_exact --wrap hostname` refused, the
+  same with `--qos=standard` accepted. The cal_1 range-finder loop failed this
+  way: simplicity/runners/slurm.py built its sbatch without --qos.
+- New optional settings key `slurm.qos` (string without whitespace, or null;
+  absent means null, so older files load unchanged), recorded with the run.
+  `"qos": "standard"` in all three files of scripts/experiments_settings/.
+- It reaches every sbatch through `SIMPLICITY_SLURM_QOS`:
+  simplicity/dir_manager.py defaults it to empty (never overwrites it) and
+  `dm.slurm_qos()` / `dm.slurm_qos_args()` give `--qos=<value>`, falling back
+  to `SBATCH_QOS`, or nothing at all when neither is set — so a cluster without
+  a QOS gets exactly the arguments it got before.
+- Precedence. Pipeline (run_impact_long_shedders_pipeline.py, the launcher):
+  `--slurm-qos`, else `slurm.qos`, else `$SBATCH_QOS`, else none; the
+  orchestrator sets SIMPLICITY_SLURM_QOS from it and records it in the run's
+  settings. A stage or tests/ diagnostic that imports the config: a set
+  SIMPLICITY_SLURM_QOS, else `slurm.qos`, else `$SBATCH_QOS`. Standalone shell
+  scripts: `$SIMPLICITY_SLURM_QOS`, else `$SBATCH_QOS`, else none (the tests/
+  wrappers also read `slurm.qos` before `$SBATCH_QOS`). Inside
+  start_simplicity_session.sh, which still exports `SBATCH_QOS=standard`,
+  everything works on Curta with no prefix.
+- Call sites, `--qos=` added only when a value exists:
+  simplicity/runners/slurm.py submit_simulations (simulation arrays);
+  run_impact_long_shedders_pipeline.py submit_sanity_plots (new
+  `--slurm-qos`); scripts/launchers/run_pipeline_and_grid.sh (new
+  `--slurm-qos`, shown in the resolved settings, passed to stage 1 and to
+  stage 2's prepare.py); figures_gui/prepare.py (new `--slurm-qos`, handed to
+  run_precompute.sh); figures_gui/run_precompute.sh (new `--slurm-qos`; the
+  --calibrate sbatch and every `sub` job: grid arrays, tx, runs, explore, warm,
+  fig1_model, pack); figures_gui/pack_cache.sh (self-submission);
+  scripts/package_simplicity_data.sh and scripts/reconstruct_simplicity_data.sh
+  (--slurm; reconstruct's `--sbatch` ARGS still come after and win);
+  tests/run_nsr_range_finder.sh, run_calibrated_grid.sh,
+  run_tests_on_compute.sh, run_long_nsr_local_fit_test.sh (through
+  `resolve_slurm_qos` in tests/_suite.sh), tests/check_slurm_interface.py,
+  tests/plot_cell_trajectories.py.
+- Not yet in the settings GUI (scripts/experiment_settings_gui/web/app.js has
+  no field for slurm.qos).
+- tests/test_slurm_qos.py: the simulation array's arguments are identical to
+  before with no QOS and gain `--qos=standard` with one; the same for the
+  sanity-plot job; validation and recording of `slurm.qos`.
+  tests/test_auto_calibration.py's HEAD comparison strips slurm.qos for HEAD's
+  loader, which does not know the key.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.19 — 2026-12-04 — pietro gerletti
 
 ### cal_1: one NSR_long range per group

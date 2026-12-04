@@ -97,7 +97,9 @@ if [ -z "${SLURM_JOB_ID:-}" ] && [ "${SIMPLICITY_GRID_LOCAL:-0}" != "1" ]; then
     # The orchestrator waits and fits between stages rather than computing hard,
     # so one core is right; the walltime has to cover the WHOLE grid, since
     # every cell runs inside this one job.
-    JOB=$(sbatch --parsable \
+    . tests/_suite.sh
+    resolve_slurm_qos
+    JOB=$(sbatch --parsable "${QOS[@]}" \
         --job-name=calibrated_grid \
         --time="${SIMPLICITY_GRID_TIME:-3-00:00:00}" \
         --mem="${SIMPLICITY_GRID_MEM:-8G}" \

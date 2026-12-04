@@ -29,6 +29,9 @@
 # SIMPLICITY_KEEP_SLURM_LOGS=1 they are then deleted from the source, but only
 # once every part holding that directory has verified.
 #
+# --slurm passes --qos=$SIMPLICITY_SLURM_QOS, else --qos=$SBATCH_QOS, else no
+# --qos: Curta's job_submit.lua refuses a job without --qos on the command line.
+#
 # Refuses to pack patient data (patient_global_clock.csv) or Figure 1 output
 # (fig1/, fig1.png, Figure_1_*, storyline/).
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,7 +42,8 @@ DATE_STAMP=$(date +%Y%m%d)
 MAX_SIZE_BYTES=${SIMPLICITY_PACK_PART_BYTES:-$((1024 * 1024 * 1024))}
 
 USAGE="Usage: ./scripts/package_simplicity_data.sh [SOURCE_DIR] [SUFFIX] [--slurm]
-       ./scripts/package_simplicity_data.sh --dir D [--dir D ...] [--tag TAG] [--slurm]"
+       ./scripts/package_simplicity_data.sh --dir D [--dir D ...] [--tag TAG] [--slurm]
+       --slurm adds --qos=\$SIMPLICITY_SLURM_QOS, else --qos=\$SBATCH_QOS, if set"
 
 ORIGINAL_ARGS=("$@")
 SOURCE_DIR=""
@@ -84,7 +88,9 @@ if [[ "$USE_SLURM" == "1" ]]; then
     done
     LOG_DIR="$REPO_DIR/Data/logs/packaging"
     mkdir -p "$LOG_DIR"
-    if ! sbatch --job-name="simp_pkg" --cpus-per-task=16 --mem=32G --time=04:00:00 \
+    Q="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"
+    QOS=(); [[ -n "$Q" ]] && QOS=(--qos="$Q")
+    if ! sbatch "${QOS[@]}" --job-name="simp_pkg" --cpus-per-task=16 --mem=32G --time=04:00:00 \
            --output="$LOG_DIR/pack_%j.out" \
            --error="$LOG_DIR/pack_%j.err" \
            --mail-type=END --export=ALL,SIMPLICITY_KEEP_SLURM_LOGS="${SIMPLICITY_KEEP_SLURM_LOGS:-0}" \

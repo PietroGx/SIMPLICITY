@@ -1160,11 +1160,12 @@ fi
 # rather than one doing all three in sequence: they are independent, so three
 # share the queue instead of stacking into one wall clock.
 echo
+resolve_slurm_qos
 for i in "${!COHORTS[@]}"; do
     COH="${COHORTS[$i]}"
     N="${STAMP_ARR[$i]}"
     OUT="$ROOT/Data/logs/tests/long_nsr_local_fit_${LOG_TIME}_${N}_%j.log"
-    JOB=$(sbatch --parsable \
+    JOB=$(sbatch --parsable "${QOS[@]}" \
         --job-name="long_nsr_local_fit_$N" \
         --time="$JOB_TIME" --mem="$JOB_MEM" --cpus-per-task=1 \
         --output="$OUT" --error="$OUT" \

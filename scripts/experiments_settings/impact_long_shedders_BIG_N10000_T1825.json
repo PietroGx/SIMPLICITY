@@ -74,6 +74,7 @@
   "slurm": {
     "mem": "4G",
     "mem_cal2": "2G",
-    "time": "1-00:00:00"
+    "time": "1-00:00:00",
+    "qos": "standard"
   }
 }

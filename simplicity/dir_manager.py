@@ -56,6 +56,20 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 # user's chosen value before submitting; this is just the baseline.
 os.environ["SIMPLICITY_SLURM_MEM"] = "1G"
 os.environ["SIMPLICITY_SLURM_TIME"] = "05:00:00"
+# Slurm QOS for every sbatch SIMPLICITY makes, passed as --qos because Curta's
+# job_submit.lua ignores SBATCH_QOS. Not overwritten: a standalone script takes
+# it from the caller's environment. Empty falls back to SBATCH_QOS, then none.
+os.environ.setdefault("SIMPLICITY_SLURM_QOS", "")
+
+
+def slurm_qos():
+    return os.environ.get("SIMPLICITY_SLURM_QOS") or os.environ.get("SBATCH_QOS", "")
+
+
+def slurm_qos_args():
+    """['--qos=<QOS>'] (slurm_qos), or [] when there is none."""
+    qos = slurm_qos()
+    return [f"--qos={qos}"] if qos else []
 
 
 # Margin between the simulation's own stop and the Slurm wall: whatever runs

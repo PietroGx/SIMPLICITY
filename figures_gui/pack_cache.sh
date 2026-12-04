@@ -51,6 +51,7 @@
 #     bash   figures_gui/pack_cache.sh --no-warm  # skip the panel warm-up
 #     STAMP=3 bash figures_gui/pack_cache.sh    # another experiment's store
 #     sbatch figures_gui/pack_cache.sh            # submit explicitly
+#     SIMPLICITY_SLURM_QOS=Q bash figures_gui/pack_cache.sh   # --qos=Q (else $SBATCH_QOS)
 #
 # No 'set -u': conda's activate.d hooks are not nounset-safe.
 # ============================================================================
@@ -83,8 +84,10 @@ done
 # here. Done before conda, which costs seconds and is only needed for the work.
 if [ -z "$SLURM_JOB_ID" ] && [ "$HERE" -eq 0 ] && command -v sbatch >/dev/null 2>&1; then
     mkdir -p Data/logs/precompute
+    Q="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"
+    QOS=(); [ -n "$Q" ] && QOS=(--qos="$Q")
     JOB=$(STORE="$STORE" SEEDS="$SEEDS" STAMP="$STAMP" EXP_NAME="$EXP_NAME" \
-          sbatch --parsable figures_gui/pack_cache.sh "$@")
+          sbatch "${QOS[@]}" --parsable figures_gui/pack_cache.sh "$@")
     echo "[pack] submitted job $JOB"
     echo "[pack]   watch   squeue -j $JOB"
     echo "[pack]   log     Data/logs/precompute/pack_$JOB.log"

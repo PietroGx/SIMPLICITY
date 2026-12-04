@@ -13,6 +13,10 @@
 # every Data_Export/simplicity_export_*.tar.xz -- refused when they come from
 # more than one set unless --all, since an older set extracted after a newer one
 # overwrites it.
+#
+# --slurm passes --qos=$SIMPLICITY_SLURM_QOS, else --qos=$SBATCH_QOS, else no
+# --qos, ahead of --sbatch's ARGS (which win): Curta's job_submit.lua refuses a
+# job without --qos on the command line.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
@@ -44,8 +48,10 @@ if [[ "$USE_SLURM" == "1" ]]; then
     done
     LOG_DIR="$REPO_DIR/Data/logs/packaging"
     mkdir -p "$LOG_DIR"
+    Q="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"
+    QOS=(); [[ -n "$Q" ]] && QOS=(--qos="$Q")
     # shellcheck disable=SC2086
-    if ! sbatch ${SLURM_EXTRAS} --job-name="simp_rec" --cpus-per-task=16 --mem=64G --time=02:00:00 \
+    if ! sbatch "${QOS[@]}" ${SLURM_EXTRAS} --job-name="simp_rec" --cpus-per-task=16 --mem=64G --time=02:00:00 \
            --output="$LOG_DIR/reconstruct_%j.out" \
            --error="$LOG_DIR/reconstruct_%j.err" \
            --mail-type=END --wrap="$WRAPPED"; then
