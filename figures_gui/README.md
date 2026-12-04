@@ -169,12 +169,17 @@ Both are jobs: one at a time, loopback only, refused rather than queued.
 ```bash
 # the transmission table. Reads each run's phylogeny for the jump tables,
 # ~1.5 s a run; 250 runs took 1 min 40 s at --procs 4
-python -I figures_gui/export_transmissions.py --out <store>/tx --procs 2   # <store> = .../exploration
+python -I figures_gui/run.py figures_gui/export_transmissions.py --out <store>/tx --procs 2   # <store> = .../exploration
 
 # one clade build -- clades, composition, burden, episodes at one k. ~12 min
-python -I figures_gui/compute.py --out Data/figures/impact_long_shedders_1/exploration/cache --procs 2 \
+python -I figures_gui/run.py figures_gui/compute.py --out Data/figures/impact_long_shedders_1/exploration/cache --procs 2 \
     --k 7 --win 15 --prom 0.10 --window post
 ```
+
+`run.py` puts this checkout's `simplicity/` ahead of the editable install,
+which points at whichever checkout ran `pip install -e`. compute.py,
+export_transmissions.py and fig1.py go through it because their own code is in
+a cache key; every other studio script puts the checkout first itself.
 
 `fig1.py build --stamp N --store <experiment>` writes `<experiment>/fig1/`: one
 process, ~6 min, ~1 GB. The Figure 1 tab starts it on its own (below).

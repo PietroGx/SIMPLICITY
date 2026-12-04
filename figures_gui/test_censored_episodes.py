@@ -13,8 +13,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-for _p in (HERE, os.path.join(HERE, "prep")):
-    sys.path.insert(0, _p)
+sys.path[:0] = [os.path.join(HERE, "prep"), HERE, ROOT]          # this checkout's simplicity/, not the installed one
 import compute
 
 WIN, PROM, MT = 15.0, 0.10, 0.01

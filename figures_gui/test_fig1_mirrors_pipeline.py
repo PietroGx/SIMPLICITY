@@ -20,8 +20,7 @@ from matplotlib.colors import to_hex
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "prep"))
+sys.path[:0] = [os.path.join(HERE, "prep"), HERE, ROOT]          # this checkout's simplicity/, not the installed one
 import fig1
 import fig1_plots as plots
 import fig1_preprocess_data as preproc

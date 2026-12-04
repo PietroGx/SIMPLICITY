@@ -41,14 +41,15 @@ it invalidates output produced before it.
 
 - **The studio reads `long_shedders_ratio` as the long-shedder share of
   infections, which is wrong once `long_shedder_onset` > 0.**
-  `figures_gui/panels.py:397` (`_prev`) passes the config's ratio through as
+  `figures_gui/panels.py:434` (`_prev`) passes the config's ratio through as
   the scenario's prevalence, and the studio labels it against infected hosts.
   With an onset every host infected before it is standard, so the share of
   infections is below the ratio (GLOSSARY.md: prevalence, long-shedder onset).
   Read the share from the simulation's own `individuals_data.csv` `type`
   column, or label it as the design value among hosts not yet infected at the
-  onset. Not edited on branch `r-switch-onset`, which does not touch
-  `figures_gui/`.
+  onset. Not edited on branch `r-switch-onset`: its `figures_gui/` changes
+  (since v2.6.10: the grid by (k, m_T) group, build metadata from the run's
+  recorded settings, the suite, prepare.py, `run.py`) leave `_prev` as it was.
 
 - **Rebuild the studio grid at `467b1d5707e2`.** v2.6.10 moved it again
   (compute.py: one task per (k, m_T) group, `--pairs`; meta from the run's

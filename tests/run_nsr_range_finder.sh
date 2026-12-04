@@ -12,15 +12,17 @@
 #   bash tests/run_nsr_range_finder.sh --dry-run        # print the probes only
 #   bash tests/run_nsr_range_finder.sh --settings scripts/experiments_settings/X.json
 #
-# --zoom replaces the four one-pass probes with ONE recursive probe: every cal_1
-# cohort, then cal_2, each pass re-centred on the last bracket, until confirmed
-# or --max-passes (default 3); pass 1 spans --wide-orders (default 3) orders of
-# magnitude around the settings file's range. Prints cal_1.nsr_long and
-# cal_2.nsr_std ready for the settings file. Both modes run at each stage's own
-# population from --settings (default $SIMPLICITY_EXPERIMENT_SETTINGS, else the
-# default file); only seeds and nodes are cut.
+# Without --auto this is manual calibration: the four probes, each once over
+# the range the settings file gives. --auto is auto calibration: ONE recursive
+# probe over every cal_1 cohort, then cal_2, each range-finder loop re-centred
+# on the last OSR tuning window, until confirmed or --max-loops (default 3);
+# loop 1 spans --wide-orders (default 3) orders of magnitude around the
+# settings file's range. Prints cal_1.nsr_long and cal_2.nsr_std ready for the
+# settings file. Both modes run at each stage's own population from --settings
+# (default $SIMPLICITY_EXPERIMENT_SETTINGS, else the default file); only seeds
+# and sweep points are cut.
 #
-#   bash tests/run_nsr_range_finder.sh --zoom --settings scripts/experiments_settings/X.json
+#   bash tests/run_nsr_range_finder.sh --auto --settings scripts/experiments_settings/X.json
 #
 # Anything after `--` goes to test_nsr_range_finder.py unchanged, e.g. a
 # cheap shakedown:  --runner serial --steps 2 --seeds 1 -- --population-size 60
@@ -66,8 +68,8 @@ RUNNER="slurm"
 DRY=0
 EXTRA=()
 WATCH=0
-ZOOM=0
-MAX_PASSES=3
+AUTO=0
+MAX_LOOPS=3
 WIDE_ORDERS=3
 SETTINGS=""
 [ -t 1 ] && WATCH=1
@@ -79,8 +81,8 @@ while [ $# -gt 0 ]; do
         --only)     ONLY="$2"; shift 2 ;;
         --runner)   RUNNER="$2"; shift 2 ;;
         --dry-run)  DRY=1; shift ;;
-        --zoom)     ZOOM=1; shift ;;
-        --max-passes)  MAX_PASSES="$2"; shift 2 ;;
+        --auto)     AUTO=1; shift ;;
+        --max-loops)   MAX_LOOPS="$2"; shift 2 ;;
         --wide-orders) WIDE_ORDERS="$2"; shift 2 ;;
         --settings) SETTINGS="$2"; shift 2 ;;
         --watch)    WATCH=1; shift ;;
@@ -120,9 +122,9 @@ if [ -z "${SLURM_JOB_ID:-}" ] && [ "$RUNNER" = "slurm" ] && [ "$DRY" = "0" ]; th
     FORWARD="--base $BASE --steps $STEPS --seeds $SEEDS"
     [ -n "$ONLY" ] && FORWARD="$FORWARD --only $ONLY"
     [ -n "$SETTINGS" ] && FORWARD="$FORWARD --settings '$SETTINGS'"
-    [ "$ZOOM" = "1" ] && FORWARD="$FORWARD --zoom --max-passes $MAX_PASSES --wide-orders $WIDE_ORDERS"
-    # zoom blocks pass after pass, each a full Slurm array
-    TIME_DEFAULT="12:00:00"; [ "$ZOOM" = "1" ] && TIME_DEFAULT="3-00:00:00"
+    [ "$AUTO" = "1" ] && FORWARD="$FORWARD --auto --max-loops $MAX_LOOPS --wide-orders $WIDE_ORDERS"
+    # auto calibration blocks loop after loop, each a full Slurm array
+    TIME_DEFAULT="12:00:00"; [ "$AUTO" = "1" ] && TIME_DEFAULT="3-00:00:00"
     [ "${#EXTRA[@]}" -gt 0 ] && FORWARD="$FORWARD -- ${EXTRA[*]}"
     JOB=$(sbatch --parsable \
         --job-name=nsr_range_finder \
@@ -184,12 +186,13 @@ PY
 read -r S1_MIN S1_MAX S2_MIN S2_MAX SETTINGS_USED <<<"$BOUNDS"
 
 # stage|scenario|min|max   -- scenario is unused by stage 2 and not passed.
-# zoom: one probe; stage "both"/1/2, every cal_1 cohort, bounds from the file.
-if [ "$ZOOM" = "1" ]; then
-    ZSTAGE=both
-    [ "$ONLY" = "stage1" ] && ZSTAGE=1
-    [ "$ONLY" = "stage2" ] && ZSTAGE=2
-    PROBES=("$ZSTAGE|zoom||")
+# auto calibration: one probe; stage "both"/1/2, every cal_1 cohort, bounds
+# from the file.
+if [ "$AUTO" = "1" ]; then
+    AUTO_STAGE=both
+    [ "$ONLY" = "stage1" ] && AUTO_STAGE=1
+    [ "$ONLY" = "stage2" ] && AUTO_STAGE=2
+    PROBES=("$AUTO_STAGE|auto calibration||")
 else
     PROBES=(
         "1|SOT|$S1_MIN|$S1_MAX"
@@ -204,10 +207,14 @@ echo "node        : $(hostname)"
 echo "slurm job   : ${SLURM_JOB_ID:-none}"
 echo "runner      : $RUNNER"
 echo "settings    : $SETTINGS_USED"
-echo "grid        : $STEPS nodes, $SEEDS seeds/node"
+echo "grid        : $STEPS sweep points, $SEEDS seeds/sweep point"
 echo "cal_long    : $S1_MIN .. $S1_MAX   (cal_1.nsr_long)"
 echo "cal_std     : $S2_MIN .. $S2_MAX   (cal_2.nsr_std)"
-[ "$ZOOM" = "1" ] && echo "zoom        : up to $MAX_PASSES passes, pass 1 $WIDE_ORDERS orders of magnitude"
+if [ "$AUTO" = "1" ]; then
+    echo "mode        : auto calibration, up to $MAX_LOOPS loops, loop 1 $WIDE_ORDERS orders of magnitude"
+else
+    echo "mode        : manual calibration"
+fi
 echo "started     : $(date -Is)"
 
 OK=(); BAD=(); RECAPS=()
@@ -234,8 +241,8 @@ for probe in "${PROBES[@]}"; do
     fi
     args=(tests/test_nsr_range_finder.py "$N" --stage "$stage"
           --runner "$RUNNER" --steps "$STEPS" --n-seeds "$SEEDS")
-    if [ "$scenario" = "zoom" ]; then
-        args+=(--zoom --max-passes "$MAX_PASSES" --wide-orders "$WIDE_ORDERS")
+    if [ "$scenario" = "auto calibration" ]; then
+        args+=(--auto --max-loops "$MAX_LOOPS" --wide-orders "$WIDE_ORDERS")
     else
         args+=(--nsr-min "$lo" --nsr-max "$hi")
         [ -n "$scenario" ] && args+=(--scenario "$scenario")
@@ -250,7 +257,9 @@ for probe in "${PROBES[@]}"; do
     if [ "$DRY" = "1" ]; then
         echo "  would run: $PY ${args[*]}"
         "$PY" "${args[@]}" --dry-run | sed 's/^/  | /'
-        OK+=("#$N  $label  (dry run)")
+        rc=${PIPESTATUS[0]}
+        if [ "$rc" -eq 0 ]; then OK+=("#$N  $label  (dry run)")
+        else BAD+=("#$N  $label  (dry run, exit $rc)"); fi
         RECAPS+=("Data/tests/test_nsr_range_out_#$N.txt")
         continue
     fi

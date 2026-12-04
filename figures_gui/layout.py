@@ -477,4 +477,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.path[:0] = [HERE, ROOT]      # this checkout's simplicity/, not the installed one
     sys.exit(main())

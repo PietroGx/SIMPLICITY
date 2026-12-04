@@ -37,7 +37,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, ROOT]          # this checkout's simplicity/, not the installed one
 os.chdir(ROOT)
 
 import compute                                                    # noqa: E402

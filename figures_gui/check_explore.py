@@ -17,9 +17,11 @@ import argparse
 import os
 import sys
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, os.pardir))
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, ROOT]          # this checkout's simplicity/, not the installed one
 os.chdir(ROOT)
 
 import compute                                                    # noqa: E402
@@ -162,17 +164,30 @@ def main():
               bool(moved))
 
     print("\n=== the width bars drawn are the peaks Min width tests (seed 0, win 15)")
+    # kept bars = the uncensored peaks episodes() passes; the episodes are those
+    # peaks less any rise_of rejects (start not below peak), as the build does
     for width in ("0", "45"):
-        bad, n_drop = [], 0
+        bad, n_drop, n_flat = [], 0, 0
         for scen in compute.SCEN_ORDER:
             for kern in ("box", "gauss"):
-                res = explore.explore(store, dict(base_q(scen, 0, 15, 0.1), width=width, kernel=kern))
+                q = dict(base_q(scen, 0, 15, 0.1), width=width, kernel=kern)
+                res, r = explore.explore(store, q), explore.read_params(q)
                 for c in res["clades"]:
-                    kept = sorted(x[0] for x in c.get("wid", []) if x[5])
-                    n_drop += sum(1 for x in c.get("wid", []) if not x[5])
-                    if kept != sorted(e["b"] for e in c["eps"] if not e["cens"]):
+                    if "wid" not in c:
+                        continue
+                    t = np.asarray(res["t"], float)[c["j0"]:]
+                    ys = explore.smooth(np.asarray(c["y"], float)[c["j0"]:], t,
+                                        r["kernel"], r["win"], r["space"])
+                    peaks = [(a, b) for a, b, cens in explore.episodes(ys, t, r)[1] if not cens]
+                    rising = sorted(b for a, b in peaks if ys[b] > ys[a])
+                    n_flat += len(peaks) - len(rising)
+                    kept = sorted(x[0] for x in c["wid"] if x[5])
+                    n_drop += sum(1 for x in c["wid"] if not x[5])
+                    if kept != sorted(b for _, b in peaks) or \
+                            rising != sorted(e["b"] for e in c["eps"] if not e["cens"]):
                         bad.append(f"{scen}/{kern}/{c['name']}")
-        check(f"width={width}: kept bars are the episodes' peaks, {n_drop} dropped",
+        check(f"width={width}: kept bars are the peaks episodes() passes, {n_drop} dropped,"
+              f" {n_flat} not rising (bar, no episode)",
               not bad and (width == "0" or n_drop > 0), "; ".join(bad[:3]))
 
     print("\n=== at the build's rules, explore_panel IS the clade build (every run)")

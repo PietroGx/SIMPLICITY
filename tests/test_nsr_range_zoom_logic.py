@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Zoom logic of tests/test_nsr_range_finder.py on synthetic node tables: no
-# simulation runs. Each case builds the table a pass would measure and checks
-# what the finder does next. Run from the repo root:
+# Auto-calibration logic of tests/test_nsr_range_finder.py on synthetic node
+# tables: no simulation runs. Each case builds the table a loop would measure
+# and checks what the finder does next. Run from the repo root:
 #   python tests/test_nsr_range_zoom_logic.py
 
 import os
@@ -46,14 +46,14 @@ def table(nsr, osr, **kw):
     return f.annotate(nodes(nsr, osr, **kw), WINDOW_D, 0.25)
 
 
-def run_zoom(start, osr_fn, max_passes=4, starve=lambda n: False):
+def run_zoom(start, osr_fn, max_loops=4, low_sims=lambda n: False):
     st = f.zoom_state(start)
     rows = []
-    for p in range(1, max_passes + 1):
+    for p in range(1, max_loops + 1):
         if not st['active']:
             break
         grid = np.geomspace(*st['window'], STEPS)
-        n_ok = np.array([0 if starve(n) else 10 for n in grid])
+        n_ok = np.array([0 if low_sims(n) else 10 for n in grid])
         rows.append(f.zoom_advance(st, table(grid, osr_fn(grid), n_ok=n_ok),
                                    TARGET, STEPS, WINDOW_D, p))
     return st, rows, f.zoom_finish(st)
@@ -66,20 +66,20 @@ def case_monotone_noise():
                              lambda n: model(n, rng, 0.05))
     for r in rows:
         w = r['window']
-        print(f"    pass {r['pass']} {w[0]:.3g}..{w[1]:.3g} -> {r['action']}")
+        print(f"    loop {r['loop']} {w[0]:.3g}..{w[1]:.3g} -> {r['action']}")
     widths = [r['window'][1] / r['window'][0] for r in rows]
-    check("each pass narrower than the last",
+    check("each loop narrower than the last",
           all(b < a for a, b in zip(widths, widths[1:])), str(widths))
     check("converged", st['status'] == 'converged', st['status'])
-    check("stops early (< max passes)", len(rows) < 4, f"{len(rows)} passes")
+    check("stops early (< max loops)", len(rows) < 4, f"{len(rows)} loops")
     truth = TARGET / 2
     check("final range spans exactly one order",
           abs(fin['span'] - 1) < 1e-9, f"{fin['span']:.4f}")
     check("final range contains the true crossing",
           fin['min'] < truth < fin['max'], f"{fin['min']:.3g}..{fin['max']:.3g}")
-    b = st['bracket']
+    b = st['tuning_window']
     c = np.sqrt(fin['min'] * fin['max'])
-    check("final range centred on the bracket",
+    check("final range centred on the OSR tuning window",
           np.isclose(c, np.sqrt(b['lo'] * b['hi'])))
 
 
@@ -91,37 +91,39 @@ def case_saturated_tail():
     sat = df.loc[df['saturated'], 'nsr']
     check("tail flagged saturated", len(sat) >= 1, f"{list(sat)}")
     dec = f.next_window(df, TARGET, (grid[0], grid[-1]), STEPS, WINDOW_D)
-    check("bracket found below saturation", dec['action'] == 'zoom'
-          and dec['bracket']['hi'] < sat.min())
-    check("next window stops short of the lowest saturated node",
+    check("OSR tuning window found below saturation", dec['action'] == 'zoom'
+          and dec['tuning_window']['hi'] < sat.min())
+    check("next window stops short of the lowest saturated OSR point",
           dec['window'][1] < sat.min(), f"{dec['window'][1]:.3g} < {sat.min():.3g}")
-    # a saturated node one spacing above the bracket: the final range clips
+    # a saturated OSR point one spacing above the OSR tuning window: the final
+    # range clips
     near = np.array([1e-4, 3e-4, 1e-3, 1.5e-3])
     h = table(near, np.array([2e-4, 6e-4, 2e-3, 0.2]))
     fin = f.final_range({'lo': 3e-4, 'hi': 1e-3}, h)
-    check("final max clipped to the last usable node below the saturated one",
+    check("final max clipped to the last usable sweep point below the saturated OSR point",
           fin['max'] == 1e-3 and fin['notes'],
           f"max {fin['max']:.3g}, notes {fin['notes']}")
 
 
-def case_starved_node():
-    print("starved node next to the bracket")
+def case_low_sims_point():
+    print("low-sims OSR point next to the OSR tuning window")
     grid = np.array([1e-4, 2e-4, 4e-4, 8e-4, 1.6e-3, 3.2e-3])
-    n_ok = np.array([10, 10, 10, 10, 1, 10])          # 1.6e-3 starved
+    n_ok = np.array([10, 10, 10, 10, 1, 10])          # 1.6e-3 low-sims
     df = table(grid, model(grid), n_ok=n_ok)
-    check("starved node flagged", bool(df.loc[4, 'starved']))
-    b, side = f.find_bracket(df, TARGET)
-    check("bracket skips the starved node",
+    check("low-sims OSR point flagged", bool(df.loc[4, 'low_sims']))
+    b, side = f.find_tuning_window(df, TARGET)
+    check("OSR tuning window skips the low-sims OSR point",
           side == 'ok' and b['lo'] == 4e-4 and b['hi'] == 8e-4, f"{b}")
     fin = f.final_range(b, df)
-    check("final range excludes the starved node",
+    check("final range excludes the low-sims OSR point",
           not (fin['min'] <= 1.6e-3 <= fin['max']),
           f"{fin['min']:.3g}..{fin['max']:.3g}, notes {fin['notes']}")
-    check("and still contains the bracket", fin['min'] <= 4e-4 and fin['max'] >= 8e-4)
+    check("and still contains the OSR tuning window",
+          fin['min'] <= 4e-4 and fin['max'] >= 8e-4)
 
 
 def case_target_outside():
-    print("target above / below every node")
+    print("target above / below every sweep point")
     grid = np.geomspace(1e-7, 1e-6, STEPS)
     dec = f.next_window(table(grid, model(grid)), TARGET, (1e-7, 1e-6), STEPS, WINDOW_D)
     check("all below target -> shift up by the window width",
@@ -133,31 +135,31 @@ def case_target_outside():
     check("all above target -> shift down by the window width",
           dec['action'] == 'shift_down' and np.allclose(dec['window'], (1e-4, 1e-3)),
           f"{dec['action']} {dec['window']}")
-    st, rows, fin = run_zoom((1e-7, 1e-6), model, max_passes=6)
-    check("shifts, then brackets and converges",
+    st, rows, fin = run_zoom((1e-7, 1e-6), model, max_loops=6)
+    check("shifts, then finds an OSR tuning window and converges",
           rows[0]['action'] == 'shift_up' and st['status'] == 'converged',
           " -> ".join(r['action'] for r in rows))
-    check("a shift pass is never counted as confirmation",
+    check("a shift loop is never counted as confirmation",
           all(r['action'] != 'converged' for r in rows[:2]))
 
 
 def case_shift_anchor():
-    print("shift anchored on the extreme usable node")
+    print("shift anchored on the extreme usable sweep point")
     grid = np.geomspace(1e-3, 1e-2, STEPS)
     n_ok = np.array([0, 0, 10, 10, 10, 10])
     dec = f.next_window(table(grid, model(grid), n_ok=n_ok), TARGET,
                         (1e-3, 1e-2), STEPS, WINDOW_D)
-    check("starved bottom nodes are re-probed, not skipped",
+    check("low-sims OSR points at the bottom are re-probed, not skipped",
           dec['action'] == 'shift_down' and np.isclose(dec['window'][1], grid[2])
           and dec['window'][0] < grid[0], f"{dec['window']}")
     df = table([1e-6, 1e-5, 1e-4], [-1e-5, 0.0, 2e-3])
-    b, side = f.find_bracket(df, TARGET)
+    b, side = f.find_tuning_window(df, TARGET)
     check("a non-positive OSR counts as below target",
           side == 'ok' and b['lo'] == 1e-5 and b['hi'] == 1e-4, f"{b}")
 
 
 def case_gap_below_saturation():
-    print("usable nodes below target, saturated above")
+    print("usable sweep points below target, saturated OSR points above")
     grid = np.geomspace(1e-5, 1e-1, STEPS)
     osr = np.where(grid < 1e-3, model(grid) / 10, 0.5)   # jumps past target
     df = table(grid, osr)
@@ -170,13 +172,13 @@ def case_gap_below_saturation():
 
 
 def case_all_unusable():
-    print("every node starved or saturated")
+    print("every sweep point a low-sims or saturated OSR point")
     grid = np.geomspace(1e-4, 1e-2, STEPS)
     df = table(grid, model(grid), n_ok=0)
     dec = f.next_window(df, TARGET, (1e-4, 1e-2), STEPS, WINDOW_D)
-    check("all starved -> stop", dec['action'] == 'stop', dec['reason'])
-    st, rows, fin = run_zoom((1e-4, 1e-2), model, starve=lambda n: True)
-    check("group stops after one pass, no recommendation",
+    check("all low-sims -> stop", dec['action'] == 'stop', dec['reason'])
+    st, rows, fin = run_zoom((1e-4, 1e-2), model, low_sims=lambda n: True)
+    check("group stops after one loop, no recommendation",
           len(rows) == 1 and fin is None and st['status'].startswith('stopped'),
           st['status'])
     dec = f.next_window(table(grid, model(grid)), 0.2, (1e-4, 1e-2), STEPS, WINDOW_D)
@@ -184,13 +186,13 @@ def case_all_unusable():
           dec['reason'])
 
 
-def case_max_passes():
-    print("max passes before confirmation")
-    st, rows, fin = run_zoom((1e-7, 1e-6), model, max_passes=1)
-    check("unconfirmed status, no recommendation without a bracket",
+def case_max_loops():
+    print("max loops before confirmation")
+    st, rows, fin = run_zoom((1e-7, 1e-6), model, max_loops=1)
+    check("unconfirmed status, no recommendation without an OSR tuning window",
           'NOT confirmed' in st['status'] and fin is None, st['status'])
-    st, rows, fin = run_zoom(f.initial_window((1e-4, 1e-3), 3), model, max_passes=1)
-    check("one bracketing pass: recommendation, flagged unconfirmed",
+    st, rows, fin = run_zoom(f.initial_window((1e-4, 1e-3), 3), model, max_loops=1)
+    check("one loop with an OSR tuning window: recommendation, flagged unconfirmed",
           fin is not None and 'NOT confirmed' in st['status'])
 
 
@@ -199,7 +201,7 @@ def case_confirmed():
     check("overlapping, < 1 order", f.confirmed({'lo': 2, 'hi': 4}, {'lo': 3, 'hi': 9}))
     check("disjoint", not f.confirmed({'lo': 2, 'hi': 4}, {'lo': 5, 'hi': 9}))
     check("wider than one order", not f.confirmed({'lo': 1, 'hi': 11}, {'lo': 2, 'hi': 3}))
-    check("no previous pass", not f.confirmed({'lo': 2, 'hi': 4}, None))
+    check("no previous loop", not f.confirmed({'lo': 2, 'hi': 4}, None))
 
 
 def case_combine():
@@ -215,9 +217,9 @@ def case_combine():
 
 
 if __name__ == "__main__":
-    for case in (case_monotone_noise, case_saturated_tail, case_starved_node,
+    for case in (case_monotone_noise, case_saturated_tail, case_low_sims_point,
                  case_target_outside, case_shift_anchor, case_gap_below_saturation,
-                 case_all_unusable, case_max_passes, case_confirmed, case_combine):
+                 case_all_unusable, case_max_loops, case_confirmed, case_combine):
         case()
     print(f"\n{'FAILED: ' + ', '.join(FAILS) if FAILS else 'all passed'}")
     sys.exit(1 if FAILS else 0)

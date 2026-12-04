@@ -13,7 +13,7 @@ import json, os, subprocess, sys, tempfile
 from urllib.parse import parse_qsl
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, os.path.dirname(HERE)]          # this checkout's simplicity/, not the installed one
 import explore
 import warm_explore as w
 

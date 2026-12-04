@@ -8,7 +8,7 @@ outside <tag>/<section>/. Runs on a throwaway store, never on Data/.
 """
 import argparse, io, os, shutil, sys, tarfile, tempfile, time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import layout
 
 H, TAG = "testhash0001", "test_layout_pack_2"

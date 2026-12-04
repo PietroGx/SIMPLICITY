@@ -30,8 +30,10 @@ const SETTING_DEFAULTS = {
   scenario: "control", seed: 0, originRule: "frac",
   // colouring, each tab its own (colourKey): colour by clade or origin, and the clade palette
   clusteringColourBy: "clade", clusteringCladePal: "okabe", clades4ColourBy: "clade", clades4CladePal: "okabe",
-  treesColourBy: "clade", treesCladePal: "okabe", sweepColourBy: "clade", sweepCladePal: "okabe",
-  crypticColourBy: "clade", crypticCladePal: "okabe",
+  trees_controlColourBy: "clade", trees_controlCladePal: "okabe", trees_SOTColourBy: "clade", trees_SOTCladePal: "okabe",
+  trees_HIV_lowColourBy: "clade", trees_HIV_lowCladePal: "okabe", trees_HIV_highColourBy: "clade", trees_HIV_highCladePal: "okabe",
+  trees_edge_caseColourBy: "clade", trees_edge_caseCladePal: "okabe",
+  sweepColourBy: "clade", sweepCladePal: "okabe", crypticColourBy: "clade", crypticCladePal: "okabe",
   // the clade the Muller plot has selected, or null: see wireCladeSelection
   clade: null,
   treeAxis: "time", episodeView: "grid", episodeCols: 3, showRaw: 1,
@@ -92,10 +94,11 @@ const SETTINGS_STORAGE_KEY = "studio";
    for 100%, which has no build. */
 const SETTINGS_VERSION = 2;
 
-/* Colouring is per tab: Clustering, Figure 2, the S1-S5 trees (one for the
-   five), Outbreak detection, Cryptic outbreaks. The clade definition it colours
-   (k, m_T, originRule, burnin) and treeAxis stay shared. */
-const COLOUR_SCOPES = ["clustering", "clades4", "trees", "sweep", "cryptic"];
+/* Colouring is per tab: Clustering, Figure 2, each of the S1-S5 trees (its tab
+   id, trees_<scenario>), Outbreak detection, Cryptic outbreaks. The clade
+   definition it colours (k, m_T, originRule, burnin) and treeAxis stay shared. */
+const TREE_SCOPES = ["trees_control", "trees_SOT", "trees_HIV_low", "trees_HIV_high", "trees_edge_case"];
+const COLOUR_SCOPES = ["clustering", "clades4", ...TREE_SCOPES, "sweep", "cryptic"];
 const colourKey = (scope, name) => {
   if (!COLOUR_SCOPES.includes(scope)) throw new Error(`no colour scope ${scope}`);
   return scope + name[0].toUpperCase() + name.slice(1);
@@ -103,8 +106,13 @@ const colourKey = (scope, name) => {
 const colourOpt = (scope, name) => settings[colourKey(scope, name)];
 
 /* A stored blob from before v2.6.8 held one colourBy and cladePal for every
-   tab: each tab starts from them, so nobody's look changes on reload. */
+   tab, one from before v2.6.14 one pair (treesColourBy, treesCladePal) for the
+   five tree tabs: each tab starts from them, so nobody's look changes on reload. */
 function migrateSettings(saved) {
+  for (const n of ["ColourBy", "CladePal"]) if ("trees" + n in saved) {
+    TREE_SCOPES.forEach(sc => { if (!(sc + n in saved)) saved[sc + n] = saved["trees" + n]; });
+    delete saved["trees" + n];
+  }
   for (const n of ["colourBy", "cladePal"]) if (n in saved) {
     COLOUR_SCOPES.forEach(sc => { if (!(colourKey(sc, n) in saved)) saved[colourKey(sc, n)] = saved[n]; });
     delete saved[n];

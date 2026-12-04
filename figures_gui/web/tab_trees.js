@@ -1,21 +1,21 @@
 /* S1-S5 · Trees: every simulation of one scenario as a phylogeny, one tab and
    one figure per scenario, the colouring's key on the right. The clade definition is the Clustering tab's (k, m_T, origin
-   rule); the colouring and palette are the five tabs' own (treesColourBy,
-   treesCladePal), the tree axis is shared. Reads
+   rule); the colouring and palette are each tab's own (colourKey(id, ...),
+   trees_SOTColourBy, ...), the tree axis is shared. Reads
    only the per-seed export (/api/run, runs/), as the Clustering overview does. */
 
 const TR_ASPECT = 0.62;              // cell height over cell width
 
-function treesRail(rail) {
+function treesRail(rail, id) {
   railCompact(rail);
   rail.append(card("Display", [
-    segmentControl({setting: "treesColourBy", label: "Colour by",
+    segmentControl({setting: colourKey(id, "colourBy"), label: "Colour by",
       options: [["origin", "Origin"], ["clade", "Clade"]],
       hint: "Origin compares across simulations: clade colours are per-simulation "
           + "and mean nothing from one cell to the next."}),
     segmentControl({setting: "treeAxis", label: "Tree x axis",
       options: [["time", "Time"], ["div", "Divergence"]]}),
-    paletteControl("trees"),
+    paletteControl(id),
     segmentControl({setting: "trCols", label: "Per row",
       options: [[5, "5"], [7, "7"], [10, "10"]]}),
     checkControl({setting: "trTags", label: "Seed numbers"}),
@@ -26,9 +26,9 @@ function treesRail(rail) {
 }
 
 /* the key of the colouring in force, the Figure 2 legend's rows */
-function trLegend() {
+function trLegend(id) {
   const r = (c, t) => `<div class="r"><i class="c4sw" style="background:${c}"></i><span>${t}</span></div>`;
-  const rows = settings.treesColourBy !== "origin" ? `<div class="r"><span>one colour per clade, per simulation</span></div>`
+  const rows = colourOpt(id, "colourBy") !== "origin" ? `<div class="r"><span>one colour per clade, per simulation</span></div>`
     : (settings.originRule === "frac"
       ? [["--std", "all definers standard-born"], ["--long", "all definers long-born"], ["--founder", "founding clade"]]
       : [["--std", "standard"], ["--long", "long"], ["--mixed", "mixed"], ["--founder", "founding clade"]])
@@ -66,7 +66,7 @@ async function renderTrees(main, sc, id) {
       style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${runs.map((r, i) =>
       `<div class="trcell" data-seed="${i}" title="${sdEsc(r.seed)}">${settings.trTags
         ? `<b>${String(i).padStart(2, "0")}</b>` : ""}<canvas></canvas></div>`).join("")}</div>
-    ${trLegend()}</div>
+    ${trLegend(id)}</div>
     <div class="cap">All ${runs.length} simulations of ${SCENARIO_LABEL[sc]}, each cell one
       phylogeny under the clade definition set on <a href="#clustering">Clustering</a>, at k = ${k} and
       m<sub>T</sub> = ${mtPct(mt)}%, x: ${settings.treeAxis === "time" ? "time" : "divergence"}.
@@ -79,7 +79,7 @@ async function renderTrees(main, sc, id) {
     if (!cell || cell.isConnected === false) return;      // re-rendered under us
     try {
       const v = await runView(sc, i, k, mt);
-      const {colMap} = colourMapFor(v.T, v.C, "trees");
+      const {colMap} = colourMapFor(v.T, v.C, id);
       const {g, w, h: hh} = fit(cell.querySelector("canvas"), h);
       const {xmax, sx} = paintTree(g, w, hh, v.D, v.T, v.C, colMap, 0.4);
       const day = burninDayOf(v.D);
@@ -97,6 +97,6 @@ SCENARIOS.forEach((sc, i) => registerTab({
   id: `trees_${sc}`, group: "supp", num: `S${i + 1}`, title: `${cap1(SCENARIO_LABEL[sc])} trees`,
   viewId: `viewTrees_${sc}`,
   lede: `Every simulation of ${SCENARIO_LABEL[sc]} as a phylogeny, coloured by the clade definition set on Clustering.`,
-  rail: treesRail,
+  rail: rail => treesRail(rail, `trees_${sc}`),
   render: main => renderTrees(main, sc, `trees_${sc}`),
 }));

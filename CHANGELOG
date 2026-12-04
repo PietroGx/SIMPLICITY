@@ -5,6 +5,85 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.14 — 2026-12-04 — pietro gerletti
+
+### check_explore: width bars vs episodes allow a non-rising peak
+
+- figures_gui/check_explore.py: "the width bars drawn are the peaks Min width
+  tests" compared the kept width bars with the episodes' peaks, and so failed
+  on a peak `rise_of` rejects: its start (the last trough clearing the trough
+  bar) sits above it, so the build and run_daily drop the episode while
+  `widths` still lists the peak. One case at width 0, in experiment #2,
+  edge_case seed 0, box, Clade_0.3: the peak at day 640 has its start at
+  0.00078, above the peak's 0.00063. The check now holds the kept bars to the
+  peaks `episodes()` passes, and the episodes to those peaks less the
+  non-rising ones, and prints how many bars have no episode (1 at width 0,
+  0 at width 45). explore.py is unchanged; no cache re-keyed. 87/87 pass.
+
+### Studio: each tree tab has its own colouring
+
+- Each of the five tree tabs (S1 Control … S5 Edge case trees) has its own
+  colouring, `trees_<scenario>ColourBy` / `trees_<scenario>CladePal`, the scope
+  named by the tab id (`TREE_SCOPES` in settings.js), instead of one
+  `treesColourBy` / `treesCladePal` pair shared by all five. `migrateSettings`
+  copies a stored or studio-set `treesColourBy` / `treesCladePal` into all
+  five (a tab's own key wins), so saved looks and older `studio_settings.json`
+  sets load unchanged. check_app.js (256/256 on both experiments): S2's
+  colouring moves no other tree tab; the old pair seeds all five, from
+  localStorage and from a studio set saved before the change.
+
+### NSR range finder: vocabulary follows GLOSSARY.md
+
+- tests/test_nsr_range_finder.py, tests/run_nsr_range_finder.sh,
+  tests/test_nsr_range_zoom_logic.py, one name per thing (all new GLOSSARY
+  terms):
+  * Modes: **manual calibration** (default) and **auto calibration**. The flag
+    is --auto; --zoom is removed (wrapper and argparse).
+  * A round is a **range-finder loop** (was "pass", which collided with the
+    clade pass): --max-passes -> --max-loops, old name removed.
+  * The interval over which the usable sweep points' mean OSR crosses the
+    target is the **OSR tuning window** (was "bracket"): find_bracket ->
+    find_tuning_window, key 'bracket' -> 'tuning_window'.
+  * A sweep point below --min-yield is a **low-sims OSR point** (was
+    "starved"): column starved -> low_sims, table flag LOW-SIMS.
+  * "saturated node" -> **saturated OSR point**; user-facing "node" -> "sweep
+    point"; identifiers (node_table, nodes, n_nodes, zoom_*) unchanged.
+  Output names changed: experiments nsr_range_finder_test_s{stage}_pass{p}_#<tag>
+  -> ..._loop{p}_#<tag>, per-group plot *_passes.png -> *_loops.png, table
+  Data/tests/test_nsr_range_passes_#<tag>.csv -> test_nsr_range_loops_#<tag>.csv
+  with columns pass -> loop, bracket_lo/hi -> tuning_window_lo/hi, starved ->
+  low_sims. Runs started with the old code keep their names; the old commands
+  (--zoom, --max-passes) no longer parse.
+- run_nsr_range_finder.sh --dry-run reported "ok" even when Python failed (its
+  output is piped through sed, which hid the exit code); it now counts a
+  failed dry run as failed.
+
+### Studio jobs import the simplicity/ of their own checkout
+
+- Studio scripts run as `python -I`, which keeps the script's directory and the
+  cwd off sys.path, so `import simplicity` found the editable install (the
+  checkout that ran `pip install -e`, main) even when the job was started from
+  the worktree. server.py already put its own checkout first; the jobs it,
+  sweep.py and prepare.py start did not.
+- figures_gui/run.py (new): `python -I figures_gui/run.py figures_gui/X.py ARGS`
+  puts this checkout's figures_gui/ and root first and runs X with
+  runpy.run_path as __main__; it refuses a script from another checkout.
+  compute.py, export_transmissions.py and fig1.py go through it (server.py's
+  three jobs, sweep.py's compute.py call, prepare.py's grid and tx steps,
+  slurm_tx.sh), because their own code is in a cache key and cannot change.
+- sweep.py, warm_explore.py, warm_panels.py, check_explore.py,
+  export_clade_explorer.py, layout.py (as a command) and the data-free
+  figures_gui tests put the checkout's root first themselves; none is a hash
+  input.
+- No hash moved: build 467b1d5707e2, tx c8b85293db3b, fig1 38c60c708a62, every
+  panels.scoped_hash tag and both explore keys identical. Checked with
+  multiprocessing children (fork, spawn, forkserver, procpool). With one
+  checkout (the cluster) the same files are imported as before.
+- BACKLOG.md: the r-switch-onset item no longer says the branch leaves
+  figures_gui/ alone; `_prev` is cited at panels.py:434.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.13 — 2026-12-04 — pietro gerletti
 
 ### NSR range finder: named by a launch stamp by default

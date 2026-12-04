@@ -505,7 +505,7 @@ async function main() {
     peek(`setSettings({clusteringColourBy: "origin", clades4CladePal: "viridis"})`);
     const [c4, cl, clPal, inf] = peek(`(() => { const inf = {isRoot: false, p: 0.5};
       return [colourFor(1, inf, 0, 5, "clades4"), colourFor(1, inf, 0, 5, "clustering"),
-              colourFor(1, inf, 0, 5, "trees"), originColour(inf)]; })()`);
+              colourFor(1, inf, 0, 5, "trees_control"), originColour(inf)]; })()`);
     ck(peek("settings.clades4ColourBy") === "clade" && c4 === peek(`cladeColour(1, 0, 5, "viridis")`)
        && cl === inf && clPal === peek(`cladeColour(1, 0, 5, "okabe")`),
        "Clustering's colour by origin leaves Figure 2 by clade; Figure 2's Viridis leaves the trees on Okabe–Ito");
@@ -514,9 +514,40 @@ async function main() {
     store.studio = JSON.stringify({v: peek("SETTINGS_VERSION"), s: {colourBy: "origin", cladePal: "viridis", clades4ColourBy: "clade"}});
     const ld = peek("loadSettings()");
     store.studio = keep;
-    ck(!("colourBy" in ld) && ld.clustering0 === undefined && ld.clusteringColourBy === "origin" && ld.treesCladePal === "viridis"
+    ck(!("colourBy" in ld) && ld.clustering0 === undefined && ld.clusteringColourBy === "origin" && ld.trees_SOTCladePal === "viridis"
        && ld.crypticColourBy === "origin" && ld.clades4ColourBy === "clade",
        "a stored pre-v2.6.8 colourBy/cladePal seeds every tab's own once, a tab's own key wins");
+
+    /* each S1-S5 tree tab its own: its rail sets its own keys, and S2's colouring moves no other */
+    const TS = peek("TREE_SCOPES");
+    ck(TS.length === 5 && TS.every(id => peek(`!!tabById("${id}")`)) && !peek(`COLOUR_SCOPES.includes("trees")`)
+       && !("treesColourBy" in peek("SETTING_DEFAULTS")),
+       `the five tree tabs are five colour scopes, named by tab id: ${TS.join(", ")}`);
+    const railKeys = peek(`(() => { const seg = segmentControl, pal = paletteControl, got = [];
+      segmentControl = o => { got.push(o.setting); return seg(o); };
+      paletteControl = sc => { got.push(colourKey(sc, "cladePal")); return pal(sc); };
+      try { tabById("trees_SOT").rail(document.createElement("div")); }
+      finally { segmentControl = seg; paletteControl = pal; }
+      return got; })()`);
+    ck(railKeys.includes("trees_SOTColourBy") && railKeys.includes("trees_SOTCladePal")
+       && !railKeys.some(k => /^trees(_(?!SOT)|[A-Z])/.test(k)),
+       `S2's rail sets S2's own colouring: ${railKeys.filter(k => /^trees/.test(k)).join(", ")}`);
+    peek(`setSettings({trees_SOTColourBy: "origin", trees_SOTCladePal: "viridis"})`);
+    const trCols = peek(`(() => { const inf = {isRoot: false, p: 0.5};
+      return TREE_SCOPES.map(sc => [sc, colourFor(1, inf, 0, 5, sc), trLegend(sc)]); })()`);
+    const inf2 = peek(`originColour({isRoot: false, p: 0.5})`), okabe = peek(`cladeColour(1, 0, 5, "okabe")`);
+    ck(trCols.every(([sc, c, leg]) => sc === "trees_SOT" ? c === inf2 && !/one colour per clade/.test(leg)
+         : c === okabe && /one colour per clade/.test(leg)),
+       "S2 coloured by origin leaves S1, S3, S4 and S5 by clade on Okabe–Ito, legends included");
+    peek(`resetSettings(["trees_SOTColourBy", "trees_SOTCladePal"])`);
+    store.studio = JSON.stringify({v: peek("SETTINGS_VERSION"), s: {treesColourBy: "origin", treesCladePal: "viridis",
+      trees_HIV_lowCladePal: "okabe", colourBy: "clade"}});
+    const ld2 = peek("loadSettings()");
+    store.studio = keep;
+    ck(!("treesColourBy" in ld2) && !("treesCladePal" in ld2) && TS.every(sc => ld2[sc + "ColourBy"] === "origin")
+       && TS.every(sc => ld2[sc + "CladePal"] === (sc === "trees_HIV_low" ? "okabe" : "viridis"))
+       && ld2.clusteringColourBy === "clade",
+       "a stored pre-v2.6.14 treesColourBy/treesCladePal seeds all five tree tabs, a tab's own key wins");
   }
 
   /* Studio settings: every setting round-trips through the server's store and
@@ -544,6 +575,17 @@ async function main() {
     ck(peek(`studioSetPatch({colourBy: "origin"}).cryptic` + `ColourBy`) === "origin"
        && peek(`studioSetPatch({}).sdWin`) === peek("SETTING_DEFAULTS.sdWin"),
        "an older set's global colourBy seeds every tab; a key it lacks takes its default");
+    const oldSet = Object.assign({}, saved, {treesColourBy: "origin", treesCladePal: "viridis"});
+    peek("TREE_SCOPES").forEach(sc => { delete oldSet[sc + "ColourBy"]; delete oldSet[sc + "CladePal"]; });
+    const wOld = await post({name: NAME, settings: oldSet});
+    ctx.__old = JSON.parse((await httpGet(BASE + "/api/studio_sets")).body)[NAME];
+    peek(`studioSetApply(__old)`);
+    const offOld = Object.keys(saved).filter(k => !/^trees_/.test(k) && String(peek("settings")[k]) !== String(saved[k]));
+    ck(wOld.status === 200 && peek(`TREE_SCOPES.every(sc => settings[sc + "ColourBy"] === "origin" && settings[sc + "CladePal"] === "viridis")`)
+       && !("treesColourBy" in peek("settings")) && offOld.length === 0,
+       `a set saved before v2.6.14 (one treesColourBy/treesCladePal) loads into all five tree tabs${offOld.length ? " -- off: " + offOld.slice(0, 4).join(", ") : ""}`);
+    ctx.__back = back;
+    peek(`studioSetApply(__back)`);
     const del = await post({name: NAME, settings: null});
     ck(del.status === 200 && !(NAME in del.body), "the test set is deleted again");
     const bad = await post({name: "test_check_app_#2", settings: {sdWin: [1, 2]}});
