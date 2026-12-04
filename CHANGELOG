@@ -5,6 +5,20 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.15 — 2026-12-04 — pietro gerletti
+
+### Outbreak detection, Episodes card: no width bar for a peak that is no episode
+
+- figures_gui/web/paint.js: the card drew a solid width bar for every peak Min
+  width kept, including a peak `rise_of` rejects (its start trough sits above
+  it), which is no episode in the explorer, the clade build or run_daily. The
+  bar read as a kept episode. Such a peak now gets no bar; a peak Min width
+  dropped keeps its dashed bar and cross. Seen once in experiment #2's check
+  sweep (edge_case seed 0, Clade_0.3, day 640, Min width 0). Drawing only: no
+  cache key moves.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.14 — 2026-12-04 — pietro gerletti
 
 ### check_explore: width bars vs episodes allow a non-rising peak

@@ -191,8 +191,12 @@ function paintOne(cv, r, hCss, big, V, showEps = true, focus = null){
   pts("peaks", "b", () => col);
   pts("starts", "a", () => css("--long"));
   /* Episodes card: each peak's width at half its prominence, the segment Min
-     width is tested on; a peak it dropped keeps a dashed bar and a cross */
+     width is tested on; a peak it dropped keeps a dashed bar and a cross. A peak
+     Min width kept that is no episode (no rise from its start, rise_of) gets
+     no bar: a solid bar reads as a kept episode. */
+  const epPeaks = new Set((r.eps || []).map(e => e.b));
   if (focus === "peak") for (const [p, li, ri, yh, days, kept] of r.wid || []) {
+    if (kept && !epPeaks.has(p)) continue;
     const xl = sx(j0 + li), xr = sx(j0 + ri), y = sy(yh), ink = css(kept ? "--ink" : "--ink-3");
     g.strokeStyle = ink; g.lineWidth = kept ? 1.6 : 1.2; g.setLineDash(kept ? [] : [3, 2]);
     g.beginPath(); g.moveTo(xl, y); g.lineTo(xr, y); g.stroke(); g.setLineDash([]);
