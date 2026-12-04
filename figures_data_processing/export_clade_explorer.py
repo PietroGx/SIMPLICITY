@@ -21,7 +21,7 @@ make net divergence non-monotone.
 Frequencies are downsampled in time and quantised to uint16; they feed a
 stacked area plot, nothing numerical.
 
-  python -I figures_gui/export_clade_explorer.py --stamp 1 --out <store>/runs
+  python -I figures_data_processing/export_clade_explorer.py --stamp 1 --out <store>/runs
 """
 import os
 import sys
@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, 'figures_gui', 'prep'), ROOT]   # this checkout's simplicity/
+sys.path[:0] = [os.path.join(ROOT, 'figures_data_processing', 'prep'), ROOT]   # this checkout's simplicity/
 
 import simplicity.dir_manager as dm
 import simplicity.output_manager as om

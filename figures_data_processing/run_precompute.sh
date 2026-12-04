@@ -6,19 +6,19 @@
 # Runs on the LOGIN node. It submits six jobs and returns:
 #
 #   1. the array, one task per (k, m_T) group of builds: each run is clustered
-#      once and the group's 8 builds written from it (figures_gui/slurm_precompute.sh)
+#      once and the group's 8 builds written from it (figures_data_processing/slurm_precompute.sh)
 #   2. the transmission table panel 2 reads, alongside 1 -- it needs only the
-#      run output (figures_gui/slurm_tx.sh)
-#   2b. the per-seed export runs/, alongside 1 (figures_gui/slurm_runs.sh)
+#      run output (figures_data_processing/slurm_tx.sh)
+#   2b. the per-seed export runs/, alongside 1 (figures_data_processing/slurm_runs.sh)
 #   2c. Figure 1's model frames fig1_model/, alongside 1
-#      (figures_gui/slurm_fig1_model.sh). Figure 1 itself (fig1/) is not built
+#      (figures_data_processing/slurm_fig1_model.sh). Figure 1 itself (fig1/) is not built
 #      here: it reads patient data that is not on the cluster, and the studio
 #      builds it locally from fig1_model/ when its tab is opened
 #   3. the warm array, WARM_SHARDS tasks (default 32, --warm-shards N) that
 #      memoise every panel answer, afterany on 1 and 2
-#      (figures_gui/slurm_warm.sh)
+#      (figures_data_processing/slurm_warm.sh)
 #   4. a pack job, afterany on 3, 2b and 2c (--no-pack: none), which archives the experiment into
-#      Data_Export/figures/<exp>/ (figures_gui/pack_cache.sh, layout.py pack). Its own warm pass then
+#      Data_Export/figures/<exp>/ (figures_data_processing/pack_cache.sh, layout.py pack). Its own warm pass then
 #      reads from disk and computes only what a failed shard left.
 #      --warm-shards 0 skips 3 and leaves the warming to the pack job alone.
 #
@@ -35,17 +35,17 @@
 # say so.
 #
 # Usage, from the repo root:
-#     bash figures_gui/run_precompute.sh                # check, ask, submit
-#     bash figures_gui/run_precompute.sh --yes           # no prompt
-#     bash figures_gui/run_precompute.sh --limit 24      # at most 24 at once
-#     bash figures_gui/run_precompute.sh --check-only     # checks, submit nothing
-#     bash figures_gui/run_precompute.sh --calibrate      # time ONE group, then stop
-#     bash figures_gui/run_precompute.sh --resubmit        # only groups with unfinished builds
-#     bash figures_gui/run_precompute.sh --warm-shards 32  # warm on 32 tasks
-#     bash figures_gui/run_precompute.sh --no-pack        # no pack job
-#     bash figures_gui/run_precompute.sh --dry-run        # print the sbatch chain
-#     STAMP=3 bash figures_gui/run_precompute.sh         # another experiment
-#     bash figures_gui/run_precompute.sh --slurm-qos standard
+#     bash figures_data_processing/run_precompute.sh                # check, ask, submit
+#     bash figures_data_processing/run_precompute.sh --yes           # no prompt
+#     bash figures_data_processing/run_precompute.sh --limit 24      # at most 24 at once
+#     bash figures_data_processing/run_precompute.sh --check-only     # checks, submit nothing
+#     bash figures_data_processing/run_precompute.sh --calibrate      # time ONE group, then stop
+#     bash figures_data_processing/run_precompute.sh --resubmit        # only groups with unfinished builds
+#     bash figures_data_processing/run_precompute.sh --warm-shards 32  # warm on 32 tasks
+#     bash figures_data_processing/run_precompute.sh --no-pack        # no pack job
+#     bash figures_data_processing/run_precompute.sh --dry-run        # print the sbatch chain
+#     STAMP=3 bash figures_data_processing/run_precompute.sh         # another experiment
+#     bash figures_data_processing/run_precompute.sh --slurm-qos standard
 #
 # --slurm-qos Q (default $SIMPLICITY_SLURM_QOS, else $SBATCH_QOS) passes --qos=Q
 # to every sbatch here and in pack_cache.sh; none set passes none. Curta's
@@ -56,7 +56,7 @@
 # gated on but never forwarded, so STAMP=3 checked experiment 3 and built
 # experiment 1. Since compute.params_key holds no experiment identity, each
 # experiment gets its OWN STORE -- $STORE/<name>_<stamp>/exploration/cache,
-# see figures_gui/layout.py -- and
+# see figures_data_processing/layout.py -- and
 # sweep.py refuses an --out belonging to another experiment. The resolution is
 # `sweep.py --print-paths`, in one place, and the gate/build agreement is
 # printed rather than assumed.
@@ -78,7 +78,7 @@
 # cost line is an assumption: the one-build-per-task array was timed at 6 min a
 # build at --procs 2 on a developer box, which is the wrong machine with the
 # wrong core count. Run it once before committing to 21.
-#     STAMP=3 SEEDS=50 bash figures_gui/run_precompute.sh
+#     STAMP=3 SEEDS=50 bash figures_data_processing/run_precompute.sh
 #
 # The env: this activates `simplicity` itself. scripts/launchers/start_simplicity_session.sh
 # is the interactive way in (tmux + env + SBATCH_QOS) and cannot be called from
@@ -139,8 +139,8 @@ QOS=(); [ -n "$SIMPLICITY_SLURM_QOS" ] && QOS=(--qos="$SIMPLICITY_SLURM_QOS")
 # shadowed, not just skipped: no path below can submit under --dry-run
 [ "$DRY_RUN" -eq 1 ] && sbatch() { echo "[dry-run] sbatch blocked" >&2; exit 9; }
 
-HASHED=(figures_gui/compute.py simplicity/clustering.py
-        figures_gui/prep/clade_preprocess.py)
+HASHED=(figures_data_processing/compute.py simplicity/clustering.py
+        figures_data_processing/prep/clade_preprocess.py)
 
 if [ "${CONDA_DEFAULT_ENV:-}" != "simplicity" ]; then
     echo "[env] activating the simplicity env"
@@ -160,7 +160,7 @@ bad()  { printf "  %-54s %s\n" "$1" "$2"; fail=1; }
 # --- which experiment, and where its grid goes ---------------------------
 # One implementation of the cache location, shared with slurm_precompute.sh
 # and pack_cache.sh. EXP_NAME unset means sweep.py's default.
-PATHS=$(python -I figures_gui/sweep.py --print-paths --store "$STORE" \
+PATHS=$(python -I figures_data_processing/sweep.py --print-paths --store "$STORE" \
         --stamp "$STAMP" ${EXP_NAME:+--exp-name "$EXP_NAME"})
 read -r EXP_NAME STAMP EXP_REL EXP_STORE CACHE EXP_ROOT <<<"$PATHS"
 note "experiment to build" "$EXP_NAME #$STAMP"
@@ -168,18 +168,18 @@ note "cache directory" "$CACHE"
 [ -d "$ROOT/Data/figures_studio" ] && bad "old store Data/figures_studio" \
     "still there -- mv Data/figures_studio/* Data/figures/ && rmdir Data/figures_studio"
 ls -d "$STORE"/exp_* "$STORE/cache" >/dev/null 2>&1 && bad "pre-v2.5.21 layout in $STORE" \
-    "python -I figures_gui/layout.py migrate --apply"
+    "python -I figures_data_processing/layout.py migrate --apply"
 
 # --- the grid, and the hash the builds will carry ------------------------
-WANT=$(python -I figures_gui/sweep.py --list | wc -l)
-NGROUPS=$(python -I figures_gui/sweep.py --groups | wc -l)
+WANT=$(python -I figures_data_processing/sweep.py --list | wc -l)
+NGROUPS=$(python -I figures_data_processing/sweep.py --groups | wc -l)
 [ "$WANT" -gt 0 ] && [ "$NGROUPS" -gt 0 ] \
     && note "grid size" "$WANT builds in $NGROUPS (k, m_T) groups, one task each" \
     || bad  "grid size" "sweep.py --list or --groups printed nothing"
 
 HASH=$(python - <<'PY'
 import sys
-sys.path.insert(0, "figures_gui")
+sys.path.insert(0, "figures_data_processing")
 import compute
 print(compute.code_hash())
 PY
@@ -218,7 +218,7 @@ fi
 # unreadable output still says what it was looking at.
 GATE=$(python - "$STAMP" "$SEEDS" "$EXP_NAME" <<'PY'
 import sys, os
-sys.path.insert(0, "figures_gui")
+sys.path.insert(0, "figures_data_processing")
 import compute
 import simplicity.dir_manager as dm
 stamp, seeds, exp_name = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -272,7 +272,7 @@ fi
 # --- changes staged for the next rebuild ---------------------------------
 # a pending_*.patch still applying cleanly has not been applied: building
 # without it would cost a whole grid to redo
-for pp in figures_gui/pending_*.patch; do
+for pp in figures_data_processing/pending_*.patch; do
     [ -e "$pp" ] || continue
     if git apply --check -p1 "$pp" 2>/dev/null; then
         bad "staged change $(basename "$pp")" "NOT applied: git apply -p1 $pp"
@@ -308,10 +308,10 @@ note "minutes per task (8 builds)" "$RATE_MIN  ($RATE_SRC)"
 # on SIGPIPE, pipefail turns that into a failed pipeline and `set -e` exits the
 # script silently, AFTER every check has printed green. It won that race on one
 # box and lost it on the cluster.
-MISS=$(python -I figures_gui/sweep.py --missing \
+MISS=$(python -I figures_data_processing/sweep.py --missing \
        --out "$CACHE" --seeds "$SEEDS" \
        --stamp "$STAMP" --exp-name "$EXP_NAME") || MISS="__err__"
-MISSG=$(python -I figures_gui/sweep.py --missing-groups \
+MISSG=$(python -I figures_data_processing/sweep.py --missing-groups \
        --out "$CACHE" --seeds "$SEEDS" \
        --stamp "$STAMP" --exp-name "$EXP_NAME") || MISS="__err__"
 if [ "$MISS" = "__err__" ]; then
@@ -348,7 +348,7 @@ fi
 
 if [ "$CALIBRATE" -eq 1 ] && [ "$DRY_RUN" -eq 1 ]; then
     echo "  --dry-run: would run: sbatch ${QOS[*]} --wait --array=${CAL_IDX}-${CAL_IDX}" \
-         "figures_gui/slurm_precompute.sh $CACHE"
+         "figures_data_processing/slurm_precompute.sh $CACHE"
     exit 0
 fi
 if [ "$CALIBRATE" -eq 1 ]; then
@@ -359,7 +359,7 @@ if [ "$CALIBRATE" -eq 1 ]; then
     rm -f "$TIMES/group_${CAL_IDX}.txt"
     STAMP="$STAMP" EXP_NAME="$EXP_NAME" SEEDS="$SEEDS" \
         sbatch "${QOS[@]}" --wait --array="${CAL_IDX}-${CAL_IDX}" \
-        figures_gui/slurm_precompute.sh "$CACHE" || true
+        figures_data_processing/slurm_precompute.sh "$CACHE" || true
     if [ ! -f "$TIMES/group_${CAL_IDX}.txt" ]; then
         echo "  no timing was written. Either the task failed -- check"
         echo "  Data/logs/precompute/ -- or that group was already built,"
@@ -442,7 +442,7 @@ echo
 n=0
 for spec in "${SPECS[@]}"; do
     [ -n "$LIMIT" ] && spec="${spec}%${LIMIT}"
-    JOB=$(sub "array$n" --array="$spec" figures_gui/slurm_precompute.sh "$CACHE")
+    JOB=$(sub "array$n" --array="$spec" figures_data_processing/slurm_precompute.sh "$CACHE")
     n=$(( n + 1 ))
     JOBS+=("$JOB")
     SHOWN="$spec"
@@ -450,34 +450,34 @@ for spec in "${SPECS[@]}"; do
     echo "  array      $JOB   ($SHOWN)"
 done
 
-TXJ=$(sub tx figures_gui/slurm_tx.sh)
+TXJ=$(sub tx figures_data_processing/slurm_tx.sh)
 echo "  tx         $TXJ   (transmission table, alongside the grid)"
 JOBS+=("$TXJ")
 # the Sweep tab's and Figure 5's live detection: daily records and anchors
 # per run at every (k, m_T) of the grid (S2), then the Figure 5 panels at each
 # pair and at S3's levels; needs only the run output (warm_explore.py)
-EXJ=$(sub explore --export=ALL,PAIRS=all figures_gui/slurm_explore.sh)
+EXJ=$(sub explore --export=ALL,PAIRS=all figures_data_processing/slurm_explore.sh)
 EXPJ=$(sub explore_panel --dependency="afterany:$EXJ" --array=0-0 --time=06:00:00 \
-       --export=ALL,PAIRS=all,PANEL_ONLY=1 figures_gui/slurm_explore.sh)
+       --export=ALL,PAIRS=all,PANEL_ONLY=1 figures_data_processing/slurm_explore.sh)
 echo "  explore    $EXJ / $EXPJ   (detection inputs at every (k, m_T), then the Figure 5 panels)"
 JOBS+=("$EXPJ")
-RUNSJ=$(sub runs figures_gui/slurm_runs.sh)
+RUNSJ=$(sub runs figures_data_processing/slurm_runs.sh)
 echo "  runs       $RUNSJ   (per-seed export for Figure 2 and the Clustering tab)"
 DEP="afterany:$(IFS=:; echo "${JOBS[*]}")"
 WARMJ=""
 if [ "$WARM_SHARDS" -gt 0 ]; then
     WARMJ=$(sub warm --dependency="$DEP" --array="0-$(( WARM_SHARDS - 1 ))" \
-            figures_gui/slurm_warm.sh)
+            figures_data_processing/slurm_warm.sh)
     echo "  warm       $WARMJ   ($WARM_SHARDS shards, afterany on the grid and tx)"
     DEP="afterany:$WARMJ:$TXJ"
     JOBS+=("$WARMJ")
 fi
-F1J=$(sub fig1_model figures_gui/slurm_fig1_model.sh)
+F1J=$(sub fig1_model figures_data_processing/slurm_fig1_model.sh)
 echo "  fig1_model $F1J   (Figure 1's model frames, alongside the grid)"
 DEP="$DEP:$RUNSJ:$F1J"; JOBS+=("$RUNSJ" "$F1J")
 PACKJ=""
 if [ "$PACK" -eq 1 ]; then
-    PACKJ=$(sub pack --dependency="$DEP" figures_gui/pack_cache.sh)
+    PACKJ=$(sub pack --dependency="$DEP" figures_data_processing/pack_cache.sh)
     echo "  pack       $PACKJ  (afterany: runs even if tasks fail, and says which)"
 fi
 echo
@@ -491,4 +491,4 @@ echo "  logs:      Data/logs/precompute/"
 echo "  failures:  Data/logs/precompute/failed/group_<IDX>.txt"
 echo "  result:    Data_Export/figures/$EXP_REL/*_${HASH}_<date>*.tar.gz + .manifest.txt"
 echo "  if the grid is short the pack job exits 3 and names the indices;"
-echo "  then: bash figures_gui/run_precompute.sh --resubmit"
+echo "  then: bash figures_data_processing/run_precompute.sh --resubmit"

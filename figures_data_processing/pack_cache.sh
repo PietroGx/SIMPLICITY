@@ -12,7 +12,7 @@
 # pack_cache.sh -- one experiment's studio data, archived into
 # Data_Export/figures/<name>_<stamp>/: one tar.gz per section (exploration,
 # fig3..fig5, fig1_model; never fig1/, which holds patient-derived values), split into parts of at most 1 GB that each
-# unpack on their own (figures_gui/layout.py pack).
+# unpack on their own (figures_data_processing/layout.py pack).
 #
 # `run_precompute.sh` submits this with --dependency=afterany on the array
 # (through the warm array) and on the tx, runs and fig1_model jobs, so
@@ -45,13 +45,13 @@
 # id; --here does the work in the calling shell instead.
 #
 # Usage, from the repo root:
-#     bash   figures_gui/pack_cache.sh            # submits itself to SLURM
-#     bash   figures_gui/pack_cache.sh --here     # packs in this shell
-#     bash   figures_gui/pack_cache.sh --partial  # pack what exists anyway
-#     bash   figures_gui/pack_cache.sh --no-warm  # skip the panel warm-up
-#     STAMP=3 bash figures_gui/pack_cache.sh    # another experiment's store
-#     sbatch figures_gui/pack_cache.sh            # submit explicitly
-#     SIMPLICITY_SLURM_QOS=Q bash figures_gui/pack_cache.sh   # --qos=Q (else $SBATCH_QOS)
+#     bash   figures_data_processing/pack_cache.sh            # submits itself to SLURM
+#     bash   figures_data_processing/pack_cache.sh --here     # packs in this shell
+#     bash   figures_data_processing/pack_cache.sh --partial  # pack what exists anyway
+#     bash   figures_data_processing/pack_cache.sh --no-warm  # skip the panel warm-up
+#     STAMP=3 bash figures_data_processing/pack_cache.sh    # another experiment's store
+#     sbatch figures_data_processing/pack_cache.sh            # submit explicitly
+#     SIMPLICITY_SLURM_QOS=Q bash figures_data_processing/pack_cache.sh   # --qos=Q (else $SBATCH_QOS)
 #
 # No 'set -u': conda's activate.d hooks are not nounset-safe.
 # ============================================================================
@@ -62,7 +62,7 @@ set -eo pipefail
 # BASH_SOURCE is the right answer when the script is run by hand.
 ROOT="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$ROOT"
-[ -f figures_gui/compute.py ] || { echo "[pack] not a SIMPLICITY checkout: $ROOT" >&2; exit 1; }
+[ -f figures_data_processing/compute.py ] || { echo "[pack] not a SIMPLICITY checkout: $ROOT" >&2; exit 1; }
 
 STORE="${STORE:-$ROOT/Data/figures}"
 SEEDS="${SEEDS:-50}"
@@ -87,7 +87,7 @@ if [ -z "$SLURM_JOB_ID" ] && [ "$HERE" -eq 0 ] && command -v sbatch >/dev/null 2
     Q="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"
     QOS=(); [ -n "$Q" ] && QOS=(--qos="$Q")
     JOB=$(STORE="$STORE" SEEDS="$SEEDS" STAMP="$STAMP" EXP_NAME="$EXP_NAME" \
-          sbatch "${QOS[@]}" --parsable figures_gui/pack_cache.sh "$@")
+          sbatch "${QOS[@]}" --parsable figures_data_processing/pack_cache.sh "$@")
     echo "[pack] submitted job $JOB"
     echo "[pack]   watch   squeue -j $JOB"
     echo "[pack]   log     Data/logs/precompute/pack_$JOB.log"
@@ -101,17 +101,17 @@ conda activate simplicity
 
 HASH=$(python - <<'PY'
 import sys
-sys.path.insert(0, "figures_gui")
+sys.path.insert(0, "figures_data_processing")
 import compute
 print(compute.code_hash())
 PY
 )
-PATHS=$(python -I figures_gui/sweep.py --print-paths --store "$STORE" \
+PATHS=$(python -I figures_data_processing/sweep.py --print-paths --store "$STORE" \
         --stamp "$STAMP" ${EXP_NAME:+--exp-name "$EXP_NAME"})
 read -r EXP_NAME STAMP EXP_REL EXP_STORE CACHE EXP_ROOT <<<"$PATHS"
 
-WANT=$(python -I figures_gui/sweep.py --list | wc -l)
-MISS=$(python -I figures_gui/sweep.py --missing \
+WANT=$(python -I figures_data_processing/sweep.py --list | wc -l)
+MISS=$(python -I figures_data_processing/sweep.py --missing \
        --out "$CACHE" --seeds "$SEEDS" \
        --stamp "$STAMP" --exp-name "$EXP_NAME")
 NMISS=$(printf '%s' "$MISS" | grep -c . || true)
@@ -126,7 +126,7 @@ echo "[pack] grid expects $WANT builds, $HAVE finished ($DIRS directories)"
 if [ "$NMISS" -ne 0 ]; then
     IDS=$(printf '%s' "$MISS" | tr '\n' ' ')
     if [ "$PARTIAL" -eq 0 ]; then
-        STATUS=$(python -I figures_gui/sweep.py --status \
+        STATUS=$(python -I figures_data_processing/sweep.py --status \
             --out "$CACHE" --seeds "$SEEDS" \
             --stamp "$STAMP" --exp-name "$EXP_NAME" 2>&1 || true)
         NSHORT=$(printf '%s\n' "$STATUS" | grep -c '^ *[0-9]\+ short-runs ' || true)
@@ -143,15 +143,15 @@ if [ "$NMISS" -ne 0 ]; then
             echo "[pack] Rebuilding reads the same seeds: finish them, or set SEEDS lower."
         else
             # the array is indexed by (k, m_T) group, not by build
-            MISSG=$(python -I figures_gui/sweep.py --missing-groups \
+            MISSG=$(python -I figures_data_processing/sweep.py --missing-groups \
                 --out "$CACHE" --seeds "$SEEDS" \
                 --stamp "$STAMP" --exp-name "$EXP_NAME" 2>/dev/null | paste -sd, - || true)
             echo "[pack] why each task died, one file per task (k, m_T group):"
             echo "[pack]     Data/logs/precompute/failed/group_<IDX>.txt"
             echo "[pack] resubmit ONLY those groups, then this packs itself:"
-            echo "[pack]     bash figures_gui/run_precompute.sh --resubmit"
+            echo "[pack]     bash figures_data_processing/run_precompute.sh --resubmit"
             echo "[pack] or by hand:"
-            echo "[pack]     STAMP=$STAMP EXP_NAME=$EXP_NAME sbatch --array=${MISSG:-?} figures_gui/slurm_precompute.sh $CACHE"
+            echo "[pack]     STAMP=$STAMP EXP_NAME=$EXP_NAME sbatch --array=${MISSG:-?} figures_data_processing/slurm_precompute.sh $CACHE"
         fi
         echo "[pack] or pass --partial to pack anyway."
         } >&2
@@ -174,7 +174,7 @@ if [ "$WARM" -eq 1 ]; then
     # key does not name the experiment, so warm_panels' default of 1 would
     # read experiment 1's runs into experiment 2's store, or fail where there
     # is no experiment 1
-    if python -I figures_gui/warm_panels.py --store "$EXP_STORE" \
+    if python -I figures_data_processing/warm_panels.py --store "$EXP_STORE" \
              --stamp "$STAMP" ${EXP_NAME:+--exp-name "$EXP_NAME"} \
              --procs "${SLURM_CPUS_PER_TASK:-4}" 2>&1 | sed -u 's/^/[pack] /'; then
         WARMED=yes
@@ -186,7 +186,7 @@ fi
 
 # Stale builds, caches and stray sections go before packing, so the archive
 # carries only what the current code reads; pack then deletes older sets.
-python -I figures_gui/layout.py prune --base "$STORE" --stamp "$STAMP" --exp-name "$EXP_NAME" \
+python -I figures_data_processing/layout.py prune --base "$STORE" --stamp "$STAMP" --exp-name "$EXP_NAME" \
     --apply 2>&1 | sed -u 's/^/[pack] /'
 [ -f "$EXP_STORE/tx/index.json" ] \
     || echo "[pack] WARNING: no $EXP_STORE/tx -- Figures 3 and 4 will lack transmissions" >&2
@@ -194,7 +194,7 @@ python -I figures_gui/layout.py prune --base "$STORE" --stamp "$STAMP" --exp-nam
     || echo "[pack] WARNING: no $EXP_STORE/runs -- Figure 2 and the Clustering tab will be empty" >&2
 [ -f "$EXP_ROOT/fig1_model/index.json" ] \
     || echo "[pack] WARNING: no $EXP_ROOT/fig1_model -- Figure 1 will have no model series without the simulation output" >&2
-python -I figures_gui/layout.py pack --base "$STORE" --stamp "$STAMP" --exp-name "$EXP_NAME" \
+python -I figures_data_processing/layout.py pack --base "$STORE" --stamp "$STAMP" --exp-name "$EXP_NAME" \
     --note "builds=$HAVE of $WANT finished (sweep.py done(), not a directory count)" \
     --note "panels=$WARMED" \
-    --note "dirty=$(git status --porcelain -- figures_gui/compute.py simplicity/clustering.py figures_gui/prep/clade_preprocess.py | wc -l) of the 3 hashed files"
+    --note "dirty=$(git status --porcelain -- figures_data_processing/compute.py simplicity/clustering.py figures_data_processing/prep/clade_preprocess.py | wc -l) of the 3 hashed files"

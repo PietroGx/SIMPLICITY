@@ -29,15 +29,15 @@
 # `sweep.py --group N` runs group N, so the axes live in one place and the
 # array index is the contract between them. Check before submitting:
 #
-#     python -I figures_gui/sweep.py --groups | wc -l    # must equal 21
+#     python -I figures_data_processing/sweep.py --groups | wc -l    # must equal 21
 #
 # Usage, from the REPO ROOT:
 #
 #     mkdir -p Data/logs/precompute
-#     sbatch figures_gui/slurm_precompute.sh                      # all 21
-#     sbatch --array=0-6 figures_gui/slurm_precompute.sh          # one k block
-#     sbatch figures_gui/slurm_precompute.sh /scratch/$USER/cache # another out dir
-#     STAMP=3 sbatch figures_gui/slurm_precompute.sh            # another experiment
+#     sbatch figures_data_processing/slurm_precompute.sh                      # all 21
+#     sbatch --array=0-6 figures_data_processing/slurm_precompute.sh          # one k block
+#     sbatch figures_data_processing/slurm_precompute.sh /scratch/$USER/cache # another out dir
+#     STAMP=3 sbatch figures_data_processing/slurm_precompute.sh            # another experiment
 #
 # --time: one task is about one build of reading and clustering plus 7 more
 # builds of episode detection (on a tiny fixture a group cost 1.15x a build);
@@ -101,7 +101,7 @@ trap 'rc=$?; [ "$rc" -eq 0 ] || {
         echo "when    $(date -Is)"
         echo "params  ${PARAMS:-unread}"
         echo "out     $OUT"
-        st=$(python -I figures_gui/sweep.py --status --out "$OUT" \
+        st=$(python -I figures_data_processing/sweep.py --status --out "$OUT" \
              --seeds "$SEEDS" --stamp "$STAMP" \
              ${EXP_NAME:+--exp-name "$EXP_NAME"} 2>/dev/null \
              | awk -v g="$IDX" "\$(NF-1)==\"group\" && \$NF==g {print \$2}" \
@@ -116,14 +116,14 @@ conda activate simplicity
 
 # The out directory, resolved the same way run_precompute.sh and pack_cache.sh
 # resolve it -- `sweep.py --print-paths`, needing the env above. $1 wins.
-PATHS=$(python -I figures_gui/sweep.py --print-paths --store "$STORE" \
+PATHS=$(python -I figures_data_processing/sweep.py --print-paths --store "$STORE" \
         --stamp "$STAMP" ${EXP_NAME:+--exp-name "$EXP_NAME"})
 read -r EXP_NAME STAMP _REL _STORE CACHE _ROOT <<<"$PATHS"
 OUT="${OUT:-$CACHE}"
 
 mkdir -p "$OUT"
 
-PARAMS=$(python -I figures_gui/sweep.py --groups | sed -n "$((IDX + 1))p" \
+PARAMS=$(python -I figures_data_processing/sweep.py --groups | sed -n "$((IDX + 1))p" \
     | awk '{print "k="$1" m_T="$2", every win x prom"}')
 
 echo "fig2 precompute: group $IDX -> $OUT"
@@ -133,7 +133,7 @@ echo "  $PARAMS"
 date
 
 T0=$SECONDS
-python -I figures_gui/sweep.py \
+python -I figures_data_processing/sweep.py \
     --group "$IDX" \
     --out "$OUT" \
     --procs "$PROCS" \

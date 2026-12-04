@@ -17,10 +17,10 @@ unpack on their own. That folder holds one set: a pack deletes every other
 file in it. unpack checks the manifest and replaces each section whole, so an
 old file never survives next to a new one.
 
-    python -I figures_gui/layout.py migrate [--apply] [--prune]
-    python -I figures_gui/layout.py prune --stamp 2 [--exp-name NAME] [--apply]
-    python -I figures_gui/layout.py pack --stamp 2 [--exp-name NAME]
-    python -I figures_gui/layout.py unpack <manifest.txt>
+    python -I figures_data_processing/layout.py migrate [--apply] [--prune]
+    python -I figures_data_processing/layout.py prune --stamp 2 [--exp-name NAME] [--apply]
+    python -I figures_data_processing/layout.py pack --stamp 2 [--exp-name NAME]
+    python -I figures_data_processing/layout.py unpack <manifest.txt>
 """
 import argparse, datetime, gzip, hashlib, os, shutil, subprocess, sys, tarfile
 
@@ -326,7 +326,7 @@ def manifest(h, dest, made, stamp, exp_name, extra):
         "",
         "on the studio box, from the repo root, with the studio stopped (checks every",
         "archive, then replaces each section whole):",
-        f"    python -I figures_gui/layout.py unpack <path to>/{tag}_{h}_{day}.manifest.txt",
+        f"    python -I figures_data_processing/layout.py unpack <path to>/{tag}_{h}_{day}.manifest.txt",
         "",
     ])
     f = os.path.join(dest, f"{tag}_{h}_{day}.manifest.txt")

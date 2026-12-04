@@ -4,7 +4,7 @@ The studio server's job lock (SIMPLICITY-suite) refuses a second pass rather tha
 cannot be driven from the Export page. This runs them sequentially:
 
     tmux new -s sweep
-    python -I figures_gui/sweep.py --procs 2
+    python -I figures_data_processing/sweep.py --procs 2
 
 A set whose directory already carries the current code hash and the full run
 count is skipped, so an interrupted sweep resumes where it stopped.
@@ -12,7 +12,7 @@ count is skipped, so an interrupted sweep resumes where it stopped.
 The grid is 3 k x 7 m_T x 4 windows x 2 prominences = 168 builds. Clustering
 depends only on (k, m_T), so the builds are run as 21 GROUPS: one compute.py
 call per group clusters each run once and writes the group's 8 builds
-(`--pairs`). `figures_gui/slurm_precompute.sh` runs one group per Slurm array
+(`--pairs`). `figures_data_processing/slurm_precompute.sh` runs one group per Slurm array
 task. `--list` prints the builds, `--groups` the groups; `--only N` runs build
 N, `--group N` the unfinished builds of group N.
 

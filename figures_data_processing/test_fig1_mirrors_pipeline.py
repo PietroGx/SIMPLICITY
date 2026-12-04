@@ -1,15 +1,15 @@
 """The Figure 1 tab's stored JSON must be what fig1_save draws and prints.
 
-Runs figures_gui/prep/fig1_save.build_figure_1 afresh (savefig suppressed,
+Runs figures_data_processing/prep/fig1_save.build_figure_1 afresh (savefig suppressed,
 nothing written), takes its six axes off the figure -- not through
-figures_gui/fig1.py's painter hooks -- and compares them with
+figures_data_processing/fig1.py's painter hooks -- and compares them with
 <store>/fig1/fig1.json: the D and F annotations verbatim, every drawn slope and
 band, the printed point and seed counts, the violin quartiles, the box
 statistics, and the A and E curves. Reads only. The four model frames come from
 <store>/fig1_model/ when it is there, as fig1.py build takes them, else from the
 simulation output; --raw always computes them.
 
-    python figures_gui/test_fig1_mirrors_pipeline.py --stamp 2 --store Data/figures/impact_long_shedders_2 [--raw]
+    python figures_data_processing/test_fig1_mirrors_pipeline.py --stamp 2 --store Data/figures/impact_long_shedders_2 [--raw]
 """
 import argparse, contextlib, io, os, re, sys
 

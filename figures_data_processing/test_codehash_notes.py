@@ -4,7 +4,7 @@ note is attached when the answer is served, so a memo never holds the wording.
 An alias in codehash.ALIASES maps the build hash and the tx stamp; an absent one
 passes through. Works on copies in a throwaway directory, never on Data/.
 
-    python -I figures_gui/test_codehash_notes.py [--dir DIR]
+    python -I figures_data_processing/test_codehash_notes.py [--dir DIR]
 """
 import argparse, ast, importlib.util, json, os, shutil, sys, tempfile
 

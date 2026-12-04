@@ -341,12 +341,12 @@ def write_artifacts_archive(archive_path, stamp, log_file, consensus_modes):
 
 
 def prepare_figures(stamp, log_fh, consensus_modes, runner, seeds, pack):
-    """figures_gui/prepare.py for each consensus mode's experiment, now that
+    """figures_data_processing/prepare.py for each consensus mode's experiment, now that
     the experiments are sealed: Slurm jobs under --runner slurm (it returns once
     they are submitted), the same steps here otherwise. pack adds the figure
     archive to Data_Export/figures/. A failure is reported with the command to
     rerun, not raised: the run's data is complete either way."""
-    script = os.path.join(SCRIPT_DIR, os.pardir, os.pardir, "figures_gui", "prepare.py")
+    script = os.path.join(SCRIPT_DIR, os.pardir, os.pardir, "figures_data_processing", "prepare.py")
     for mode in consensus_modes:
         cmd = [sys.executable, "-I", os.path.abspath(script), "--stamp", str(stamp),
                "--exp-name", exp_name(mode), "--seeds", str(seeds)]
@@ -452,7 +452,7 @@ def main():
     parser.add_argument('--log-file', type=str, default=None)
     parser.add_argument('--prepare-figures', action='store_true',
                         help="Once the experiments are sealed, run every figure "
-                            "preprocessing step (figures_gui/prepare.py): Slurm "
+                            "preprocessing step (figures_data_processing/prepare.py): Slurm "
                             "jobs under --runner slurm, here otherwise. Figure 1 "
                             "is not among them; the studio builds it locally.")
     parser.add_argument('--pack-results', action='store_true',

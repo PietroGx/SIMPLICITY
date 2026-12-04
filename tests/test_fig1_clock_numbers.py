@@ -25,8 +25,8 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, 'figures_gui', 'prep'))
-sys.path.insert(0, os.path.join(ROOT, 'figures_gui'))
+sys.path.insert(0, os.path.join(ROOT, 'figures_data_processing', 'prep'))
+sys.path.insert(0, os.path.join(ROOT, 'figures_data_processing'))
 
 import fig1_preprocess_data as preproc          # noqa: E402
 import fig1_plots as plots                      # noqa: E402

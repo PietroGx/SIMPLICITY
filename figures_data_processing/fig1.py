@@ -1,8 +1,8 @@
 """Figure 1 for the studio, read back off the pipeline's own axes.
 
-    python -I figures_gui/fig1.py build --stamp 2 [--exp-name NAME] --store <experiment root>
+    python -I figures_data_processing/fig1.py build --stamp 2 [--exp-name NAME] --store <experiment root>
 
-Runs figures_gui/prep/fig1_save.build_figure_1 with savefig suppressed and
+Runs figures_data_processing/prep/fig1_save.build_figure_1 with savefig suppressed and
 records what each fig1_plots painter was handed and drew: the frames, the axis
 limits, the violin outlines, the box statistics, the density curves. Nothing
 here re-derives a clock, a fit or a density. The clock fits are recomputed with
@@ -63,7 +63,7 @@ def load(store):
     fj, ij = os.path.join(d, "fig1.json"), os.path.join(d, "index.json")
     for p in (fj, ij):
         if not os.path.isfile(p):
-            raise FileNotFoundError(f"{p} -- build it with python -I figures_gui/fig1.py "
+            raise FileNotFoundError(f"{p} -- build it with python -I {os.path.relpath(os.path.abspath(__file__), ROOT)} "
                                     f"build --stamp <stamp> [--exp-name NAME] --store {store}")
     with open(fj) as fh:
         out = json.load(fh)
@@ -142,7 +142,7 @@ def _run_pipeline(stamp, exp_name, model=None):
         saved[n] = getattr(plots, n)
         setattr(plots, n, tm if n == "_time_match" else wrap(n, saved[n]))
     keep = (fig1_save.figure_path, plt.savefig, plots.SHOW_FIT_STATS)
-    fig1_save.figure_path = lambda *a, **k: "<nothing: savefig suppressed by figures_gui/fig1.py>"
+    fig1_save.figure_path = lambda *a, **k: f"<nothing: savefig suppressed by {os.path.relpath(os.path.abspath(__file__), ROOT)}>"
     plt.savefig = lambda *a, **k: None
     plots.SHOW_FIT_STATS = True
     log = io.StringIO()

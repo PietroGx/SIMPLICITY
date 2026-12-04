@@ -22,7 +22,7 @@
 #          so this process is the run. Hence tmux: a login session that dies
 #          takes the orchestrator with it, and nohup is not the answer here --
 #          it leaves no session to reattach to and no terminal to confirm in.
-# stage 2  figures_gui/prepare.py --slurm --yes for THIS run's stamp and
+# stage 2  figures_data_processing/prepare.py --slurm --yes for THIS run's stamp and
 #          experiment: run_precompute.sh's checks, then the grid array, tx,
 #          runs, explore, warm and (unless --no-compress) the afterany pack job.
 #          ONLY if stage 1 exited 0. Returns without blocking. Figure 1 is not
@@ -32,7 +32,7 @@
 #
 # Every check runs before anything is submitted; one failure submits nothing.
 # The two checks that also guard the grid -- the three hashed files and
-# compute.code_hash() -- are spelled as figures_gui/run_precompute.sh spells
+# compute.code_hash() -- are spelled as figures_data_processing/run_precompute.sh spells
 # them, not a second time in a second way. run_precompute.sh re-runs its own
 # gate at stage 2, against run output that only exists by then.
 #
@@ -57,8 +57,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 PIPELINE="scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py"
-HASHED=(figures_gui/compute.py simplicity/clustering.py
-        figures_gui/prep/clade_preprocess.py)
+HASHED=(figures_data_processing/compute.py simplicity/clustering.py
+        figures_data_processing/prep/clade_preprocess.py)
 
 # empty = take it from the settings file
 SETTINGS=""
@@ -277,7 +277,7 @@ fi
 
 HASH=$(python - <<'PY' || true
 import sys
-sys.path.insert(0, "figures_gui")
+sys.path.insert(0, "figures_data_processing")
 import compute
 print(compute.code_hash())
 PY
@@ -330,7 +330,7 @@ else
 fi
 
 # --- the grid that follows ----------------------------------------------
-WANT=$(python -I figures_gui/sweep.py --list | wc -l)
+WANT=$(python -I figures_data_processing/sweep.py --list | wc -l)
 [ "$WANT" -gt 0 ] && note "grid size" "$WANT builds" \
                   || bad  "grid size" "sweep.py --list printed nothing"
 
@@ -374,7 +374,7 @@ if [ "$DROP_SLURM_LOGS" -eq 1 ]; then STAGE1+=(--drop-slurm-logs); fi
 if [ "$AUTO" = "1" ]; then STAGE1+=(--auto); else STAGE1+=(--no-auto); fi
 if [ -n "$AUTO_SEEDS_ARG" ]; then STAGE1+=(--auto-seeds "$AUTO_SEEDS_ARG"); fi
 
-STAGE2=(python -I figures_gui/prepare.py --slurm --yes --stamp "$STAMP"
+STAGE2=(python -I figures_data_processing/prepare.py --slurm --yes --stamp "$STAMP"
         --exp-name "$GRID_EXP_NAME" --seeds "$GRID_SEEDS" --store "$STORE"
         --slurm-qos "$SLURM_QOS")
 if [ "$NO_COMPRESS" -eq 0 ]; then STAGE2+=(--pack); fi

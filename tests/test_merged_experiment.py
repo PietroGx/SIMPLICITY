@@ -45,7 +45,7 @@ sys.path.insert(0, REPO)
 sys.path.insert(0, os.path.join(REPO, 'scripts'))
 sys.path.insert(0, os.path.join(REPO, 'scripts', 'checks'))
 sys.path.insert(0, os.path.join(REPO, 'scripts', 'experiments_pipeline'))
-sys.path.insert(0, os.path.join(REPO, 'figures_gui', 'prep'))
+sys.path.insert(0, os.path.join(REPO, 'figures_data_processing', 'prep'))
 
 import simplicity.dir_manager as dm
 import simplicity.jobs as jobs

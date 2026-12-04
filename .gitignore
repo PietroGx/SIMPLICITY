@@ -32,7 +32,7 @@ Data/RealWorldData/data_fig1_D.csv
 **/patient_global_clock.csv
 
 # A Data/ below the root is one a script made by running from the wrong cwd
-# (figures_gui/Data/, scripts/*/Data/). Not the root's: that is Data/* above.
+# (figures_data_processing/Data/, scripts/*/Data/). Not the root's: that is Data/* above.
 /*/**/Data/
 
 # Archives produced by package_simplicity_data.sh / archive_paper_runs.sh.

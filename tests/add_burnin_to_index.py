@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Add each seed's burn-in day to the clade explorer's index.json.
 
-The cutoff is read from figures_gui/prep/burnin.phi_day, not re-derived here, so
+The cutoff is read from figures_data_processing/prep/burnin.phi_day, not re-derived here, so
 the explorer's line and the figure's window cannot disagree about what burn-in
 means. Only index.json is rewritten; the 250 per-seed files are untouched.
 """
@@ -13,7 +13,7 @@ import argparse
 from multiprocessing import Pool
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'figures_gui', 'prep'))
+sys.path.insert(0, os.path.join(ROOT, 'figures_data_processing', 'prep'))
 
 import simplicity.dir_manager as dm
 import simplicity.output_manager as om

@@ -6,7 +6,7 @@ clade's lineages, or lineages of other clades too, counts 1; and the two
 callers (the Sweep tab's /api/explore and Figure 5's /api/explore_panel) pass
 _hosts_of's counts.
 
-    python -I figures_gui/test_raw_cross.py
+    python -I figures_data_processing/test_raw_cross.py
 """
 import inspect, os, re, sys
 

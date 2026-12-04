@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, 'figures_gui'), os.path.join(ROOT, 'figures_gui', 'prep'), ROOT]   # this checkout's simplicity/
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), 'prep'), ROOT]   # this checkout's simplicity/
 import codehash as ch
 
 import simplicity.dir_manager as dm

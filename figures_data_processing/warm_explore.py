@@ -14,8 +14,8 @@ about 4 s a run cold, 2 of them each. Then the Figure 5 panel at Figure 5's
 own rules is warmed, so the tab opens on a cached answer. Detection itself is
 not precomputed: it costs milliseconds and its rules are what you explore.
 
-    python -I figures_gui/warm_explore.py --stamp 2 --procs 3
-    python -I figures_gui/warm_explore.py --stamp 2 --k 7 --mt 0.01 --shard 3/8
+    python -I figures_data_processing/warm_explore.py --stamp 2 --procs 3
+    python -I figures_data_processing/warm_explore.py --stamp 2 --k 7 --mt 0.01 --shard 3/8
 
 k and m_T default to the studio's operating point (SIMPLICITY-suite tools/studio/web/settings.js).
 --pairs all does every (k, m_T) of the build grid instead, which S2 (the
@@ -25,7 +25,7 @@ every saved set (detection_presets.json): at each pair, and at the set's own
 (k, m_T) once per server-side level of S3 (sa_levels.json: smoothing window,
 prominence, ceiling f); S3's other rules are applied in the browser.
 
---shard I/N takes every N-th job from I; figures_gui/slurm_explore.sh runs the
+--shard I/N takes every N-th job from I; figures_data_processing/slurm_explore.sh runs the
 shards as an array, then one --panel-only task for the panels, and
 run_precompute.sh submits both with the grid.
 """

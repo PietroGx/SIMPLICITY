@@ -58,7 +58,7 @@ MEMO_DEPS = {
 }
 
 # Deliberately outside every key, and checked as such by
-# figures_gui/test_memo_deps_complete.py rather than tolerated silently:
+# figures_data_processing/test_memo_deps_complete.py rather than tolerated silently:
 #
 #   the caching machinery   decides WHERE an answer is stored, not what it is.
 #                           Keying on it would mean every change to how keys
@@ -142,7 +142,7 @@ def scoped_hash(tag):
 def tx_code_hash():
     """What the transmission exporter hashes to RIGHT NOW, so a table stamped by
     older code shows up as such instead of being trusted silently."""
-    return ch.published("tx", ch.files_hash([os.path.join(compute.ROOT, "figures_gui",
+    return ch.published("tx", ch.files_hash([os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                            "export_transmissions.py")]))
 
 
@@ -927,7 +927,7 @@ def across_the_set(store, p):
     Under rule B, m_T is part of designation: each value is a different
     partition, not the same one filtered, so each needs its own build. A
     value with no build on disk is reported as missing rather than guessed --
-    `figures_gui/slurm_precompute.sh` is what fills the grid.
+    `figures_data_processing/slurm_precompute.sh` is what fills the grid.
 
     m_T = 0 means no transmission minimum, so it is the value where the
     definition is divergence alone. Above it a clade had to have transmitted,

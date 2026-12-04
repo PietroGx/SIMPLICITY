@@ -5,6 +5,45 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.22 — 2026-12-04 — pietro gerletti
+
+### figures_gui/ renamed figures_data_processing/
+
+- Since v2.6.21 the folder holds no GUI, only the code that turns simulation
+  output into figure data (clade builds, panels, tx table, Figure 1 frames,
+  Slurm/pack scripts), so the name misled. `git mv`, history kept.
+- Every live reference updated (sys.path inserts, `python -I` and `cd` lines,
+  SLURM job scripts, run_precompute.sh/pack_cache.sh self-paths, the launcher's
+  stage 2 and HASHED list, the pipeline's prepare step, tests/, README.md,
+  figures_data_processing/README.md, .gitignore comment, clustering.py
+  comments, open BACKLOG items, GLOSSARY.md). Old CHANGELOG entries and closed
+  BACKLOG history keep the old name.
+- Hashes move once. compute.py, panels.py, export_transmissions.py and fig1.py
+  held the folder name as a string literal, which the AST digest includes.
+  Those literals are now derived from `__file__` (compute.py and
+  export_transmissions.py sys.path, panels.tx_code_hash's path, fig1.py's two
+  messages), same behaviour, so no hashed file names its folder: the same tree
+  copied under another folder name and root gives the same six values.
+  build (compute.code_hash, layout) `c5502e4250cf` -> `378a7672e3e2`;
+  panels.code_hash `82e5c7686488` -> `0f1db86270f2`; tx `154631523dfd` ->
+  `7c53170704c8`; fig1 `bfb769004d17` -> `01edb1857b8c`; fig1_model
+  `565329263c69` unchanged. The Test_R_switch run's figure data
+  (#20261204-1926, built at `c5502e4250cf`) is stale after pulling this; the
+  full run builds at the new hash. **Recompute required.**
+- Data: the store is `Data/figures/` under the checkout root, not under the
+  folder, so stores and packs keep their layout. A pack manifest's printed
+  unpack command names figures_gui/ but `layout.read_manifest` does not parse
+  it; fig1/index.json's `sources` list names figures_gui/ paths and nothing
+  reads it.
+- Suite: every import or sys.path entry naming `figures_gui` must become
+  `figures_data_processing`, as must the Methods' and docs' references.
+- HPC: pulling this into a checkout whose launcher has not reached stage 2
+  breaks stage 2: the running launcher calls figures_gui/prepare.py, gone
+  after the pull. Slurm jobs already queued from figures_gui/ scripts fail the
+  same way when they start. Pull between runs.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.21 — 2026-12-04 — pietro gerletti
 
 ### The studio and the settings tool removed; they live in SIMPLICITY-suite

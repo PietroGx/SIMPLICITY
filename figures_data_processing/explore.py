@@ -23,7 +23,7 @@ At the build's values every rule reduces to the build's own code, called, not
 copied: `cp.smooth`, scipy's `find_peaks` with the same arguments, the same
 trough bar and censored test, `cp.rise_of`, the same m_F filter and emergence
 pick -- with one deliberate difference: a clade still rising on the last day
-counts as a censored peak (see `episodes`). figures_gui/check_explore.py holds
+counts as a censored peak (see `episodes`). figures_data_processing/check_explore.py holds
 the two to equality against /api/run_daily on every other clade.
 
 Results are cached under <store>/cache/_explore/ (`_xmemo`), keyed by the

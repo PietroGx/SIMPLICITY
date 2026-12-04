@@ -69,11 +69,11 @@ NAME_CANDIDATES = ('ils_grid', 'impact_long_shedders')
 
 
 def burnin_cutoff():
-    """burnin.BURNIN_CUTOFF_DAYS (figures_gui/prep/burnin.py), read rather than re-spelled.
+    """burnin.BURNIN_CUTOFF_DAYS (figures_data_processing/prep/burnin.py), read rather than re-spelled.
 
     Imported it would drag in _scenarios and clade_preprocess through
     two sibling-directory sys.path tricks; the constant is what is wanted."""
-    path = os.path.join(REPO, 'figures_gui', 'prep', 'burnin.py')
+    path = os.path.join(REPO, 'figures_data_processing', 'prep', 'burnin.py')
     try:
         m = re.search(r'^BURNIN_CUTOFF_DAYS\s*=\s*(\d+)', open(path).read(), re.M)
         return float(m.group(1))

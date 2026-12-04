@@ -24,7 +24,7 @@ from multiprocessing import Pool
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'figures_gui', 'prep'))
+sys.path.insert(0, os.path.join(ROOT, 'figures_data_processing', 'prep'))
 
 import simplicity.dir_manager as dm
 import simplicity.output_manager as om

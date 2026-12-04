@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Every figure-preprocessing step after the simulations, from one command.
 
-    python -I figures_gui/prepare.py --stamp S --slurm [--pack] [--yes] [--dry-run] [--slurm-qos Q] [-- ARGS]
-    python -I figures_gui/prepare.py --stamp S --local [--procs 2] [--pack] [--all-builds]
+    python -I figures_data_processing/prepare.py --stamp S --slurm [--pack] [--yes] [--dry-run] [--slurm-qos Q] [-- ARGS]
+    python -I figures_data_processing/prepare.py --stamp S --local [--procs 2] [--pack] [--all-builds]
                                      [--only tx,runs] [--skip check] [--dry-run]
 
 --slurm hands the chain to run_precompute.sh: its login-node checks, then the
@@ -59,7 +59,7 @@ def paths(store, stamp, exp_name):
 
 def local_steps(a, p):
     """{step: argv} for --local, every script given the experiment explicitly."""
-    gui = lambda f: os.path.join("figures_gui", f)
+    gui = lambda f: os.path.join("figures_data_processing", f)
     ident = ["--exp-name", p["name"], "--seeds", str(a.seeds), "--procs", str(a.procs)]
     env_ident = ["--stamp", p["stamp"], "--exp-name", p["name"], "--seeds", str(a.seeds)]
     grid = ([PY, "-I", gui("sweep.py"), "--store", a.store, "--out", p["cache"], "--stamp", p["stamp"]]
@@ -130,7 +130,7 @@ def main(argv=None):
     if a.slurm:
         if a.only or a.skip or a.all_builds:
             ap.error("--only, --skip and --all-builds are --local options")
-        cmd = (["bash", os.path.join("figures_gui", "run_precompute.sh"), "--stamp", a.stamp, "--seeds", str(a.seeds)]
+        cmd = (["bash", os.path.join("figures_data_processing", "run_precompute.sh"), "--stamp", a.stamp, "--seeds", str(a.seeds)]
                + (["--exp-name", a.exp_name] if a.exp_name else []) + ([] if a.pack else ["--no-pack"])
                + (["--yes"] if a.yes else []) + (["--dry-run"] if a.dry_run else [])
                + (["--slurm-qos", a.slurm_qos] if a.slurm_qos else []) + extra)

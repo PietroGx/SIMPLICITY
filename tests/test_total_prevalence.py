@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "figures_gui"), os.path.join(ROOT, "figures_gui", "prep")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "figures_data_processing"), os.path.join(ROOT, "figures_data_processing", "prep")]
 import export_transmissions as et
 import panels
 

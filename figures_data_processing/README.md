@@ -1,4 +1,4 @@
-# figures_gui -- the studio's data code
+# figures_data_processing -- the studio's data code
 
 The data side of the paper's figures: clade builds, panel computations, the
 exploration measurements, Figure 1's model frames, and the scripts that prepare
@@ -34,7 +34,7 @@ Data/figures/<name>_<stamp>/    one experiment (layout.py, sweep.py --print-path
 
 The builds stay at `exploration/cache/<build>`: `panels._build_dir` is in every
 panel cache key, so moving them would discard every warmed panel.
-`python -I figures_gui/layout.py migrate [--apply] [--prune]` moves a
+`python -I figures_data_processing/layout.py migrate [--apply] [--prune]` moves a
 pre-v2.5.21 store into this layout; `--prune` deletes builds at another code
 hash and caches older than the oldest current build.
 
@@ -98,10 +98,10 @@ rule set costs one detection pass over every run, cached on disk per rule set.
 ```bash
 # the transmission table. Reads each run's phylogeny for the jump tables,
 # ~1.5 s a run; 250 runs took 1 min 40 s at --procs 4
-python -I figures_gui/export_transmissions.py --out <store>/tx --procs 2   # <store> = .../exploration
+python -I figures_data_processing/export_transmissions.py --out <store>/tx --procs 2   # <store> = .../exploration
 
 # one clade build -- clades, composition, burden, episodes at one k. ~12 min
-python -I figures_gui/compute.py --out Data/figures/impact_long_shedders_1/exploration/cache --procs 2 \
+python -I figures_data_processing/compute.py --out Data/figures/impact_long_shedders_1/exploration/cache --procs 2 \
     --k 7 --win 15 --prom 0.10 --window post
 ```
 
@@ -120,8 +120,8 @@ use; the exporter costs roughly `0.15 + procs x 0.9` GB.
 One command runs every step after the simulations, on the cluster or here:
 
 ```bash
-python -I figures_gui/prepare.py --stamp 2 --slurm [--pack] [--dry-run]    # Slurm jobs
-python -I figures_gui/prepare.py --stamp 2 --local [--procs 2] [--pack]    # here, in order
+python -I figures_data_processing/prepare.py --stamp 2 --slurm [--pack] [--dry-run]    # Slurm jobs
+python -I figures_data_processing/prepare.py --stamp 2 --local [--procs 2] [--pack]    # here, in order
 #   --local: --only tx,runs  --skip check  --all-builds (the whole grid, 21 groups)
 #   --slurm: anything after `--` goes to run_precompute.sh (--limit N, --resubmit, ...)
 ```
@@ -180,7 +180,7 @@ python -I tests/panel_denominators.py           #     what each panel's denomina
 python -I tests/rise_window_effect.py           #     is the rise the trajectory or the window?
 node    tests/artifacts/check_sentinel.js       # 11  "not measurable" survives packing
 python -I tests/check_transmissions.py          # 18  the transmission table, against a separate script
-python -I figures_gui/check_explore.py         #     /api/explore IS run_daily, explore_panel IS n=3b, at Figure 5's rules
+python -I figures_data_processing/check_explore.py         #     /api/explore IS run_daily, explore_panel IS n=3b, at Figure 5's rules
 ```
 
 The checks that drive the pages (`check_app.js`, `check_episodes.js`,

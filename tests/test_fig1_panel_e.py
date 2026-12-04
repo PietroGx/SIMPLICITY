@@ -20,8 +20,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, os.pardir))
-sys.path.insert(0, os.path.join(HERE, os.pardir, 'figures_gui', 'prep'))
-sys.path.insert(0, os.path.join(HERE, os.pardir, 'figures_gui'))
+sys.path.insert(0, os.path.join(HERE, os.pardir, 'figures_data_processing', 'prep'))
+sys.path.insert(0, os.path.join(HERE, os.pardir, 'figures_data_processing'))
 
 import fig1_plots as plots              # noqa: E402
 import fig1_preprocess_data as preproc  # noqa: E402

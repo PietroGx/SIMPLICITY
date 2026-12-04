@@ -53,7 +53,7 @@ it invalidates output produced before it.
   local one** (v2.6.17, proposal check step 3), before any simulation output of
   #2 is deleted here. After the cluster's prepare, compare its
   `Data/figures/impact_long_shedders_2/fig1_model/` frames (`fig1_model.read_frame`)
-  with a local `python -I figures_gui/fig1_model.py export --stamp 2 --store
+  with a local `python -I figures_data_processing/fig1_model.py export --stamp 2 --store
   <scratch root>`; seed order and library versions may differ between the
   machines. Then build #20261127-1353's fig1/ from its unpacked fig1_model/
   (it has no simulation output here).
@@ -77,7 +77,7 @@ it invalidates output produced before it.
   and the measured total prevalence is served beside it (`prevalence_total`).
   Open (moved to the suite, v2.6.21): the suite's studio pages must show both (text in that CHANGELOG
   entry), and `tx/` must be re-exported for the onset record (below).
-  `figures_gui/panels.py:434` (`_prev`) passes the config's ratio through as
+  `figures_data_processing/panels.py:434` (`_prev`) passes the config's ratio through as
   the scenario's prevalence, and the studio labels it against infected hosts.
   With an onset every host infected before it is standard, so the share of
   infections is below the ratio (GLOSSARY.md: prevalence, long-shedder onset).
@@ -87,9 +87,11 @@ it invalidates output produced before it.
   (since v2.6.10: the grid by (k, m_T) group, build metadata from the run's
   recorded settings, the suite, prepare.py, `run.py`) leave `_prev` as it was.
 
-- **Rebuild the studio grid at `c5502e4250cf`, the transmission table at
-  `154631523dfd`** (the r-switch release moved the tx stamp from
-  `260c776c895a`: tx/index.json's meta records each scenario's onset). v2.6.16 moved both (compute.py and export_transmissions.py
+- **Rebuild the studio grid at `378a7672e3e2`, the transmission table at
+  `7c53170704c8`** (v2.6.22 moved them from `c5502e4250cf`/`154631523dfd`: the
+  folder rename, and the hashed files no longer name their folder; the
+  r-switch release had moved the tx stamp from `260c776c895a`: tx/index.json's
+  meta records each scenario's onset). v2.6.16 moved both (compute.py and export_transmissions.py
   put their checkout first on sys.path and read `codehash.ALIASES`; compute.py
   says "simulations" for "runs"; export_transmissions.py writes `n_starting_infected` for `n_seeded`), as
   v2.6.10 had (compute.py: one task per (k, m_T) group, `--pairs`; meta from
@@ -103,10 +105,10 @@ it invalidates output produced before it.
   prominence bar is a fraction of each peak's own height) and v2.6.1 (the
   unused `keep_clades_by_transmission` deleted from `clustering.py`) all
   change the build hash, so no build on disk is readable. On the HPC:
-  `python -I figures_gui/prepare.py --stamp 2 --slurm --pack`, which also
+  `python -I figures_data_processing/prepare.py --stamp 2 --slurm --pack`, which also
   re-exports `runs/` (v2.5.27: its host counts no longer include the 90
   starting infected, so the browser's clades match the build's). Then run
-  `figures_gui/check_explore.py`, then the suite's studio checks
+  `figures_data_processing/check_explore.py`, then the suite's studio checks
   (`check_app.js`, `check_episodes.js`; the studio moved to SIMPLICITY-suite
   `tools/studio` in v2.6.21, and `test_censored_episodes.py` was removed with
   its `web/episodes.js`). **Recalibration required** for every

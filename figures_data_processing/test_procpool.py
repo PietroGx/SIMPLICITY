@@ -3,7 +3,7 @@ whose worker the kernel kills are reported as KILLED, the rest succeed, and
 nothing hangs (a 60 s alarm fails the test instead of waiting for a walltime).
 Then warm_panels and warm_explore are checked to route through it.
 
-    python -I figures_gui/test_procpool.py
+    python -I figures_data_processing/test_procpool.py
 """
 import os, signal, sys, time
 

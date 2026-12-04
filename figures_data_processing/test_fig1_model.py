@@ -4,7 +4,7 @@ recorded; fig1.load calls a build stale ("model") when fig1_model/index.json is
 not the one it read. Stubs the four model functions, so it needs no simulation
 output and reads no patient file. Runs on a throwaway directory, never on Data/.
 
-    python -I figures_gui/test_fig1_model.py
+    python -I figures_data_processing/test_fig1_model.py
 """
 import contextlib, io, json, os, shutil, sys, tempfile
 

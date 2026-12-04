@@ -5,7 +5,7 @@ replaces each section whole, refusing bad copies, a foreign hash or paths
 outside <tag>/<section>/. fig1_model/ packs only fig1_model.FILES and no
 section packs a patient file. Runs on a throwaway store, never on Data/.
 
-    python -I figures_gui/test_layout_pack.py [--dir DIR]
+    python -I figures_data_processing/test_layout_pack.py [--dir DIR]
 """
 import argparse, io, os, shutil, sys, tarfile, tempfile, time
 

@@ -51,7 +51,7 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, os.pardir))
-sys.path.insert(0, os.path.join(HERE, os.pardir, 'figures_gui', 'prep'))
+sys.path.insert(0, os.path.join(HERE, os.pardir, 'figures_data_processing', 'prep'))
 sys.path.insert(0, HERE)
 
 import simplicity.dir_manager as dm

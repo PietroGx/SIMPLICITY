@@ -26,14 +26,14 @@ cannot warm a key the page does not ask for. A key is skipped only if its file
 exists, and the file name hashes the code that computes it (panels.scoped_hash),
 so an edit to panel1 re-warms p1 without being told to.
 
-    python figures_gui/warm_panels.py --stamp 2 --procs 4
-    python figures_gui/warm_panels.py --stamp 2 --what p1,p3,daily
-    python figures_gui/warm_panels.py --stamp 2 --dry-run
-    python figures_gui/warm_panels.py --stamp 2 --shard 3/16   # 4th of 16
-    python figures_gui/warm_panels.py --stamp 2 --shard 0/32 --list  # jobs per shard
+    python figures_data_processing/warm_panels.py --stamp 2 --procs 4
+    python figures_data_processing/warm_panels.py --stamp 2 --what p1,p3,daily
+    python figures_data_processing/warm_panels.py --stamp 2 --dry-run
+    python figures_data_processing/warm_panels.py --stamp 2 --shard 3/16   # 4th of 16
+    python figures_data_processing/warm_panels.py --stamp 2 --shard 0/32 --list  # jobs per shard
 
 --shard I/N takes every N-th job from I, so each shard gets a mix of kinds.
-figures_gui/slurm_warm.sh runs the N shards as an array; a key two shards
+figures_data_processing/slurm_warm.sh runs the N shards as an array; a key two shards
 both reach is just computed twice.
 """
 import argparse

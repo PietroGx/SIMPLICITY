@@ -1,6 +1,6 @@
 """Figure 1's model series, computed where the simulation output is.
 
-    python -I figures_gui/fig1_model.py export --stamp 2 [--exp-name NAME] --store <experiment root>
+    python -I figures_data_processing/fig1_model.py export --stamp 2 [--exp-name NAME] --store <experiment root>
 
 Runs the four model-only frame functions of prep/fig1_preprocess_data.py, as
 fig1_save.build_figure_1 calls them (get_panel_a_data, get_panel_b_data,

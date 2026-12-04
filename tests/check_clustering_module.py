@@ -30,7 +30,7 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "figures_gui", "prep"))
+sys.path.insert(0, os.path.join(ROOT, "figures_data_processing", "prep"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 import simplicity.dir_manager as dm

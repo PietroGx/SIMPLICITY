@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """/api/explore must BE Figure 5's measurement at Figure 5's rules.
 
-    python -I figures_gui/check_explore.py [--stamp 2] [--seeds 3]
+    python -I figures_data_processing/check_explore.py [--stamp 2] [--seeds 3]
 
 At the build's own window, prominence and rise band, with every exploration
 rule at its Figure 5 value, explore.explore() must return the episodes, the

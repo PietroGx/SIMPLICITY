@@ -123,7 +123,7 @@ Each simulation generates:
 
 ```plaintext
 SIMPLICITY/
-├── figures_gui/            # The figures' data code: clade builds, panels, cluster prep and packing
+├── figures_data_processing/            # The figures' data code: clade builds, panels, cluster prep and packing
 ├── scripts/                # Experiments and calibration tools
 │   └── archive/            # Legacy code from the original publication
 ├── simplicity/             # Core framework modules
@@ -135,16 +135,16 @@ SIMPLICITY/
 ```
 
 ---
-## 📊 Figures (`figures_gui/`)
+## 📊 Figures (`figures_data_processing/`)
 
 The paper's figures are drawn by the studio, which lives in the separate
 SIMPLICITY-suite project (`tools/studio`, with the experiment settings tool in
-`tools/settings`) and imports `figures_gui/` from a SIMPLICITY checkout.
-`figures_gui/` computes what the studio reads: an experiment's simulation
+`tools/settings`) and imports `figures_data_processing/` from a SIMPLICITY checkout.
+`figures_data_processing/` computes what the studio reads: an experiment's simulation
 output plus a precomputed cache of clade builds:
 
 ```bash
-bash figures_gui/run_precompute.sh            # on the HPC login node: builds and packs the cache
+bash figures_data_processing/run_precompute.sh            # on the HPC login node: builds and packs the cache
 ```
 
 In the studio:
@@ -155,7 +155,7 @@ In the studio:
 * **Export** writes a figure as PNG, JPEG or PDF at a journal column width
   and resolution.
 
-`figures_gui/README.md` has the details.
+`figures_data_processing/README.md` has the details.
 
 ---
 
