@@ -1074,7 +1074,8 @@ def _across_size_of(a):
     each doubling bin from 0 to the largest over every scenario and value, the
     percentage of clades in that bin and above. left: per value, the median row's
     clades, as a percentage of ref_m's (the first value on disk) and its singleton
-    percentage."""
+    percentage. ref: ref_m and its median row's clades, kept_pct's denominator
+    (null for an unbuilt scenario)."""
     vals = a["values"]
     ref_m = vals[0] if vals else None
     top = max((b["bin"] for d in a["scenarios"].values() for sb in d["size_bins"] for b in sb), default=0)
@@ -1094,7 +1095,8 @@ def _across_size_of(a):
         ref = med[0]["clades"] if med else 0
         left = [dict(m=r["m"], clades=r["clades"], kept_pct=100 * r["clades"] / max(ref, 1),
                      singleton_pct=100 * r["singleton_frac"]) for r in med]
-        out[sc] = dict(survival=surv, left=left)
+        out[sc] = dict(survival=surv, left=left,
+                       ref=dict(m=ref_m, clades=med[0]["clades"]) if med else None)
     return dict(kind="across_size", params=a["params"], values=vals, ref_m=ref_m, scenarios=out)
 
 

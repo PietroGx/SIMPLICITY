@@ -12,6 +12,8 @@ SIMPLICITY-suite `node tools/studio/checks/reference_outputs.js --out DIR`.
 """
 import argparse, importlib.util, json, math, os, shutil, subprocess, sys, tempfile, time
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ROOT]
@@ -75,7 +77,7 @@ class Case:
 
 
 def cid(s):
-    return "|".join(f"{k}={s[k]}" for k in ("F", "H", "pick", "gate") if k in s)
+    return "|".join(f"{k}={s[k]}" for k in ("F", "H", "pick", "gate", "cell") if k in s)
 
 
 def run(inp, s):
@@ -150,11 +152,17 @@ def a8_case(c, inp, sc):
                 for pf, of in A8_EV1.items():
                     k.eq(f"{f}.{pf}", p.get(pf), cl[of])
                 k.eq(f + ".hEnd", p["hEnd"], cl["tem"] + cl["hidden"])
+                k.eq(f + ".h_end", p["hEnd"], cl["h_end"])
                 k.eq(f + ".t_censored", None, cl["t_censored"])
+                k.eq(f + ".would_be", None, cl["would_be"])
             else:
                 k.eq(f + ".t", p["t"], cl["t_censored"])
                 k.eq(f + ".episode", None, cl["episode"])
                 k.eq(f + ".cryptic", None, cl["cryptic"])
+                k.eq(f + ".h_end", None, cl["h_end"])
+                eps = rows[p["name"]][3]
+                k.eq(f + ".would_be", eps[ob.pick_episode(eps, -math.inf, c["settings"]["pick"])] if eps else None,
+                     cl["would_be"])
         picked = {n: rows[n][3][i] for n, i in o["picked"][s]}
         for slot, seed, cl in recs:
             if cl["outbreak"]:
@@ -162,6 +170,17 @@ def a8_case(c, inp, sc):
         names = {cl["name"] for _, _, cl in recs}
         for n in o["dropped"][s]:
             k.eq(f"{s}.{n}.dropped", True, n in rows and n not in names)
+        ours_d = [(r["seed"], d["name"]) for r in ours["runs"] for d in r["dropped"]]
+        k.eq(f"{s}.dropped(new field)", sorted(o["dropped"][s]), sorted(n for _, n in ours_d))
+        for i, r in enumerate(ours["runs"]):
+            src = inp[s]["runs"][r["seed_index"]]
+            k.eq(f"{s}.{r['seed']}.seed_index", src["seed"], r["seed"])
+            k.eq(f"{s}.{r['seed']}.rows", len(src["clades"]), len(r["clades"]) + len(r["dropped"]))
+            for d in r["dropped"]:
+                row = rows[d["name"]]
+                e = row[3][ob.pick_episode(row[3], c["settings"]["F"], c["settings"]["pick"])]
+                k.eq(f"{s}.{d['name']}.drop", (True, e[0], max(e[0], row[2]), "start_on_or_before_gate"),
+                     (d["start"] <= r["gate_day"], d["a_day"], d["start"], d["reason"]))
     return k.done()
 
 
@@ -225,6 +244,41 @@ def a12_server_case(c, tests, item="A12_server"):
     return k.done()
 
 
+def verdict_case(c, sc, tests, item="verdict"):
+    """diff and verdict on every pair: the summaries' means and the page's swVerdict rule."""
+    k = Case(item, cid(c["settings"]))
+    for om in MEASURES.values():
+        for x in tests[om]["pairs"]:
+            ma, mb = sc[x["a"]]["summary"][om]["mean"], sc[x["b"]]["summary"][om]["mean"]
+            k.eq(f"{om}.{x['a']}-{x['b']}.diff", ma - mb, x["diff"])
+            v = "ns" if x["p_holm_all"] >= 0.05 else "hi" if ma > mb else "lo" if ma < mb else "eq"
+            k.eq(f"{om}.{x['a']}-{x['b']}.verdict", v, x["verdict"])
+    return k.done()
+
+
+def by_group_case(c, sc, item="by_group"):
+    """Per scenario, the groups' means sum to the scenario's mean; n is the kept runs."""
+    k = Case(item, cid(c["settings"]))
+    for s, d in sc.items():
+        bg, summ = d["summary"]["by_group"], d["summary"]
+        k.eq(f"{s}.groups", list(ob.GROUPS), list(bg))
+        for om in MEASURES.values():
+            if summ[om]["mean"] is None:
+                k.eq(f"{s}.{om}.none", True, all(bg[g][om]["mean"] is None for g in bg))
+                continue
+            k.eq(f"{s}.{om}.sum", summ[om]["mean"], sum(bg[g][om]["mean"] for g in bg))
+            k.eq(f"{s}.{om}.n", summ[om]["n"], bg["standard"][om]["n"])
+        if "runs" in d:
+            for g in ob.GROUPS:
+                co = [sum(cl["outbreak"] and cl["group"] == g for cl in r["clades"]) for r in d["runs"]]
+                k.eq(f"{s}.{g}.mean", sum(co) / len(co) if co else None, bg[g]["outbreaks"]["mean"])
+            for r in d["runs"]:
+                for f, m in r["medians"].items():
+                    v = sorted(cl[f] for cl in r["clades"] if cl["outbreak"] and ob._num(cl[f]))
+                    k.eq(f"{s}.{r['seed']}.medians.{f}", float(np.median(v)) if v else None, m)
+    return k.done()
+
+
 def a12_page_case(c, tests, item="A12_page"):
     k = Case(item, cid(c["settings"]))
     for pm, om in MEASURES.items():
@@ -274,6 +328,11 @@ def run_set(d, label):
         check(n == t, f"A12_page made_up: {n}/{t}")
     per = {}                       # settings -> all items matched
     tally = {n: [0, 0] for n in ("A8", "A9", "A11", "A12_counts", "A12_server", "A12_page", "grid")}
+    new = {n: [0, 0] for n in ("by_group", "by_group.grid", "verdict", "verdict.grid")}
+
+    def nnote(name, good):
+        new[name][0] += good
+        new[name][1] += 1
     cache = {}
 
     def res(s):
@@ -306,8 +365,16 @@ def run_set(d, label):
         note("grid", s, a12_server_case(c, cell["tests"], "A12_server.grid"))
         note("A12_page", s, a12_page_case(page[cid(s)], res(s)[1]))
         note("grid", s, a12_page_case(page[cid(s)], cell["tests"], "A12_page.grid"))
+        nnote("verdict", verdict_case(c, res(s)[0], res(s)[1]))
+        nnote("verdict.grid", verdict_case(c, cell["scenarios"], cell["tests"], "verdict.grid"))
+        nnote("by_group", by_group_case(c, res(s)[0]))
+    for g, cells in grids.items():
+        for key, cell in cells.items():
+            nnote("by_group.grid", by_group_case(dict(settings=dict(cell=key)), cell["scenarios"], "by_group.grid"))
     for name, (n, t) in tally.items():
         check(n == t, f"{name}: {n}/{t}")
+    for name, (n, t) in new.items():
+        check(n == t and t, f"v2.6.39 {name}: {n}/{t}")
     full = [k for k in per if k.count("|") == 3]
     m = sum(per[k] for k in full)
     check(m == len(full), f"settings matched on every item: {m}/{len(full)}")
@@ -324,6 +391,94 @@ def a10(d):
     for c in j["cases"]:
         b = panels._boot(c["inputs"])
         print(f"    n={b['n']:3d}  page [{c['output']['lo']}, {c['output']['hi']}]  _boot [{b['lo']}, {b['hi']}]")
+
+
+def made_up():
+    """v2.6.39's fields on inputs made up by hand."""
+    print("\nv2.6.39 made-up cases:")
+    E = lambda a, top, b: [a, top, top / 2, 10.0, 0.001, b]
+    rows = [[0, 2, 100, [E(150, 0.02, 160), E(200, 0.04, 210)], "test_lowtops", 100, 120, 130],
+            [0, 2, 100, [E(150, 0.02, 160), E(300, 0.2, 320)], "test_early", 100, 120, 260],
+            [2, 3, 50, [E(80, 0.3, 90)], "test_dropped", 50, 60, 70],
+            [1, 3, 400, [E(500, 0.1, 520)], "test_late", 400, None, 430],
+            [3, 3, 410, [], "test_noeps", 410, 420, None]]
+    sc = {"control": dict(runs=[dict(seed="test_seed_b", phi=None, end=900, clades=rows[:2]),
+                                dict(seed="test_seed_a", phi=120, end=900, clades=rows)]),
+          "SOT": dict(runs=[dict(seed="test_seed_c", phi=100, end=900, clades=rows[1:4])])}
+    out, tests = ob.outbreaks_of(sc, 0.05, 60, "first", True, "start")
+    r = out["control"]["runs"][0]
+    cl = {c["name"]: c for c in r["clades"]}
+    check(out["control"]["skipped"] == 1 and r["seed"] == "test_seed_a" and r["seed_index"] == 1,
+          "seed_index is the position in the panel's runs, the skipped run counted")
+    check(r["gate_day"] == 120 and [d["name"] for d in r["dropped"]] == ["test_dropped"] and r["dropped"][0] == dict(
+        name="test_dropped", nlong=2, ndef=3, group="mostly_long", tem=50, a_day=80, start=80,
+        reason="start_on_or_before_gate") and "test_dropped" not in cl, f"dropped: {r['dropped']}")
+    check(r["n_outbreaks"] == 2 and r["n_cryptic"] == 1, "dropped clade in no count: 2 outbreaks, 1 cryptic")
+    check(cl["test_early"]["h_end"] == 260 and cl["test_late"]["h_end"] == 430 and cl["test_noeps"]["h_end"] is None,
+          "h_end = tem + hidden, null without an outbreak")
+    check(cl["test_lowtops"]["would_be"] == E(150, 0.02, 160) and cl["test_noeps"]["would_be"] is None
+          and cl["test_early"]["would_be"] is None, "would_be: the first episode, F ignored; null without episodes or with an outbreak")
+    lg = ob.outbreaks_of(sc, 0.05, 60, "largest", True, "start")[0]["control"]["runs"][0]
+    check(next(c for c in lg["clades"] if c["name"] == "test_lowtops")["would_be"] == E(200, 0.04, 210),
+          "would_be under pick largest: the tallest episode")
+    m = r["medians"]
+    check(m == dict(hidden=(160 + 30) / 2, hidden_intra=20, hidden_between=140, time_to_peak=200,
+                    rise=10.0, launch=0.1 / 2 / 2 + 0.05), f"medians: {m}")
+    check(out["SOT"]["runs"][0]["medians"]["time_to_peak"] == 200 and
+          ob.outbreaks_of(sc, 0.9, 60, "first", True, "start")[0]["control"]["runs"][0]["medians"] ==
+          dict.fromkeys(ob.MEDIANS), "medians: nulls skipped; all null without outbreaks")
+    bg = out["control"]["summary"]["by_group"]
+    check(bg["standard"]["outbreaks"] == dict(mean=1, n=1) and bg["mostly_std"]["cryptic"] == dict(mean=0, n=1)
+          and bg["mostly_long"]["outbreaks"]["mean"] == 0 and bg["standard"]["cryptic"]["mean"] == 1,
+          f"by_group: {bg}")
+    x = tests["outbreaks"]["pairs"]
+    check(x == [] , "one kept run each: no pairs (count_tests needs 2 runs)")
+    check(all(ob.group_of(nl, nd) == g for nl, nd, g in [(5, 0, "founding"), (0, 0, "founding"), (0, 1, "standard"),
+          (3, 3, "only_long"), (4, 3, "only_long"), (2, 3, "mostly_long"), (2, 4, "mostly_std"), (1, 3, "mostly_std")])
+          and ob.GROUP_RULE == "ndef <= 0 founding; nlong <= 0 standard; nlong >= ndef only_long; "
+                               "2*nlong > ndef mostly_long; else mostly_std",
+          "group_rule's boundary cases: ndef 0, nlong 0, nlong = ndef, 2*nlong = ndef + 1, 2*nlong = ndef")
+    j = load(PINNED, "A13")["cases"]["swVerdict"]
+    n = sum(ob.verdict(c["inputs"]["p_holm"], c["inputs"]["mA"], c["inputs"]["mB"]) == c["output"] for c in j)
+    check(n == len(j), f"A13 swVerdict: {n}/{len(j)}")
+    t = ob.count_tests({"control": [1, 2, 3, 4, 5, 6], "SOT": [10, 11, 12, 13, 14, 15], "HIV_low": [1, 2, 3, 4, 5, 6]})
+    v = {(p["a"], p["b"]): (p["diff"], p["verdict"]) for p in t["pairs"]}
+    check(v == {("control", "SOT"): (-9.0, "lo"), ("control", "HIV_low"): (0.0, "ns"), ("SOT", "HIV_low"): (9.0, "hi")},
+          f"diff and verdict: {v}")
+    check(ob.verdict(0.01, None, 1) == "eq" and ob.verdict(None, 1, 2) is None, "verdict: missing mean eq, missing p null")
+
+
+def panel_order():
+    """explore_panel's runs come in explore._seed_names order."""
+    real = explore._seed_names, explore.pool
+    names = ["test_s2", "test_s0", "test_s1"]
+    explore._seed_names = lambda sc, store=None: names
+    explore.pool = lambda store, sc, seed, k, mt: dict(phi=None, end=9, t=np.arange(5.0), clades=[])
+    try:
+        got = explore._panel_build("test_store", explore.read_params({}), 50)
+    finally:
+        explore._seed_names, explore.pool = real
+    check(all([r["seed"] for r in v["runs"]] == names for v in got.values()),
+          "explore_panel's runs are explore._seed_names' order, one per seed: seed_index is that position")
+
+
+def filtered(inp):
+    print("\nscenario / seed filter:")
+    n = t = 0
+    for F, pick, burnin, gate in ((0.05, "first", True, "start"), (0.2, "largest", False, "trunc"),
+                                  (0.1, "first", True, "trunc")):
+        full = json.loads(json.dumps(ob.outbreaks_of(inp, F, 60, pick, burnin, gate)[0]))
+        for s in inp:
+            o, te = ob.outbreaks_of(inp, F, 60, pick, burnin, gate, s)
+            t += 1
+            n += te is None and list(o) == [s] and json.loads(json.dumps(o[s])) == full[s]
+            for i in range(len(inp[s]["runs"])):
+                o, te = ob.outbreaks_of(inp, F, 60, pick, burnin, gate, s, i)
+                want = [r for r in full[s]["runs"] if r["seed_index"] == i]
+                t += 1
+                n += (te is None and json.loads(json.dumps(o[s]["runs"])) == want
+                      and o[s]["skipped"] == (len(want) == 0))
+    check(n == t, f"filtered records equal the unfiltered answer's for the same runs: {n}/{t}")
 
 
 def base_module(top, path, name):
@@ -383,8 +538,41 @@ def memo_and_keys(top, inp):
         print("    a cell:", json.dumps(g2["cells"]["0.05|60|first|start"]["scenarios"]["control"]))
         g3 = ob.outbreak_grid(store, dict(q, burnin="0"))
         check(g3["gate"] == "off" and next(iter(g3["cells"])).endswith("|off"), "burnin 0: gate \"off\"")
+        check(r2["rules"]["group_rule"] == ob.GROUP_RULE == g2["rules"]["group_rule"] and
+              r2["rules"]["alpha"] == 0.05 == g2["rules"]["alpha"], "rules echo group_rule and alpha")
+        check(r2["tests"] is not None and "tests" not in r2["notes"] and "would_be" in r2["notes"],
+              f"unfiltered: tests, notes {sorted(r2['notes'])}")
+        n0 = len(calls)
+        si = r2["scenarios"]["SOT"]["runs"][-1]["seed_index"]
+        f1 = ob.outbreaks(store, dict(q, scenario="SOT", seed=str(si)))
+        ob.outbreaks(store, dict(q, scenario="SOT", seed=str(si)))
+        f3 = ob.outbreaks(store, dict(q, scenario="SOT"))
+        check(len(calls) == n0 + 2, "scenario and seed are in the key: two new keys, the repeat read from disk")
+        check(f1["tests"] is None and f1["notes"]["tests"] and list(f1["scenarios"]) == ["SOT"]
+              and [r["seed_index"] for r in f1["scenarios"]["SOT"]["runs"]] == [si]
+              and f1["scenarios"]["SOT"]["runs"] == [r for r in r2["scenarios"]["SOT"]["runs"] if r["seed_index"] == si]
+              and f3["scenarios"]["SOT"]["runs"] == r2["scenarios"]["SOT"]["runs"],
+              f"filtered: tests null ({f1['notes']['tests']!r}), records as unfiltered")
+        for bad_q in (dict(q, seed="1"), dict(q, scenario="nope"), dict(q, scenario="SOT", seed="50")):
+            try:
+                ob.outbreaks(store, bad_q)
+                check(False, f"{bad_q} should raise")
+            except ValueError as e:
+                check(True, f"refused: {e}")
+        print("    a dropped:", json.dumps(next((d for s in r2["scenarios"].values() for r in s["runs"]
+                                                for d in r["dropped"]), None)))
+        print("    a would_be:", json.dumps(next(c for r in r2["scenarios"]["control"]["runs"] for c in r["clades"]
+                                                 if c["would_be"])))
     finally:
         ob._panel = real
+    re = explore.explore_panel
+    seen = []
+    explore.explore_panel = lambda s, q: seen.append(q) or dict(scenarios={})
+    try:
+        ob._panel(store, dict(k="7", scenario="SOT", seed="1"))
+    finally:
+        explore.explore_panel = re
+    check(seen == [dict(k="7")], "explore_panel is asked without scenario and seed")
 
     print("\nkeys:")
     after = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
@@ -413,6 +601,9 @@ def main():
         inp = load(PINNED, "explore_panel_input")["scenarios"]
         run_set(PINNED, "pinned")
         a10(PINNED)
+        made_up()
+        panel_order()
+        filtered(inp)
         memo_and_keys(top, inp)
         if a.full:
             m, n = run_set(a.full, "full")

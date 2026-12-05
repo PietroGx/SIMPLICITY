@@ -24,6 +24,7 @@ import fig1_readoff                                               # noqa: E402
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "7e9c3bb"   # v2.6.35, before step 5
 RE_KEYED = {"p2"}
+PREV_COMMIT = "411dec3"   # v2.6.38, before across_size's ref and outbreaks' v2.6.39 fields
 ok = fail = 0
 
 
@@ -175,7 +176,17 @@ def a17(top):
     check(mt == n, f"what is left table: {mt}/{n} cases, cells as the page prints them")
     r = ans["no m_T = 0 build"]
     check(r["ref_m"] == 0.001 and ans["every value"]["ref_m"] == 0, f"ref_m: {r['ref_m']} without an m_T = 0 build, else 0")
-    check(r["scenarios"]["HIV_high"] == dict(survival=[], left=[]), "unbuilt HIV_high: empty lists")
+    check(r["scenarios"]["HIV_high"] == dict(survival=[], left=[], ref=None), "unbuilt HIV_high: empty lists, ref null")
+    nr = 0
+    for name, x in ans.items():
+        for sc, d in x["scenarios"].items():
+            med = j["inputs"][name]["scenarios"][sc]["median"]
+            nr += (d["ref"] is None) if not med else (
+                d["ref"] == dict(m=x["ref_m"], clades=med[0]["clades"]) and med[0]["m"] == x["ref_m"]
+                and all(close(l["kept_pct"], 100 * l["clades"] / max(d["ref"]["clades"], 1)) for l in d["left"]))
+    nt = sum(len(x["scenarios"]) for x in ans.values())
+    check(nr == nt, f"ref = {{m: ref_m, clades at ref_m}} and kept_pct = 100*clades/max(ref.clades, 1): {nr}/{nt}")
+    print("    example ref:", json.dumps(r["scenarios"]["control"]["ref"]))
     print("    example left row:", json.dumps(r["scenarios"]["control"]["left"][-1]))
     print("    example survival bin:", json.dumps(r["scenarios"]["control"]["survival"][-1]["bins"][1]))
     print("  memo:")
@@ -220,7 +231,8 @@ def p2(top):
 
 
 def base_module(top, path, name):
-    src = subprocess.run(["git", "-C", ROOT, "show", f"{BASE_COMMIT}:{path}"], capture_output=True, text=True)
+    commit = PREV_COMMIT if name.endswith("_prev") else BASE_COMMIT
+    src = subprocess.run(["git", "-C", ROOT, "show", f"{commit}:{path}"], capture_output=True, text=True)
     if src.returncode:
         return None
     f = os.path.join(top, f"{name}.py")
@@ -249,6 +261,20 @@ def keys(top):
     ek = lambda m: {"panel": ch.names_hash(vars(m), ob._panel_deps()),
                     "meta": ch.names_hash(vars(m), ("_run_meta_build", "_hosts_of"))}
     check(ek(be) == ek(explore), f"explore's panel and meta hashes as at {BASE_COMMIT}: {ek(explore)}")
+    import clades
+    pp = base_module(top, "figures_data_processing/panels.py", "test_step5_panels_prev")
+    pe = base_module(top, "figures_data_processing/explore.py", "test_step5_explore_prev")
+    po = base_module(top, "figures_data_processing/outbreaks.py", "test_step5_outbreaks_prev")
+    pc = base_module(top, "figures_data_processing/clades.py", "test_step5_clades_prev")
+    if None in (pp, pe, po, pc):
+        check(False, f"git show {PREV_COMMIT} failed")
+        return
+    prev = {t: pp.scoped_hash(t) for t in pp.MEMO_DEPS}
+    check({t for t in prev if prev[t] != now[t]} == {"across_size"} and set(prev) == set(now),
+          f"since {PREV_COMMIT} only across_size re-keys: {prev['across_size']} -> {now['across_size']}")
+    check(ek(pe) == ek(explore), f"explore's hashes as at {PREV_COMMIT}")
+    check(po.own_hash() != ob.own_hash(), f"outbreaks.own_hash re-keys: {po.own_hash()} -> {ob.own_hash()}")
+    check(pc.own_hash() == clades.own_hash(), f"clades.own_hash as at {PREV_COMMIT}: {clades.own_hash()}")
 
 
 def main():

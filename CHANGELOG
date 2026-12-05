@@ -5,6 +5,47 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.39 — 2026-12-05 — pietro gerletti
+
+### outbreaks.py and across_size: fields the studio page still computed itself
+
+Additive: every existing field, and its equality with test_reference_page/,
+is unchanged.
+
+- Clade records: `h_end` (outbreak_of's, = tem + hidden; null without an
+  outbreak) and `would_be` (a clade without an outbreak: the episode the same
+  pick takes among all its episodes with F ignored, null without episodes or
+  with an outbreak; its top against F is how close it came).
+- Runs: `seed_index` (position in explore_panel's runs, which come in
+  explore._seed_names order, burn-in-skipped runs included), `gate_day`,
+  `dropped` (clades the "start" gate drops: name, nlong, ndef, group, tem,
+  a_day, start, reason "start_on_or_before_gate"; still in no count) and
+  `medians` (hidden, hidden_intra, hidden_between, time_to_peak, rise, launch:
+  the usual median over the run's outbreaks' non-null values, null when none).
+- summary (outbreaks() and every grid cell): `by_group`, per group
+  (founding, standard, mostly_std, mostly_long, only_long) {outbreaks,
+  cryptic}: {mean, n}, the mean over kept runs of each run's count in that
+  group, zeros included; the groups' means sum to the scenario's.
+- tests pairs: `diff` (mean(a) - mean(b), the summaries' means) and `verdict`
+  (tab_sweep.js swVerdict on p_holm_all: null, ns at >= 0.05, else hi/lo/eq).
+- rules: `group_rule` (group_of in words) and `alpha` 0.05; outbreaks() gains
+  `notes`.
+- outbreaks(store, q): optional `scenario`, and `seed` (a seed_index) with it,
+  restrict the runs; both in the memo key, explore_panel asked without them;
+  `tests` is null then (notes.tests says so).
+- panels.across_size: per scenario `ref: {m: ref_m, clades}` (null when
+  unbuilt), kept_pct's denominator. Only across_size re-keys; every other
+  panels.scoped_hash, explore's hashes, clades.own_hash and compute.code_hash
+  are as at v2.6.38. outbreaks.own_hash changes.
+- Tests: test_outbreaks.py checks the new fields on every pinned case and grid
+  cell (by_group 1254/1254 cells, verdict, h_end against the page's hEnd,
+  dropped against A8's), A13 swVerdict 24/24, made-up cases for every field,
+  the filter (60/60 runs equal unfiltered) and the run order; `--full` 1254/1254.
+  test_step5.py: ref 10/10 and the keys since v2.6.38. test_clades.py's key
+  check allows the across_size and outbreaks re-key.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.38 — 2026-12-05 — pietro gerletti
 
 ### clades.py: flags for the two known differences from the clade builds

@@ -32,6 +32,19 @@ BRK_F = [round(i * 0.05, 2) for i in range(19)]
 BRK_H = [0, 7, 15, 30, 45, 60, 90, 120, 180, 270, 365]
 PICKS = ("first", "largest")
 DEFAULTS = dict(F=0.05, H=60, pick="first")          # the studio's settings.js
+GROUPS = ("founding", "standard", "mostly_std", "mostly_long", "only_long")
+GROUP_RULE = "ndef <= 0 founding; nlong <= 0 standard; nlong >= ndef only_long; 2*nlong > ndef mostly_long; else mostly_std"
+MEDIANS = ("hidden", "hidden_intra", "hidden_between", "time_to_peak", "rise", "launch")
+ALPHA = 0.05                                          # tab_sweep.js swVerdict
+NOTES = dict(
+    would_be="a clade without an outbreak: the episode the same pick takes among all its episodes with F "
+             "ignored, [a_day, top, amp, days, pre, b_day]; top against F shows how close it came",
+    dropped="clades whose outbreak starts on or before gate_day under the start gate: in no count",
+    medians="per run, the median over its outbreaks of each field's non-null values; null when none",
+    by_group="per group, the mean over kept runs of each run's outbreaks (cryptic outbreaks) in clades of "
+             "that group, zeros included; the groups' means sum to the scenario's",
+    seed_index="the run's position in explore_panel's runs (explore._seed_names order), skipped runs included",
+    verdict="per pair: null without p_holm_all, ns when p_holm_all >= alpha, else hi/lo/eq by mean(a) vs mean(b)")
 
 
 def _num(v):
@@ -49,6 +62,11 @@ def pick_episode(eps, F, pick):
             if best is None or e[1] > eps[best][1]:
                 best = i
     return best
+
+
+def would_be(eps, pick):
+    i = pick_episode(eps, -math.inf, pick)
+    return None if i is None else eps[i]
 
 
 def gate_day(burnin, gate, phi):
@@ -80,7 +98,7 @@ def group_of(nlong, ndef):
 
 
 _NO = dict.fromkeys(("episode", "start", "clamped", "peak", "rise", "launch", "peak_day", "hidden",
-                     "hidden_intra", "hidden_between", "time_to_peak", "cryptic"))
+                     "h_end", "hidden_intra", "hidden_between", "time_to_peak", "cryptic"))
 
 
 def clade_record(row, end, F, H, pick, gate):
@@ -93,29 +111,52 @@ def clade_record(row, end, F, H, pick, gate):
     b = outbreak_of(eps, tem, F, H, pick, gate, t_cross)
     if b is None:
         return dict(rec, outbreak=False, **_NO,
-                    t_censored=max(0, end - tem) if _num(end) and _num(tem) else None)
+                    t_censored=max(0, end - tem) if _num(end) and _num(tem) else None,
+                    would_be=would_be(eps, pick))
     pk = b["peak_day"]
     return dict(rec, outbreak=True, episode=eps[b["i"]], start=b["start"], clamped=b["clamped"],
                 peak=b["peak"], rise=b["rise"], launch=b["launch"], peak_day=pk, hidden=b["hidden"],
+                h_end=b["h_end"],
                 hidden_intra=(min(t_tx, t_cross if _num(t_cross) else math.inf) - t_em
                               if _num(t_em) and _num(t_tx) else None),
                 hidden_between=max(0, t_cross - t_tx) if _num(t_tx) and _num(t_cross) else None,
                 time_to_peak=pk - t_tx if _num(t_tx) and _num(pk) else None,
-                cryptic=b["cryptic"], t_censored=None)
+                cryptic=b["cryptic"], t_censored=None, would_be=None)
 
 
-def scenario_runs(sc, F, H, pick, burnin, gate):
-    """(kept runs, skipped): with the burn-in on a run without phi is skipped."""
+def dropped_record(row, F, pick):
+    nlong, ndef, tem, eps, name = row[:5]
+    a = eps[pick_episode(eps, F, pick)][0]
+    return dict(name=name, nlong=nlong, ndef=ndef, group=group_of(nlong, ndef), tem=tem, a_day=a,
+                start=max(a, tem), reason="start_on_or_before_gate")
+
+
+def _median(v):
+    s, n = sorted(v), len(v)
+    return (s[n >> 1] if n % 2 else (s[(n >> 1) - 1] + s[n >> 1]) / 2) if n else None
+
+
+def run_medians(cl):
+    return {f: _median([c[f] for c in cl if c["outbreak"] and _num(c[f])]) for f in MEDIANS}
+
+
+def scenario_runs(sc, F, H, pick, burnin, gate, seed=None):
+    """(kept runs, skipped): with the burn-in on a run without phi is skipped.
+    seed: only the run at that seed_index."""
     runs, skipped = [], 0
-    for r in sc.get("runs", []):
+    for si, r in enumerate(sc.get("runs", [])):
+        if seed is not None and si != seed:
+            continue
         if burnin and r.get("phi") is None:
             skipped += 1
             continue
         g = gate_day(burnin, gate, r.get("phi"))
-        cl = [c for c in (clade_record(row, r.get("end"), F, H, pick, g) for row in r["clades"])
-              if c is not None]
-        runs.append(dict(seed=r["seed"], n_outbreaks=sum(c["outbreak"] for c in cl),
-                         n_cryptic=sum(bool(c["cryptic"]) for c in cl), clades=cl))
+        recs = [(row, clade_record(row, r.get("end"), F, H, pick, g)) for row in r["clades"]]
+        cl = [c for _, c in recs if c is not None]
+        runs.append(dict(seed=r["seed"], seed_index=si, n_outbreaks=sum(c["outbreak"] for c in cl),
+                         n_cryptic=sum(bool(c["cryptic"]) for c in cl), clades=cl, gate_day=g,
+                         dropped=[dropped_record(row, F, pick) for row, c in recs if c is None],
+                         medians=run_medians(cl)))
     return runs, skipped
 
 
@@ -124,15 +165,25 @@ def _stats(v):
     n = len(v)
     m = sum(v) / n if n else None
     sd = math.sqrt(sum((x - m) ** 2 for x in v) / (n - 1)) if n >= 2 else None
-    s = sorted(v)
-    med = (s[n >> 1] if n % 2 else (s[(n >> 1) - 1] + s[n >> 1]) / 2) if n else None
-    return dict(mean=b["mean"], sd=sd, median=med, lo=b["lo"], hi=b["hi"], n=b["n"])
+    return dict(mean=b["mean"], sd=sd, median=_median(v), lo=b["lo"], hi=b["hi"], n=b["n"])
 
 
 def summarise(counts, cryptic):
     to, tc = sum(counts), sum(cryptic)
     return dict(outbreaks=_stats(counts), cryptic=_stats(cryptic), outbreaks_total=to,
                 cryptic_total=tc, cryptic_share=tc / to if to else None)
+
+
+def by_group(per_run):
+    """per_run: per kept run, [(group, cryptic), ...] for each outbreak. Per
+    group the mean over runs of the run's outbreaks (cryptic) in that group."""
+    n, out = len(per_run), {}
+    for g in GROUPS:
+        o = [sum(x == g for x, _ in r) for r in per_run]
+        c = [sum(x == g and cr for x, cr in r) for r in per_run]
+        out[g] = dict(outbreaks=dict(mean=sum(o) / n if n else None, n=n),
+                      cryptic=dict(mean=sum(c) / n if n else None, n=n))
+    return out
 
 
 def _holm(pairs, idx):
@@ -152,10 +203,22 @@ def holm_control(pairs):
     return [h.get(k) for k in range(len(pairs))]
 
 
+def verdict(p, ma, mb):
+    """swVerdict: null without a numeric p; ns at p >= ALPHA; else the means'
+    order (NaN or missing means compare as neither, giving eq)."""
+    if not _num(p):
+        return None
+    if p >= ALPHA:
+        return "ns"
+    ma, mb = (math.nan if m is None else m for m in (ma, mb))
+    return "hi" if ma > mb else "lo" if ma < mb else "eq"
+
+
 def count_tests(groups):
     """The suite server's count_tests on {scenario: per-run vector}, plus the
     control-only Holm family: p_holm_all is its p_holm, p_holm_control the
-    page's pC."""
+    page's pC; diff, mean(a) - mean(b) as the summaries give them, and the
+    page's verdict on p_holm_all."""
     names = [n for n, v in groups.items() if isinstance(v, list) and len(v) >= 2]
     vals = {n: [float(x) for x in groups[n]] for n in names}
     out = dict(kruskal=None, pairs=[])
@@ -177,8 +240,10 @@ def count_tests(groups):
                 u, p = mannwhitneyu(vals[a], vals[b], alternative="two-sided")
             pairs.append(dict(a=a, b=b, U=float(u), p=float(p)))
     allh = _holm(pairs, range(len(pairs)))
+    mean = {n: float(np.asarray(vals[n], float).mean()) for n in names}
     for x, pa, pc in zip(pairs, (allh[k] for k in range(len(pairs))), holm_control(pairs)):
-        x.update(p_holm_all=pa, p_holm_control=pc)
+        x.update(p_holm_all=pa, p_holm_control=pc, diff=mean[x["a"]] - mean[x["b"]],
+                 verdict=verdict(pa, mean[x["a"]], mean[x["b"]]))
     out["pairs"] = pairs
     return out
 
@@ -188,14 +253,18 @@ def _order(scenarios):
            [s for s in scenarios if s not in panels.SCEN_ORDER]
 
 
-def outbreaks_of(scenarios, F, H, pick, burnin, gate):
-    """Every scenario's runs and summary, and the tests over scenarios with a kept run."""
+def outbreaks_of(scenarios, F, H, pick, burnin, gate, scenario=None, seed=None):
+    """Every scenario's runs and summary, and the tests over scenarios with a
+    kept run. scenario (and seed, a seed_index): only those runs, no tests."""
     sc_out = {}
-    for s in _order(scenarios):
-        runs, skipped = scenario_runs(scenarios[s], F, H, pick, burnin, gate)
-        sc_out[s] = dict(n_runs=len(runs), skipped=skipped, runs=runs,
-                         summary=summarise([r["n_outbreaks"] for r in runs],
-                                           [r["n_cryptic"] for r in runs]))
+    for s in ([scenario] if scenario is not None else _order(scenarios)):
+        runs, skipped = scenario_runs(scenarios[s], F, H, pick, burnin, gate, seed)
+        summ = summarise([r["n_outbreaks"] for r in runs], [r["n_cryptic"] for r in runs])
+        summ["by_group"] = by_group([[(c["group"], c["cryptic"]) for c in r["clades"] if c["outbreak"]]
+                                     for r in runs])
+        sc_out[s] = dict(n_runs=len(runs), skipped=skipped, runs=runs, summary=summ)
+    if scenario is not None:
+        return sc_out, None
     kept = [s for s in sc_out if sc_out[s]["n_runs"]]
     vec = lambda f: {s: [r[f] for r in sc_out[s]["runs"]] for s in kept}
     return sc_out, dict(outbreaks=count_tests(vec("n_outbreaks")), cryptic=count_tests(vec("n_cryptic")))
@@ -226,12 +295,14 @@ def grid_of(scenarios, burnin, gate):
             per, skipped = {}, {}
             for s in _order(scenarios):
                 runs, skipped[s] = scenario_runs(scenarios[s], F, 0, pick, burnin, gate)
-                per[s] = [[c["hidden"] for c in r["clades"] if c["outbreak"]] for r in runs]
+                per[s] = [[(c["hidden"], c["group"]) for c in r["clades"] if c["outbreak"]] for r in runs]
             for H in BRK_H:
                 sc_out, vo, vc = {}, {}, {}
                 for s, rs in per.items():
-                    co, cr = [len(h) for h in rs], [sum(x >= H for x in h) for h in rs]
-                    sc_out[s] = dict(counts=co, cryptic=cr, skipped=skipped[s], summary=summarise(co, cr))
+                    co, cr = [len(h) for h in rs], [sum(x >= H for x, _ in h) for h in rs]
+                    summ = summarise(co, cr)
+                    summ["by_group"] = by_group([[(g, x >= H) for x, g in h] for h in rs])
+                    sc_out[s] = dict(counts=co, cryptic=cr, skipped=skipped[s], summary=summ)
                     if rs:
                         vo[s], vc[s] = co, cr
                 cells[cell_key(F, H, pick, g)] = dict(
@@ -241,9 +312,10 @@ def grid_of(scenarios, burnin, gate):
 
 # ------------------------------------------------------------------ store entry points
 
-OWN_DEPS = ("_num", "pick_episode", "gate_day", "outbreak_of", "group_of", "clade_record",
-            "scenario_runs", "_stats", "summarise", "_holm", "holm_control", "count_tests",
-            "_order", "outbreaks_of", "gate_name", "cell_key", "grid_of", "_boot")
+OWN_DEPS = ("_num", "pick_episode", "would_be", "gate_day", "outbreak_of", "group_of", "clade_record",
+            "dropped_record", "_median", "run_medians", "scenario_runs", "_stats", "summarise", "by_group",
+            "_holm", "holm_control", "verdict", "count_tests", "_order", "outbreaks_of", "gate_name",
+            "cell_key", "grid_of", "_boot")
 
 
 def _panel_deps():
@@ -259,7 +331,8 @@ def _panel_deps():
 def own_hash():
     ns = dict(globals(), _boot=panels._boot)
     return ch.names_hash(ns, OWN_DEPS, extra=repr([BRK_F, BRK_H, PICKS, panels.NBOOT, panels.SEED,
-                                                   panels.SCEN_ORDER, scipy.__version__]))
+                                                   panels.SCEN_ORDER, scipy.__version__, GROUPS,
+                                                   GROUP_RULE, MEDIANS, ALPHA, NOTES]))
 
 
 def read_rules(q, grid=False):
@@ -272,6 +345,15 @@ def read_rules(q, grid=False):
         if not 0.0 <= F <= 1.0 or H < 0 or pick not in PICKS:
             raise ValueError(f"F={F} must be in 0..1, H={H} >= 0, pick one of {PICKS}")
         out.update(F=F, H=int(H) if H == int(H) else H, pick=pick)
+        sc, seed = q.get("scenario") or None, q.get("seed")
+        seed = None if seed in (None, "") else int(seed)
+        if seed is not None and sc is None:
+            raise ValueError("seed needs scenario")
+        if sc is not None and sc not in panels.SCEN_ORDER:
+            raise ValueError(f"scenario {sc!r} is not one of {panels.SCEN_ORDER}")
+        if seed is not None and not 0 <= seed < out["seeds"]:
+            raise ValueError(f"seed index {seed} outside 0..{out['seeds'] - 1}")
+        out.update(scenario=sc, seed=seed)
     return out
 
 
@@ -281,22 +363,31 @@ def _key_parts(r):
     The deps handed to _xmemo are explore_panel's and explore_panel itself, so
     the key also carries explore's detection code and compute's build hash
     exactly as explore_panel's own key does."""
-    panel = {k: v for k, v in r.items() if k not in ("mf", "seeds", "gate_name", "F", "H", "pick")}
-    return [panel, r["seeds"], own_hash()] + [r.get(k) for k in ("F", "H", "pick") if k in r]
+    panel = {k: v for k, v in r.items()
+             if k not in ("mf", "seeds", "gate_name", "F", "H", "pick", "scenario", "seed")}
+    return [panel, r["seeds"], own_hash()] + [r.get(k) for k in ("F", "H", "pick") if k in r] + \
+        [r.get(k) for k in ("scenario", "seed") if r.get(k) is not None]
 
 
 def _panel(store, q):
-    return explore.explore_panel(store, q)["scenarios"]
+    return explore.explore_panel(store, {k: v for k, v in q.items() if k not in ("scenario", "seed")})["scenarios"]
+
+
+def _rules_out(r):
+    return dict(r, group_rule=GROUP_RULE, alpha=ALPHA)
 
 
 def outbreaks(store, q):
     """Figure 5's outbreaks under F, H and pick (`F`/`brkF`, `H`/`brkH`,
-    `pick`) on explore_panel's answer for the rest of `q`."""
+    `pick`) on explore_panel's answer for the rest of `q`. `scenario`, and
+    `seed` (a seed_index) with it, restrict the runs; then tests is null."""
     r = read_rules(q)
 
     def build():
-        sc, tests = outbreaks_of(_panel(store, q), r["F"], r["H"], r["pick"], r["burnin"], r["gate"])
-        return dict(kind="outbreaks", rules=r, scenarios=sc, tests=tests)
+        sc, tests = outbreaks_of(_panel(store, q), r["F"], r["H"], r["pick"], r["burnin"], r["gate"],
+                                 r["scenario"], r["seed"])
+        notes = dict(NOTES, **({"tests": "null: only one scenario is returned"} if tests is None else {}))
+        return dict(kind="outbreaks", rules=_rules_out(r), scenarios=sc, tests=tests, notes=notes)
     return explore._xmemo(store, "outbreaks", _key_parts(r), _panel_deps() + ("explore_panel",), build)
 
 
@@ -309,6 +400,6 @@ def outbreak_grid(store, q):
     r = read_rules(q, grid=True)
 
     def build():
-        return dict(kind="outbreak_grid", rules=r, F=BRK_F, H=BRK_H, picks=list(PICKS),
+        return dict(kind="outbreak_grid", rules=_rules_out(r), F=BRK_F, H=BRK_H, picks=list(PICKS),
                     gate=r["gate_name"], cells=grid_of(_panel(store, q), r["burnin"], r["gate"]))
     return explore._xmemo(store, "outbreak_grid", _key_parts(r), _panel_deps() + ("explore_panel",), build)

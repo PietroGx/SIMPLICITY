@@ -29,6 +29,7 @@ import check_run_clades as crc                                    # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "2aa96b9"   # v2.6.36, before clades.py
+RE_KEYED_2639 = {"across_size"}   # v2.6.39: across_size's ref, outbreaks' new fields (test_step5.py)
 INFO = {"nl": "nl", "ns": "ns", "p": "p", "vote": "vote", "root": "root_host", "size": "size",
         "hosts": "hosts", "isRoot": "is_root", "ndef": "ndef"}
 ok = fail = 0
@@ -327,7 +328,9 @@ def keys(top):
     diff = subprocess.run(["git", "-C", ROOT, "diff", "--name-only", BASE_COMMIT, "--", "."],
                           capture_output=True, text=True).stdout.split()
     allowed = {"CHANGELOG", "setup.py", "figures_data_processing/clades.py",
-               "figures_data_processing/check_run_clades.py", "figures_data_processing/test_clades.py"}
+               "figures_data_processing/check_run_clades.py", "figures_data_processing/test_clades.py",
+               "figures_data_processing/outbreaks.py", "figures_data_processing/panels.py",
+               "figures_data_processing/test_outbreaks.py", "figures_data_processing/test_step5.py"}
     check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
     bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
     be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")
@@ -336,11 +339,13 @@ def keys(top):
         check(False, f"git show {BASE_COMMIT} failed")
         return
     now = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
-    check({t: bp.scoped_hash(t) for t in bp.MEMO_DEPS} == now, f"every panels.scoped_hash as at {BASE_COMMIT}")
+    base = {t: bp.scoped_hash(t) for t in bp.MEMO_DEPS}
+    check(set(base) == set(now) and {t for t in base if base[t] != now[t]} == RE_KEYED_2639,
+          f"every panels.scoped_hash as at {BASE_COMMIT} but {sorted(RE_KEYED_2639)}")
     ek = lambda m: {"panel": ch.names_hash(vars(m), ob._panel_deps()),
                     "meta": ch.names_hash(vars(m), ("_run_meta_build", "_hosts_of"))}
     check(ek(be) == ek(explore), f"explore's panel and meta hashes as at {BASE_COMMIT}: {ek(explore)}")
-    check(bo.own_hash() == ob.own_hash(), f"outbreaks.own_hash as at {BASE_COMMIT}: {ob.own_hash()}")
+    check(bo.own_hash() != ob.own_hash(), f"outbreaks.own_hash re-keyed in v2.6.39: {ob.own_hash()}")
     check(compute.code_hash() == ch.published("build", ch.files_hash(
         [os.path.join(HERE, "compute.py"), compute.cl.__file__, compute.cp.__file__])),
         f"compute.code_hash {compute.code_hash()}")
