@@ -5,6 +5,44 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.40 — 2026-12-05 — pietro gerletti
+
+### clades.py: run_clades without series, and scenario_clades
+
+The studio's Clustering overview and S1-S5 need each run's clade membership,
+not the clade frequency series. Additive: every existing field and key is as
+at v2.6.39.
+
+- `run_clades(store, q)`: `series` "0"/"false" (any case) drops `series` from
+  the answer, after the memo; the memo key and entry are unchanged, so one
+  entry serves both.
+- `scenario_clades(store, q)` (new), q: scenario, k, mt, seeds. Answer
+  {kind: "scenario_clades", scenario, k, mt, floor_rule, runs, origin_rules,
+  notes}; each run is its run_clades answer without series and without the
+  fields given once at the top: seed_index, seed, n_lineages, n_base, floor,
+  lineage_clade, clades, n_clades, singletons, singleton_pct,
+  n_never_sampled, n_name_tie. Runs in /api/runs order (seed_index is that
+  position, as in clade_counts). Built from run_clades' per-run memo, one full
+  run answer in memory at a time; no memo of its own.
+- `seeds` (pick_seeds): comma-separated items, each a seed index (3), an
+  inclusive index range (0-9) or a seed name (seed_0003); empty or absent:
+  every run. Returned ascending, each once. An index outside the scenario's
+  runs, a reversed range or an unknown name raises ValueError.
+- The server route for scenario_clades lives in SIMPLICITY-suite.
+- test_clades.py: series=0 equals the full answer minus series (20 run x
+  (k, m_T) cases, 5 spellings, cold and from the memo); scenario_clades' runs
+  equal run_clades' per run; seeds by indices, ranges and names, and 9
+  errors; order and counts equal clade_counts'; run_clades' memo key (store,
+  tag, parts, deps) and clades.own_hash identical to 3278f4d's.
+
+Real store impact_long_shedders_20261127-1353, HIV_high seeds 0-9, under
+MemoryMax=2G: k = 5, m_T = 0: 2.9 s cold, 0.5 s from the memo, 19.3 MB
+(53,733 clades; the 10 full answers are 53.7 MB), peak RSS 236 MB. k = 7,
+m_T = 1%: 1.4 s cold, 0.2 s from the memo, 1.6 MB (full: 1.8 MB), peak RSS
+177 MB. clades.own_hash unchanged (669d082179e1); no key moved.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.39 — 2026-12-05 — pietro gerletti
 
 ### outbreaks.py and across_size: fields the studio page still computed itself

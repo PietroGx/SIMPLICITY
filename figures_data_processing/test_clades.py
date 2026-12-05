@@ -4,7 +4,9 @@ k x m_T; every case must match exactly (series bit for bit in float32). Then
 base64 round trips, the memo (second call from disk, a re-exported run
 re-keys, clade_counts in /api/runs order), check_run_clades.py on a made-up
 store with one deliberately inconsistent build, and the existing memo keys
-(unchanged since BASE_COMMIT). Works in a throwaway directory, never on Data/.
+(unchanged since BASE_COMMIT); series=0, scenario_clades and its seeds, and
+run_clades' memo key (unchanged since KEY_COMMIT). Works in a throwaway
+directory, never on Data/.
 
     python figures_data_processing/test_clades.py [--dir DIR] [--keep-store DIR]
 
@@ -29,6 +31,7 @@ import check_run_clades as crc                                    # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "2aa96b9"   # v2.6.36, before clades.py
+KEY_COMMIT = "3278f4d"    # v2.6.39, before series=0 and scenario_clades
 RE_KEYED_2639 = {"across_size"}   # v2.6.39: across_size's ref, outbreaks' new fields (test_step5.py)
 INFO = {"nl": "nl", "ns": "ns", "p": "p", "vote": "vote", "root": "root_host", "size": "size",
         "hosts": "hosts", "isRoot": "is_root", "ndef": "ndef"}
@@ -284,6 +287,114 @@ def memo_and_counts(top, store):
     shutil.rmtree(memo)
 
 
+def no_series(top, store):
+    print("series=0 and scenario_clades (made-up store):")
+    memo = os.path.join(top, "test_clades_memo_series")
+    real, calls = clades.answer, []
+    clades.answer = lambda *a: calls.append(1) or real(*a)
+    try:
+        for sc in ("SOT", "control"):
+            for i in range(5):
+                for k, mt in ((5, 0.0), (7, 0.01)):
+                    q = dict(scenario=sc, seed=i, k=k, mt=mt)
+                    n = len(calls)
+                    first = clades.run_clades(store, dict(q, series="0"), memo=memo)
+                    full = clades.run_clades(store, q, memo=memo)
+                    want = {x: v for x, v in full.items() if x != "series"}
+                    check(len(calls) == n + 1 and "series" in full and first == want,
+                          f"{sc} {i} k={k} mt={mt}: series=0 first, then the full answer from the same memo entry", quiet=True)
+                    for flag_ in ("0", "false", "False", " FALSE ", 0):
+                        cold = clades.run_clades(store, dict(q, series=flag_), memo=os.path.join(memo, f"c{flag_!r}"))
+                        warm = clades.run_clades(store, dict(q, series=flag_), memo=memo)
+                        check("series" not in cold and cold == warm == want,
+                              f"{sc} {i} k={k} mt={mt} series={flag_!r}: the full answer minus series", quiet=True)
+                    check("series" in clades.run_clades(store, dict(q, series="1"), memo=memo)
+                          and "series" in clades.run_clades(store, dict(q, series="true"), memo=memo),
+                          f"{sc} {i}: series=1/true keeps series", quiet=True)
+        check(len(calls) == 20 * 6, f"one memo entry serves both: {len(calls)} computations for 20 cases "
+              "(1 shared + 5 cold spellings each)")
+        check(True, "20 run x (k, m_T) cases x series '0'/'false'/'False'/' FALSE '/0: the full answer minus series, "
+              "cold and from the memo; '1'/'true' keep it")
+        top_keys = {"kind", "scenario", "k", "mt", "floor_rule", "runs", "origin_rules", "notes"}
+        run_keys = {"seed_index", "seed", "n_lineages", "n_base", "floor", "lineage_clade", "clades", "n_clades",
+                    "singletons", "singleton_pct", "n_never_sampled", "n_name_tie"}
+        for sc in ("SOT", "control"):
+            for k, mt in ((5, 0.0), (7, 0.01), (10, 0.1)):
+                q = dict(scenario=sc, k=k, mt=mt)
+                n = len(calls)
+                a = clades.scenario_clades(store, q, memo=memo)
+                per = [clades.run_clades(store, dict(q, seed=i), memo=memo) for i in range(len(a["runs"]))]
+                check(set(a) == top_keys and a["kind"] == "scenario_clades" and (a["scenario"], a["k"], a["mt"]) == (sc, k, mt)
+                      and a["floor_rule"] == clades.FLOOR_RULE and "m_T" in a["floor_rule"]
+                      and all(set(r) == run_keys for r in a["runs"])
+                      and all(r == {x: v for x, v in p_.items() if x not in clades._TOP} for r, p_ in zip(a["runs"], per))
+                      and all((p_["scenario"], p_["k"], p_["mt"], p_["origin_rules"], p_["notes"])
+                              == (sc, k, mt, a["origin_rules"], a["notes"]) for p_ in per),
+                      f"{sc} k={k} mt={mt}: scenario_clades' {len(a['runs'])} runs equal run_clades' minus series and the top fields")
+                cc = clades.clade_counts(store, q, memo=memo)
+                order = [r["seed"] for r in panels.run_index(store)["scenarios"][sc]]
+                check([(r["seed_index"], r["seed"]) for r in a["runs"]] == [(r["seed_index"], r["seed"]) for r in cc["runs"]]
+                      == list(enumerate(order))
+                      and all(r[x] == c[x] for r, c in zip(a["runs"], cc["runs"]) for x in c),
+                      f"{sc} k={k} mt={mt}: order and counts equal clade_counts'", quiet=True)
+        check(True, "scenario_clades' order (seed_index, seed) and counts equal clade_counts' and /api/runs, 6 cases")
+        n = len(calls)
+        before = len(os.listdir(os.path.join(memo, "cache", "_explore")))
+        clades.scenario_clades(store, dict(scenario="SOT", k=5, mt=0.0), memo=memo)
+        check(len(calls) == n and len(os.listdir(os.path.join(memo, "cache", "_explore"))) == before,
+              "scenario_clades from run_clades' memo: no computation, no new memo file")
+        fresh = os.path.join(top, "test_clades_memo_scen")
+        clades.scenario_clades(store, dict(scenario="SOT", k=5, mt=0.0, seeds="1,3"), memo=fresh)
+        fl = sorted(os.listdir(os.path.join(fresh, "cache", "_explore")))
+        check(len(fl) == 2 and all(f.startswith(clades.TAG + "_") for f in fl),
+              f"a cold scenario_clades writes only run_clades' per-run memo: {fl}")
+    finally:
+        clades.answer = real
+    runs = panels.run_index(store)["scenarios"]["SOT"]
+    names = [r["seed"] for r in runs]
+    sel = lambda s: [r["seed_index"] for r in clades.scenario_clades(store, dict(scenario="SOT", k=7, mt=0.01, seeds=s),
+                                                                    memo=memo)["runs"]]
+    for s, want in ((None, [0, 1, 2, 3, 4]), ("", [0, 1, 2, 3, 4]), ("3", [3]), ("3,1", [1, 3]), ("0-2", [0, 1, 2]),
+                    ("4, 1-2,1", [1, 2, 4]), (names[2], [2]), (f"{names[4]},0", [0, 4]), (f"1-1,{names[1]}", [1]),
+                    ("0-4", [0, 1, 2, 3, 4])):
+        check(sel(s) == want, f"seeds={s!r}: {want}")
+    check(clades.pick_seeds(None, runs) == list(range(5)), "pick_seeds(None): every run")
+    for s in ("5", "-1", "3-1", "0-5", "seed_9999", "made-up", "1,x", "1.5", "a-b"):
+        try:
+            clades.scenario_clades(store, dict(scenario="SOT", k=7, mt=0.01, seeds=s), memo=memo)
+            check(False, f"seeds={s!r} raises ValueError")
+        except ValueError as e:
+            check(True, f"seeds={s!r} raises ValueError: {e}")
+    shutil.rmtree(memo)
+
+
+def memo_key(top):
+    print(f"run_clades' memo key as at {KEY_COMMIT}:")
+    src = subprocess.run(["git", "-C", ROOT, "show", f"{KEY_COMMIT}:figures_data_processing/clades.py"],
+                         capture_output=True, text=True)
+    if src.returncode:
+        check(False, f"git show {KEY_COMMIT} failed")
+        return
+    f = os.path.join(top, "test_clades_clades_base.py")
+    open(f, "w").write(src.stdout)
+    spec = importlib.util.spec_from_file_location("test_clades_clades_base", f)
+    bc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bc)
+    check(bc.own_hash() == clades.own_hash(), f"clades.own_hash unchanged: {clades.own_hash()}")
+    store = os.path.join(top, "test_clades_store")
+    seen, real = [], explore._xmemo
+    explore._xmemo = lambda st, tag, parts, deps, build: seen.append(json.dumps([st, tag, parts, deps])) or {}
+    try:
+        for q in (dict(scenario="SOT", seed=1, k=7, mt=0.01), dict(scenario="control", seed=0, k=5, mt=0.0)):
+            for m in (bc, clades):
+                m.run_clades(store, q, memo="m")
+            clades.run_clades(store, dict(q, series="0"), memo="m")
+    finally:
+        explore._xmemo = real
+    check(len(seen) == 6 and len(set(seen[:3])) == 1 and len(set(seen[3:])) == 1,
+          "the key _xmemo gets (store, tag, parts, deps) is the same at 3278f4d, now, and now with series=0")
+
+
 def checker(store):
     print("check_run_clades.py (made-up store, one build run tampered):")
     rep = crc.check(store, [5, 7, 10], [0.0, 0.01, 0.05, 0.1], os.path.join(os.path.dirname(store), "test_crc_memo"))
@@ -377,6 +488,8 @@ def main():
             print(f"  made-up store kept at {dst}")
         checker(store)
         memo_and_counts(top, store)
+        no_series(top, store)
+        memo_key(top)
     finally:
         shutil.rmtree(top)
     print(f"\n{ok} ok, {fail} failed")

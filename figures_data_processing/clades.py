@@ -11,10 +11,11 @@ starts at m_T = 0. Rule B's support term is hereditary down the tree, so the
 starts kept at m_T are exactly those whose subtree carries >= m_T of the
 run's transmissions; a refused start folds into its parent clade.
 
-    run_clades     one run at (k, m_T): membership, clades, labels, series
-    clade_counts   every run of a scenario at (k, m_T): counts only
+    run_clades       one run at (k, m_T): membership, clades, labels, series
+    clade_counts     every run of a scenario at (k, m_T): counts only
+    scenario_clades  chosen runs of a scenario at (k, m_T): run_clades without series
 
-Both memoised through explore._xmemo, keyed on the request, this module's
+run_clades and clade_counts are memoised through explore._xmemo, keyed on the request, this module's
 code (own_hash) and the run files' content.
 """
 import base64
@@ -312,7 +313,8 @@ def _run_path(store, scen, seed):
 
 
 def run_clades(store, q, memo=None):
-    """One simulation's clades at (k, mt); q: scenario, seed (index), k, mt.
+    """One simulation's clades at (k, mt); q: scenario, seed (index), k, mt,
+    series ("0"/"false": the answer without `series`; the memo holds it either way).
     `memo`: the store the memo is written under, `store` by default."""
     k, mt = _read(q)
     scen = q.get("scenario") or panels.SCEN_ORDER[0]
@@ -320,8 +322,58 @@ def run_clades(store, q, memo=None):
     runs = panels.run_index(store)["scenarios"].get(scen) or []
     seed = runs[i]["seed"] if 0 <= i < len(runs) else None
     fid = _file_id(_run_path(store, scen, seed)) if seed else None
-    return explore._xmemo(memo or store, TAG, [scen, i, seed, k, mt, fid, own_hash()], (),
-                          lambda: answer(panels.run_file(store, q), k, mt))
+    a = explore._xmemo(memo or store, TAG, [scen, i, seed, k, mt, fid, own_hash()], (),
+                       lambda: answer(panels.run_file(store, q), k, mt))
+    if str(q.get("series", "1")).strip().lower() in ("0", "false"):
+        a.pop("series", None)
+    return a
+
+
+FLOOR_RULE = ("a clade start is kept when m_T = 0, at the tree root, or when its subtree "
+              "carries at least m_T of the simulation's transmissions (stx >= min_tx, "
+              "min_tx = m_T x total_tx, inclusive); a refused start folds into its parent "
+              "clade. Each run's floor gives its own total_tx and min_tx")
+_TOP = ("kind", "scenario", "k", "mt", "origin_rules", "notes", "series")
+
+
+def pick_seeds(seeds, runs):
+    """`seeds`: comma-separated items, each a seed index (3), an inclusive index
+    range (0-9) or a seed name (seed_0003); empty or None: every run. Indices are
+    positions in /api/runs order. Returns the indices, ascending, each once."""
+    if seeds is None or not str(seeds).strip():
+        return list(range(len(runs)))
+    pos, out = {r["seed"]: i for i, r in enumerate(runs)}, set()
+    for it in (x.strip() for x in str(seeds).split(",")):
+        a, sep, b = it.partition("-")
+        if it.isdigit() or (sep and a.isdigit() and b.isdigit()):
+            lo, hi = int(a), int(b if sep else a)
+            if lo > hi or hi >= len(runs):
+                raise ValueError(f"seed {it!r} outside 0..{len(runs) - 1}")
+            out.update(range(lo, hi + 1))
+        elif it in pos:
+            out.add(pos[it])
+        else:
+            raise ValueError(f"unknown seed {it!r}: give an index 0..{len(runs) - 1}, a range a-b or a seed name")
+    return sorted(out)
+
+
+def scenario_clades(store, q, memo=None):
+    """Chosen runs of one scenario at (k, mt), in /api/runs order; q: scenario,
+    k, mt, seeds (pick_seeds). Each run: its run_clades answer without series
+    and without the fields given once at the top. Built from run_clades' memo,
+    one full run answer in memory at a time; no memo of its own."""
+    k, mt = _read(q)
+    scen = q.get("scenario") or panels.SCEN_ORDER[0]
+    runs = panels.run_index(store)["scenarios"].get(scen) or []
+    if not runs:
+        raise FileNotFoundError(f"no exported simulations for {scen}")
+    out = []
+    for i in pick_seeds(q.get("seeds"), runs):
+        a = run_clades(store, dict(scenario=scen, seed=i, k=k, mt=mt, series="0"), memo=memo)
+        out.append({x: v for x, v in a.items() if x not in _TOP})
+        del a
+    return dict(kind="scenario_clades", scenario=scen, k=k, mt=mt, floor_rule=FLOOR_RULE, runs=out,
+                origin_rules=dict(ORIGIN_RULES), notes=dict(NOTES))
 
 
 def clade_counts(store, q, memo=None):
