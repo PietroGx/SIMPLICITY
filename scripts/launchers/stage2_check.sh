@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # ============================================================================
-# smoke_stage2.sh -- stage 2 of the smoke test (GLOSSARY.md), and its verdict.
-# run_pipeline_and_grid.sh --smoke runs it inside the prepare job:
+# stage2_check.sh -- stage 2 of a run, and its verdict. run_pipeline_and_grid.sh
+# runs it inside the prepare job, production and --smoke alike:
 #
-#     smoke_stage2.sh STAMP LOG -- PREPARE_CMD...
+#     stage2_check.sh STAMP LOG -- PREPARE_CMD...
 #
 # Runs PREPARE_CMD (prepare.py --slurm), reads the job ids run_precompute.sh
 # prints (array, tx, explore, runs, warm, fig1_model, pack) and the stage-1
-# pack job (pack_job=N in LOG), and submits test_smoke_check_#STAMP after all
-# of them (afterany). That job runs `smoke_stage2.sh --check STAMP LOG IDS...`:
-# sacct state of every job and array task, one block appended to LOG, PASS
-# only if every one COMPLETED; exit 1 on FAIL.
+# pack job (pack_job=N in LOG), and submits check_#STAMP (test_smoke_check_#STAMP
+# under SIMPLICITY_SMOKE=1) after all of them (afterany). That job runs
+# `stage2_check.sh --check STAMP LOG IDS...`: sacct state of every job and
+# array task, "===== stage 2 summary #STAMP: PASS|FAIL =====" appended to LOG
+# (the pipeline log), PASS only if every one COMPLETED; exit 1 on FAIL.
 # ============================================================================
 set -o pipefail
 summary() {   # verdict lines... -> LOG and stdout
@@ -51,12 +52,13 @@ if [ -z "${IDS// /}" ]; then
     summary "===== stage 2 summary #$STAMP: FAIL =====" "  no job ids in prepare.py's output"
     exit 1
 fi
+PFX=""; [ "${SIMPLICITY_SMOKE:-}" != 1 ] || PFX="test_smoke_"
 Q="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"
 QOS=(); [ -z "$Q" ] || QOS=(--qos="$Q")
 DEP="afterany:$(echo $IDS | tr ' ' ':')"
-J=$(sbatch --parsable "${QOS[@]}" --job-name="test_smoke_check_#$STAMP" --dependency="$DEP" \
+J=$(sbatch --parsable "${QOS[@]}" --job-name="${PFX}check_#$STAMP" --dependency="$DEP" \
         --time=00:10:00 --mem=1G --cpus-per-task=1 --chdir="$PWD" --open-mode=append \
         --output="${LOG%.log}_check.out" \
-        --wrap="bash scripts/launchers/smoke_stage2.sh --check '$STAMP' '$LOG' $IDS") || {
+        --wrap="bash scripts/launchers/stage2_check.sh --check '$STAMP' '$LOG' $IDS") || {
     summary "===== stage 2 summary #$STAMP: FAIL =====" "  sbatch refused the check job"; exit 1; }
-echo "smoke check job ${J%%;*} after: $IDS"
+echo "stage 2 check job ${J%%;*} after: $IDS"

@@ -44,6 +44,9 @@ it invalidates output produced before it.
     the trap) and the prepare job is dropped.
   - [ ] a resume with `--stamp S` after a scancel mid-cal_1: completed
     repeats kept, the loops' decisions unchanged, no refusal.
+  - [ ] a resumed phase's array has only the unfinished positions (v2.6.30:
+    `[resume] ... running N` == the array size in squeue), nothing left
+    JobHeldUser after the phase.
   - [ ] the prepare job runs run_precompute.sh's checks inside 8G / 4 h.
 
 - [ ] **First smoke test on Curta (v2.6.26).** `--smoke` with Test_R_switch:
@@ -57,6 +60,14 @@ it invalidates output produced before it.
     gate) accept a 2-seed experiment; the grid, warm and pack finish.
   - [ ] both summaries appear at the end of the pipeline log; sacct lists
     array tasks with -X on Curta.
+  - [ ] stage-2 jobs and logs still lack `test` under --smoke: the
+    `fig2_*`/`fig1_model` jobs and `Data/logs/precompute/*`
+    (figures_data_processing/), the stage-1 pack job `simp_pkg` and
+    `Data/logs/packaging/pack_<id>.*` (scripts/package_simplicity_data.sh).
+    Outside v2.6.30's approved files; needs the owner's go-ahead.
+- [ ] **First production run with the stage 2 check (v2.6.30).**
+  `check_#S` runs after every stage-2 job and appends
+  `===== stage 2 summary #S: PASS|FAIL =====` to the pipeline log.
 
 ## Bugs
 

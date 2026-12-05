@@ -693,7 +693,12 @@ def run_seeded_simulations(experiment_name, run_seeded_simulation, groups=None):
     if resumed and resumed[0] and not resumed[1]:
         return
 
-    submission_id, pairs = jobs.write_submission(experiment_name, groups)
+    # a resume submits only what is left: a completed position in the array
+    # would never be released and stay held in the queue (JobHeldUser)
+    only = None if not resumed else [
+        (group, record["index"]) for group, record in jobs.all_repeats(experiment_name, groups)
+        if jobs.state_of(experiment_name, group, record["index"]) != jobs.COMPLETED]
+    submission_id, pairs = jobs.write_submission(experiment_name, groups, only)
     if not pairs:
         raise RuntimeError(f"{experiment_name} has no repeats to run"
                            f"{'' if groups is None else f' in {list(groups)}'}. "
@@ -790,10 +795,8 @@ def job():
     with open(map_file, mode='w', newline='') as file:
         file.write(f"{group}/{index}")
 
-    # A resumed experiment submits the whole array again -- the task ids are
-    # positional, so there is no way to submit a subset -- and the repeats that
-    # already finished bail out here, before any state is written, so the counts
-    # stay right and nothing recomputes.
+    # A resume submits only the unfinished repeats (run_seeded_simulations), so
+    # this is a guard: a repeat that finished meanwhile is not recomputed.
     if resuming() and jobs.state_of(experiment_name, group, index) == jobs.COMPLETED:
         print(f"<skip> {jobs.repeat_description(group, repeat)} already completed")
         return

@@ -67,7 +67,7 @@ if __name__ == "__main__":
     es.activate_from_argv(sys.argv[1:])
 
 from impact_long_shedders_config import (
-    EXP_NAME, table_path as frozen_table_path, calib_std_group,
+    EXP_NAME, SMOKE_PREFIX, table_path as frozen_table_path, calib_std_group,
     exp_group, groups_of_phase,
     CALIBRATION_SKIPPED_OUTPUTS, EXPERIMENT_SKIPPED_OUTPUTS,
     TABLE_FILENAME, SCENARIOS, CAL1_ISOLATED_FIXED_PARAMS, USER_FIXED_PARAMS,
@@ -252,6 +252,7 @@ def submit_sanity_plots(stamp, target_osr_std, target_osr_long, log_fh,
         os.makedirs(run_dir(stamp, mode), exist_ok=True)
         logs = dm.get_slurm_logs_dir(run_exp_name(stamp, mode))
         cmd = ["sbatch", *dm.slurm_qos_args(),
+               *([f"--job-name={SMOKE_PREFIX}sanity_plot"] if EXP_NAME.startswith(SMOKE_PREFIX) else []),
                f"--output={os.path.join(logs, 'sanity_%j.out')}",
                f"--error={os.path.join(logs, 'sanity_%j.err')}",
                sanity_sh, str(stamp), str(target_osr_std),

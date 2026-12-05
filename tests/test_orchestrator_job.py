@@ -29,8 +29,10 @@ sbatch, squeue and scancel on PATH that record their arguments. Checked:
 
 The smoke test (--smoke, v2.6.26): the shrunk settings, the test_smoke_
 names, both jobs' commands, the pipeline's run summary (PASS, and FAIL at the
-failing stage, stages stubbed), smoke_stage2.sh's check job and its verdict
-from a fake sacct.
+failing stage, stages stubbed), stage2_check.sh's check job and its verdict
+from a fake sacct, and every name it creates (launcher log, sanity job)
+carrying test. Production runs get the same check job, named check_#<stamp>
+(v2.6.30).
 
 Scratch lives in a temporary directory named test_orchestrator_job_*.
 '''
@@ -192,10 +194,15 @@ def test_launch():
               o2.get('--dependency') == 'afterok:4242' and o2.get('--kill-on-invalid-dep') == 'yes'
               and o2.get('--qos') == 'standard' and o2.get('--cpus-per-task') == '1', str(o2))
         seeds = '2' if extra else '10'
-        check(f'{label}: job 2 command == v2.6.23 stage 2',
-              c2 == ['env', 'SIMPLICITY_SLURM_QOS=standard', 'python', '-I', 'figures_data_processing/prepare.py',
+        plog = os.path.join(CLONE, 'Data', 'logs', 'pipeline', f'impact_long_shedders_pipeline_#{stamp}.log')
+        check(f'{label}: job 2 command == v2.6.23 stage 2, under stage2_check.sh with the pipeline log',
+              c2 == ['env', 'SIMPLICITY_SLURM_QOS=standard', 'bash', 'scripts/launchers/stage2_check.sh', stamp,
+                     plog, '--', 'python', '-I', 'figures_data_processing/prepare.py',
                      '--slurm', '--yes', '--stamp', stamp, '--exp-name', 'impact_long_shedders',
                      '--seeds', seeds, '--pack'], str(c2))
+        check(f'{label}: launcher log impact_long_shedders_pipeline_and_grid_#S_<time>.log',
+              [n for n in os.listdir(os.path.join(CLONE, 'Data', 'logs', 'pipeline'))
+               if f'#{stamp}_' in n and n.startswith('impact_long_shedders_pipeline_and_grid_')] != [])
         check(f'{label}: no stage ran on the login node',
               not os.path.exists(os.path.join(CLONE, 'Data', 'logs', 'pipeline',
                                               f'impact_long_shedders_pipeline_#{stamp}.log'))
@@ -203,7 +210,7 @@ def test_launch():
         check(f'{label}: prints the job ids and how to watch',
               'orchestrator job 4242' in out and 'prepare job      4243' in out
               and f'tail -f Data/logs/pipeline/impact_long_shedders_orchestrator_#{stamp}.out' in out
-              and 'scancel 4242' in out, out[-800:])
+              and 'scancel 4242' in out and f"then stage 2's from check_#{stamp}" in out, out[-800:])
 
     rc, out, calls = launch('--begin', '2026-12-05T04:00', '--stamp', 'test-orchestrator-job-9', '--yes')
     ok = rc == 0 and len(calls) == 2
@@ -507,16 +514,22 @@ def test_smoke_launch():
           and c1 == ['env', 'SIMPLICITY_SMOKE=1', 'python', PIPELINE, '--settings', derived, '--stamp', stamp,
                      '--runner', 'slurm', '--pack-results'], f'{o1} {c1}')
     log = os.path.join(CLONE, 'Data', 'logs', 'pipeline', f'test_smoke_impact_long_shedders_pipeline_#{stamp}.log')
-    check('job 2: test_smoke_prepare after job 1, smoke_stage2.sh around prepare.py on the test store',
+    check('job 2: test_smoke_prepare after job 1, stage2_check.sh around prepare.py on the test store',
           o2.get('--job-name') == f'test_smoke_prepare_#{stamp}' and o2.get('--dependency') == 'afterok:4242'
           and c2 == ['env', 'SIMPLICITY_SLURM_QOS=standard', 'SIMPLICITY_SMOKE=1', 'bash',
-                     'scripts/launchers/smoke_stage2.sh', stamp, log, '--', 'python', '-I',
+                     'scripts/launchers/stage2_check.sh', stamp, log, '--', 'python', '-I',
                      'figures_data_processing/prepare.py', '--slurm', '--yes', '--stamp', stamp,
                      '--exp-name', 'test_smoke_impact_long_shedders', '--seeds', '2', '--store',
                      os.path.join(CLONE, 'Data', 'test_smoke_figures'), '--pack', '--', '--warm-shards', '4'],
           str(c2))
-    names = [o1['--job-name'], o2['--job-name'], o1['--output'], o2['--output'], derived, log, c2[c2.index('--store') + 1]]
+    made = [n for n in os.listdir(os.path.join(CLONE, 'Data', 'logs', 'pipeline')) if f'#{stamp}' in n]
+    check('launcher log test_smoke_impact_long_shedders_pipeline_and_grid_#S_<time>.log',
+          any(n.startswith('test_smoke_impact_long_shedders_pipeline_and_grid_') for n in made), str(made))
+    names = [o1['--job-name'], o2['--job-name'], o1['--output'], o2['--output'], derived, log,
+             c2[c2.index('--store') + 1], *made]
     check('every name it creates carries test', all('test' in os.path.basename(n) for n in names), str(names))
+    check('screen: the check job is test_smoke_check_#S', f"then stage 2's from test_smoke_check_#{stamp}" in out,
+          out[-600:])
     check('screen: SMOKE line and the verdict command',
           '\nSMOKE ' in out and f"sed -n '/===== run summary/,$p' Data/logs/pipeline/"
           f"test_smoke_impact_long_shedders_pipeline_#{stamp}.log" in out, out[-900:])
@@ -581,8 +594,41 @@ def test_run_summary():
     shutil.rmtree(os.path.join(SCRATCH, 'Data'), ignore_errors=True)
 
 
-def test_smoke_stage2():
-    print('-- smoke_stage2.sh: the check job and its verdict --')
+_SANITY = r"""
+import io, json, os, sys
+repo, data = sys.argv[1], sys.argv[2]
+sys.path[:0] = [repo, os.path.join(repo, "scripts", "experiments_pipeline")]
+import simplicity.dir_manager as dm
+dm.set_data_dir(data)
+import run_impact_long_shedders_pipeline as p
+calls = []
+class R:
+    returncode, stdout, stderr = 0, "Submitted batch job 1", ""
+p.subprocess.run = lambda cmd, **k: (calls.append(cmd), R())[1]
+p.submit_sanity_plots("test-orchestrator-job-70", 0.0013, 0.00205, io.StringIO(), ["distribution"])
+print(json.dumps(calls[0]))
+"""
+
+
+def test_sanity_job_name():
+    print('-- sanity-plot job: test_smoke_sanity_plot under --smoke, unchanged otherwise --')
+    data = os.path.join(SCRATCH, 'test_sanity_data')
+    os.makedirs(data, exist_ok=True)
+    got = {}
+    for smoke in ('', '1'):
+        r = subprocess.run([PY, '-c', _SANITY, REPO, data], cwd=SCRATCH, capture_output=True, text=True,
+                           env=dict(ENV, SIMPLICITY_SMOKE=smoke, SIMPLICITY_SLURM_QOS='standard'))
+        got[smoke] = json.loads(r.stdout.splitlines()[-1]) if r.returncode == 0 else r.stderr[-400:]
+    check('production: no --job-name (the script\'s own #SBATCH sanity_plot)',
+          isinstance(got[''], list) and not any(a.startswith('--job-name') for a in got['']), str(got['']))
+    check('--smoke: --job-name=test_smoke_sanity_plot, otherwise the same line',
+          isinstance(got['1'], list) and '--job-name=test_smoke_sanity_plot' in got['1']
+          and [a for a in got['1'] if a != '--job-name=test_smoke_sanity_plot'] ==
+          [a.replace('impact_long_shedders', 'test_smoke_impact_long_shedders') for a in got['']], str(got['1']))
+
+
+def test_stage2_check():
+    print('-- stage2_check.sh: the check job and its verdict, smoke and production --')
     stamp = 'test-orchestrator-job-60'
     log = os.path.join(SCRATCH, f'test_orchestrator_job_stage2_{stamp}.log')
     with open(log, 'w') as fh:
@@ -591,8 +637,19 @@ def test_smoke_stage2():
                'print("  explore    5003 / 5004   (detection inputs)"); print("  runs       5005   (x)"); '
                'print("  warm       5006   (4 shards)"); print("  fig1_model 5007   (x)"); '
                'print("  pack       5008  (afterany)")')
-    script = os.path.join(REPO, 'scripts', 'launchers', 'smoke_stage2.sh')
-    env = dict(ENV, SIMPLICITY_SLURM_QOS='standard')
+    script = os.path.join(REPO, 'scripts', 'launchers', 'stage2_check.sh')
+    reset_fakes()
+    r = subprocess.run(['bash', script, stamp, log, '--', PY, '-c', printed], cwd=REPO,
+                       env=dict(ENV, SIMPLICITY_SLURM_QOS='standard'), capture_output=True, text=True)
+    calls = sbatch_calls()
+    o = {a.split('=', 1)[0]: a.split('=', 1)[1] for a in (calls[0] if calls else []) if a.startswith('--') and '=' in a}
+    check('production: the same check job, named check_#S, output next to the pipeline log',
+          r.returncode == 0 and len(calls) == 1 and o.get('--job-name') == f'check_#{stamp}'
+          and o.get('--dependency') == 'afterany:5001:5002:5003:5004:5005:5006:5007:5008:777'
+          and o.get('--output') == log[:-4] + '_check.out'
+          and o.get('--wrap', '').startswith('bash scripts/launchers/stage2_check.sh --check'),
+          f'{calls} {r.stderr[-300:]}')
+    env = dict(ENV, SIMPLICITY_SLURM_QOS='standard', SIMPLICITY_SMOKE='1')
     reset_fakes()
     r = subprocess.run(['bash', script, stamp, log, '--', PY, '-c', printed], cwd=REPO, env=env,
                        capture_output=True, text=True)
@@ -636,6 +693,7 @@ if __name__ == '__main__':
     test_job_script()
     test_smoke_launch()
     test_run_summary()
-    test_smoke_stage2()
+    test_sanity_job_name()
+    test_stage2_check()
     print(f"\n{'ALL PASSED' if not fails else f'{len(fails)} FAILED: ' + '; '.join(fails)}")
     sys.exit(1 if fails else 0)

@@ -5,6 +5,51 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.30 — 2026-12-05 — pietro gerletti
+
+### Smoke names carry test; production runs get the stage 2 verdict; a resume submits only the unfinished repeats
+
+- Names (CLAUDE.md: everything a test creates carries `test`). Under
+  `--smoke` the launcher's own log was
+  `Data/logs/pipeline/impact_long_shedders_pipeline_and_grid_#S_<time>.log`;
+  it is now named from the experiment name the config resolves
+  (`test_smoke_impact_long_shedders_pipeline_and_grid_#S_<time>.log`;
+  production unchanged). The sanity-plot job was `sanity_plot` (the
+  script's `#SBATCH`); under `--smoke` the pipeline passes
+  `--job-name=test_smoke_sanity_plot`, production passes nothing new. The
+  rest already carried it: settings copy, orchestrator/prepare/check jobs
+  and their `.out`, pipeline log, experiments, stage arrays, artifacts zip,
+  figure store. Not changed (files outside this change's approval, BACKLOG):
+  stage 2's `fig2_*`/`fig1_model` jobs and `Data/logs/precompute/*`, the
+  stage-1 pack job `simp_pkg` and `Data/logs/packaging/pack_<id>.*`.
+- Stage 2 verdict for production: `scripts/launchers/smoke_stage2.sh` is now
+  `scripts/launchers/stage2_check.sh` and wraps prepare.py in every prepare
+  job, not only under `--smoke`. The check job is `check_#S` in production,
+  `test_smoke_check_#S` under `SIMPLICITY_SMOKE=1` (unchanged), afterany on
+  every stage-2 job and the stage-1 pack job, and appends
+  `===== stage 2 summary #S: PASS|FAIL =====` with per-job counts to the
+  pipeline log, so `sed -n '/===== run summary/,$p' <pipeline log>` shows
+  both verdicts. `--smoke` behaviour is otherwise identical. Stage 1 failing
+  still drops the prepare job, so then there is no stage 2 summary.
+- Resume leftover (simplicity/runners/slurm.py): a resumed phase submitted a
+  held array over every position and released only the unfinished ones;
+  set_state never moves a COMPLETED repeat back to SUBMITTED, so the completed
+  positions stayed JobHeldUser for good (arrays 26958658: 180 positions, 10
+  released; 26958715: 300). `run_seeded_simulations` now records the
+  submission map with only the unfinished repeats (`jobs.write_submission`'s
+  existing `only`), so the array has exactly that many positions and each
+  resolves to its own repeat through the map. job()'s skip of a completed
+  repeat stays, as a guard. tests/test_slurm_resume_subset.py drives the real
+  polling loop with 3 of 6 repeats completed: array 3 positions, map ==
+  the 3 unfinished, each ran once, the completed ones' state files
+  untouched, nothing held; on v2.6.29 it fails with array 6 and positions
+  1, 3, 5 left held. `jobs.write_submission`'s docstring ("a resume submits
+  the same array shape") is now stale; simplicity/jobs.py was not in scope.
+
+Build hash 378a7672e3e2 unchanged. The three live runs launched from v2.6.29
+are unaffected; leftover held positions there can be cleared with
+`scancel <array id>` once its phase has moved on.
+
 ## Version 2.6.29 — 2026-12-04 — pietro gerletti
 
 ### Slurm runner: a controller error while releasing tasks is retried, not fatal

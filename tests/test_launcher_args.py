@@ -21,7 +21,9 @@ Checked:
   the pipeline's run_stage shows a stage's milestones on the console and
   keeps everything in the log (a scratch child process stands in for a stage);
   --smoke hands stage 1 the shrunk settings copy and stage 2 the test_smoke_
-  experiment, 2 seeds and the test store.
+  experiment, 2 seeds and the test store;
+  job 2 runs prepare.py under scripts/launchers/stage2_check.sh, production
+  and --smoke alike, with the run's pipeline log (v2.6.30).
 
 Scratch lives in a temporary directory named test_launcher_args_*.
 '''
@@ -80,6 +82,12 @@ def launch(*args):
     return r.returncode, plan.get('stage 1'), plan.get('stage 2'), r.stdout + r.stderr, stamp
 
 
+def job2(out):
+    """job 2's printed plan line: sbatch options, then what the prepare job runs."""
+    line = next((l for l in out.splitlines() if l.strip().startswith('job 2  ')), '')
+    return line.split()[2:]
+
+
 def opt(cmd, flag):
     return cmd[cmd.index(flag) + 1] if cmd and flag in cmd else None
 
@@ -93,6 +101,12 @@ def test_launcher():
           s2 == ['python', '-I', 'figures_data_processing/prepare.py', '--slurm', '--yes',
                  '--stamp', stamp, '--exp-name', 'impact_long_shedders', '--seeds', '10', '--pack'],
           str(s2))
+    j2 = job2(out)
+    log = os.path.join(REPO, 'Data', 'logs', 'pipeline', f'impact_long_shedders_pipeline_#{stamp}.log')
+    check('job 2: prepare_#S runs prepare.py under stage2_check.sh with the pipeline log',
+          f'--job-name=prepare_#{stamp}' in j2
+          and j2[j2.index('bash'):j2.index('bash') + 5] == ['bash', 'scripts/launchers/stage2_check.sh', stamp, log, '--']
+          and j2[j2.index('bash') + 5:] == s2 and 'SIMPLICITY_SMOKE=1' not in j2, str(j2))
     check('screen: compact lines', all(f'\n{k} ' in out for k in ('run', 'calib', 'slurm', 'figures', 'checks'))
           and '\noverrides' not in out, out[-600:])
 
@@ -138,6 +152,12 @@ def test_launcher():
           and opt(s2, '--exp-name') == 'test_smoke_impact_long_shedders' and opt(s2, '--seeds') == '2'
           and opt(s2, '--store') == os.path.join(REPO, 'Data', 'test_smoke_figures')
           and s2[-3:] == ['--', '--warm-shards', '4'], f'{s1} {s2}')
+    j2 = job2(out)
+    log = os.path.join(REPO, 'Data', 'logs', 'pipeline', f'test_smoke_impact_long_shedders_pipeline_#{stamp}.log')
+    check('--smoke job 2: test_smoke_prepare_#S, stage2_check.sh under SIMPLICITY_SMOKE=1, the test pipeline log',
+          f'--job-name=test_smoke_prepare_#{stamp}' in j2 and 'SIMPLICITY_SMOKE=1' in j2
+          and j2[j2.index('bash'):j2.index('bash') + 5] == ['bash', 'scripts/launchers/stage2_check.sh', stamp, log, '--'],
+          str(j2))
     os.remove(os.path.join(REPO, 'Data', 'logs', 'pipeline', f'test_smoke_settings_Test_R_switch_#{stamp}.json'))
 
     for args, what in (((F, F), 'two settings files'), ((), 'no settings file'),

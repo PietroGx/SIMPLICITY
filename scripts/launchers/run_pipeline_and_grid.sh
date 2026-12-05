@@ -33,6 +33,10 @@
 #        if stage 1 exits 0. run_precompute.sh's checks, then the grid array,
 #        tx, runs, explore, warm and (unless --no-compress) the pack job.
 #        Console in Data/logs/pipeline/impact_long_shedders_prepare_#<stamp>.out.
+#        It runs under scripts/launchers/stage2_check.sh, which submits
+#        check_#<stamp> after every stage-2 job and the stage-1 pack job
+#        (afterany): "===== stage 2 summary #<stamp>: PASS|FAIL =====" is
+#        appended to the pipeline log, after stage 1's run summary.
 #
 # Resume: --stamp S naming a run that exists continues it (stage 1 gets
 # --resume): completed simulations are kept, the rest re-run, every phase
@@ -46,7 +50,8 @@
 # The screen shows a summary: passing checks as a count, a failing or warning
 # check in full. The full checks table, the resolved settings, both stage
 # commands and both sbatch lines go to this launcher's log,
-# Data/logs/pipeline/<name>_pipeline_and_grid_#<stamp>_<time>.log (--verbose
+# Data/logs/pipeline/<name>_pipeline_and_grid_#<stamp>_<time>.log, <name> the
+# experiment name, test_smoke_impact_long_shedders under --smoke (--verbose
 # prints them on screen too). --check-only writes no log.
 #
 # Nothing is destructive by default: the pipeline keeps each experiment's
@@ -97,14 +102,14 @@ TYPED=()      # the overrides as typed, for the screen
 PASS1=()      # the typed overrides stage 1 takes as they are
 
 usage() {
-    sed -n '2,57p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,62p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     cat <<'EOF2'
 Usage: run_pipeline_and_grid.sh F [flags]       (or --settings F)
 
   --check-only          run every check, launch nothing
   --smoke               the smoke test: F shrunk (experiment_settings.smoke),
                         every name test_smoke_*, store Data/test_smoke_figures,
-                        a PASS/FAIL summary; ~10-15 min (CHANGELOG 2.6.26)
+                        ~10-15 min (CHANGELOG 2.6.26)
   --yes, -y             skip the confirmation prompt
   --verbose             print the full checks table, resolved settings and
                         stage commands on screen too (always in the log)
@@ -247,7 +252,6 @@ export SIMPLICITY_EXPERIMENT_SETTINGS="$ROOT/$SETTINGS"
 
 GRID_SEEDS="${GRID_SEEDS:-$EXP_SEEDS}"
 LOG_TIME="$(date +%Y%m%d_%H%M%S)"
-[ "$CHECK_ONLY" -eq 1 ] || LOG="${LOG:-Data/logs/pipeline/impact_long_shedders_pipeline_and_grid_#${STAMP}_${LOG_TIME}.log}"
 
 log_line() { printf '[%s] %s\n' "$(date -Is)" "$*"; }
 
@@ -360,6 +364,8 @@ PY
 ) || ident_fail=1
 read -r RUN_NAME GRID_EXP_NAME N_SCEN \
     <<<"$(printf '%s\n' "$IDENT" | sed -n 's/^ident //p')"
+NAME="${RUN_NAME:-${JPFX}impact_long_shedders}"
+[ "$CHECK_ONLY" -eq 1 ] || LOG="${LOG:-Data/logs/pipeline/${NAME}_pipeline_and_grid_#${STAMP}_${LOG_TIME}.log}"
 WRITES=$(printf '%s\n' "$IDENT" | sed -n 's/^writes //p')
 TAKEN=$(printf '%s\n' "$IDENT" | sed -n 's/^taken //p')
 if [ -z "$RUN_NAME" ]; then
@@ -448,8 +454,8 @@ PY
 fi
 
 # --- the two jobs: stage 1 in the orchestrator job, stage 2 after it -------
-ORCH_OUT="$ROOT/Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_orchestrator_#$STAMP.out"
-PREP_OUT="$ROOT/Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_prepare_#$STAMP.out"
+ORCH_OUT="$ROOT/Data/logs/pipeline/${NAME}_orchestrator_#$STAMP.out"
+PREP_OUT="$ROOT/Data/logs/pipeline/${NAME}_prepare_#$STAMP.out"
 JOB=(--chdir="$ROOT" --export="ALL,SIMPLICITY_ROOT=$ROOT" --open-mode=append)
 SB1=(sbatch --parsable "${QOS[@]}" --job-name="${JPFX}orchestrator_#$STAMP"
      --cpus-per-task="$ORCH_CPUS" --mem="$ORCH_MEM" --time="$ORCH_TIME"
@@ -470,11 +476,10 @@ EXTRA2=()
 [ "$SMOKE" -eq 0 ] || EXTRA2+=(--warm-shards 4)
 [ -z "$LIMIT" ] || EXTRA2+=(--limit "$LIMIT")
 [ "${#EXTRA2[@]}" -eq 0 ] || STAGE2+=(-- "${EXTRA2[@]}")
-PIPE_LOG="Data/logs/pipeline/${RUN_NAME:-impact_long_shedders}_pipeline_#$STAMP.log"
-# what job 2 runs: prepare.py, or under --smoke prepare.py and the check job after it
-JOB2=(env SIMPLICITY_SLURM_QOS="$SLURM_QOS" "${SMOKE_ENV[@]:1}")
-[ "$SMOKE" -eq 0 ] || JOB2+=(bash scripts/launchers/smoke_stage2.sh "$STAMP" "$ROOT/$PIPE_LOG" --)
-JOB2+=("${STAGE2[@]}")
+PIPE_LOG="Data/logs/pipeline/${NAME}_pipeline_#$STAMP.log"
+# what job 2 runs: prepare.py, and the check job after it
+JOB2=(env SIMPLICITY_SLURM_QOS="$SLURM_QOS" "${SMOKE_ENV[@]:1}"
+      bash scripts/launchers/stage2_check.sh "$STAMP" "$ROOT/$PIPE_LOG" -- "${STAGE2[@]}")
 
 # --- what was resolved: the log, and the screen with --verbose -----------
 DETAIL+=$'\n'"  resolved settings"$'\n'
@@ -519,7 +524,7 @@ SCREEN="$(
     fi
     printf '%-10s %s\n' slurm "$SLURM_MEM${SLURM_MEM_CAL2:+ (cal_2 $SLURM_MEM_CAL2)}${SLURM_TIME:+, time $SLURM_TIME}, qos ${SLURM_QOS:-none}"
     printf '%-10s %s\n' figures "$WANT builds, gate $GRID_SEEDS seeds, $([ "$NO_COMPRESS" -eq 1 ] && echo 'NO pack' || echo 'pack after')$([ "$DROP_SLURM_LOGS" -eq 1 ] && echo ', slurm logs DELETED')"
-    printf '%-10s %s\n' jobs "orchestrator $ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME${BEGIN:+, begins $BEGIN}; prepare after it (afterok)"
+    printf '%-10s %s\n' jobs "orchestrator $ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME${BEGIN:+, begins $BEGIN}; prepare after it (afterok), then ${JPFX}check_#$STAMP"
     [ "$RESUME" -eq 0 ] || printf '%-10s %s\n' RESUME "#$STAMP: completed simulations kept, the rest re-run"
     [ "${#TYPED[@]}" -eq 0 ] || printf '%-10s %s\n' overrides "${TYPED[*]}"
     printf '%-10s %s\n' checks "$npass passed$([ "$nwarn" -eq 0 ] || echo ", $nwarn warning(s) above")$([ "$fail" -eq 0 ] || echo ', FAILED above: nothing will launch')"
@@ -581,5 +586,5 @@ echo "  full log:  tail -f $PIPE_LOG"
 echo "  queue:     squeue -u $USER"
 echo "  stop:      scancel $J1   (cancels its arrays, drops $J2; resume: --stamp $STAMP)"
 echo "  verdict:   sed -n '/===== run summary/,\$p' $PIPE_LOG"
-[ "$SMOKE" -eq 0 ] || echo "             (stage 1's PASS/FAIL, then stage 2's from test_smoke_check_#$STAMP)"
+echo "             (stage 1's PASS/FAIL, then stage 2's from ${JPFX}check_#$STAMP)"
 echo "  launcher log: $LOG"
