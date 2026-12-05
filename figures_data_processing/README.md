@@ -214,7 +214,9 @@ bash figures_data_processing/slurm_refresh_runs.sh --stamp S                  # 
 `slurm_refresh_runs.sh` re-exports only `runs/` from the raw output in Data/,
 into the store the repack packs (`Data/figures/<name>_<stamp>/exploration/runs`),
 so a run exported before v2.6.42 gains `sib_rank`, the clustering's sibling
-order (`export_clade_explorer.py`). Run it before `repack_run.sh`, while Data/
+order, and one exported before v2.6.46 gains `egain`/`eloss`, each lineage's
+edge mutations, from which clades.py takes the clustering's defining mutations
+(`export_clade_explorer.py`). Run it before `repack_run.sh`, while Data/
 still holds the run; it refuses when the raw output is gone (restore it with
 `restore_run.sh ... experiment` first). On a login node it only submits itself,
 sized as stage 2's runs job; the job swaps the new `runs/` in only if every

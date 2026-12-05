@@ -126,11 +126,12 @@ def packed(par, tem, starts, k=5, fl=None, fv=(), **extra):
     fl = [0] * n if fl is None else fl
     if "sib_rank" in extra:
         extra["sib_rank"] = clades.b64(extra["sib_rank"], "<u4")
-    if "hosts" in extra:
-        extra["hosts"] = clades.b64(extra["hosts"], "<u4")
+    host = extra.pop("host", [i % 2 for i in range(n)])
+    nedge = extra.pop("nedge", [1] * n)
+    hosts = extra.pop("hosts", [1] * n)
     return dict(n=n, scenario="made-up", seed="made-up-flags", parent=clades.b64(par, "<i4"),
-                host=clades.b64([i % 2 for i in range(n)], "u1"), nedge=clades.b64([1] * n, "u1"),
-                depth=clades.b64(range(n), "<u2"), tem=clades.b64(tem, "<u2"), hosts=clades.b64([1] * n, "<u4"),
+                host=clades.b64(host, "u1"), nedge=clades.b64(nedge, "u1"),
+                depth=clades.b64(range(n), "<u2"), tem=clades.b64(tem, "<u2"), hosts=clades.b64(hosts, "<u4"),
                 starts={str(k): clades.b64(sorted(starts), "<u4")}, times=clades.b64(range(4), "<u2"),
                 f_start=clades.b64([0] * n, "<i4"), f_len=clades.b64(fl, "<u2"), f_vals=clades.b64(fv, "<u2"), **extra)
 
@@ -206,9 +207,9 @@ def flags():
     check([bool((r == 0).all()) for r in F] == [c["never_sampled"] for c in a["clades"]],
           "never_sampled is exactly 'every value of the clade's series is 0'")
     row = clades.counts_of(packed([-1, 0, 0, 1, 2], [0, 5, 6, 9, 9], [0, 1, 2], fl=[0, 0, 1, 1, 0], fv=[0, 4]), 5, 0.0)
-    check(row["n_never_sampled"] == 2 and set(a["notes"]) == {"never_sampled", "name_tie", "second_root", "total_tx"}
+    check(row["n_never_sampled"] == 2 and set(a["notes"]) == {"never_sampled", "name_tie", "second_root", "total_tx", "defining_rule"}
           and "zero on every packed sample day" in a["notes"]["never_sampled"]
-          and "superset" in a["notes"]["name_tie"], "clade_counts' n_never_sampled; the four notes")
+          and "superset" in a["notes"]["name_tie"], "clade_counts' n_never_sampled; the five notes")
 
 
 def pipeline_rules():
@@ -280,6 +281,83 @@ def pipeline_rules():
     check(b["floor"] == dict(mt=0.5, total_tx=10, min_tx=5.0, total_source="record")
           and [c["root"] for c in b["clades"]] == [0], "total_tx 10: floor 5, lineage 1 folds into Clade_0")
     check(clades.counts_of(packed(*fl_, total_tx=10), 5, 0.5)["n_clades"] == 1, "clade_counts uses total_tx too")
+
+
+def edges(gain, loss):
+    """egain/eloss CSR from per-lineage id lists, as export_clade_explorer packs them."""
+    out = {}
+    for key, rows in (("egain", gain), ("eloss", loss)):
+        out[key + "_ptr"] = clades.b64(np.concatenate([[0], np.cumsum([len(r) for r in rows])]), "<u4")
+        out[key] = clades.b64([x for r in rows for x in r], "<u4")
+    return out
+
+
+def defining():
+    print("defining mutations from egain/eloss (made-up runs; clustering.py since v2.6.44):")
+    #  chain 0-1-2-3-4, clades at 0 and 4; hosts std, long, long, std, std; ids A0 B1 C2 D3
+    #  0 +D | 1 +B +C | 2 +A -B -D | 3 +B +D -C | 4: root 4 carries {A,B,D}, root 0 {D}
+    gain, loss = [[3], [1, 2], [0], [1, 3], []], [[], [], [1, 3], [2], []]
+    run = packed([-1, 0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 4], host=[0, 1, 1, 0, 0], nedge=[1, 2, 1, 2, 0])
+    old = clades.answer(run, 5, 0.0)
+    a = clades.answer(dict(run, **edges(gain, loss)), 5, 0.0)
+    c0, c1 = a["clades"]
+    check(old["defining_rule"] == "gain_count_legacy" and a["defining_rule"] == "distinct_last_gain",
+          "defining_rule: gain_count_legacy without the arrays, distinct_last_gain with them")
+    check((old["clades"][1]["nl"], old["clades"][1]["ns"]) == (3, 2), "legacy: every gain on 1..4 counted, nl 3 ns 2")
+    check((c1["nl"], c1["ns"], c1["ndef"], c1["p"], c1["vote"], c1["group"]) == (1, 1, 2, 0.5, "mixed", ob.group_of(1, 2)),
+          "Clade_0.0: A (plain gain, long 2) and B (gain long 1, loss, regain std 3: once, std) define it; "
+          "C (gain then loss) and D (on the parent root, lost and regained) do not: nl 1 ns 1")
+    check((c0["nl"], c0["ns"], c0["ndef"], c0["vote"], c0["labels"]["vote"]) == (0, 1, 1, "standard", "founder"),
+          "Clade_0: its root's own D, credited to the root (standard)")
+    b = clades.answer(dict(run, **edges(gain, loss), starts={"5": clades.b64([0, 2, 4], "<u4")}), 5, 0.0)
+    check([(c["nl"], c["ns"]) for c in b["clades"]] == [(0, 1), (2, 0), (0, 2)],
+          "a start at 2 splits the segment: 0.0 gets C, A (long 1, 2; B gained then lost, D on the parent root), "
+          "0.0.0 gets B and D (std 3; root 2 lacks both)")
+    # random phylogenies with back-mutation and a support floor against the clustering itself
+    import random
+    import pandas as pd
+    rng, hit, old_hit, n_cl = random.Random(11), 0, 0, 0
+    for t in range(60):
+        rows = [("wt", None, {}, "standard", 0.0)]
+        for i in range(1, rng.randrange(30, 300)):
+            p_ = rng.choice(rows)
+            g = dict(p_[2])
+            if g and rng.random() < 0.3:
+                g.pop(rng.choice(sorted(g)))
+            else:
+                g[rng.randrange(8)] = rng.choice("ACGT")
+            rows.append((f"L{i}", p_[0], g, rng.choice(["standard", "long_shedder"]), p_[4] + rng.random()))
+        df = pd.DataFrame(rows, columns=["Lineage_name", "Lineage_parent", "Genome", "Host_type", "Time_emergence"])
+        df = df.sort_values("Time_emergence", kind="mergesort").reset_index(drop=True)
+        names = list(df["Lineage_name"])
+        idx = {x: i for i, x in enumerate(names)}
+        par = [idx.get(x, -1) for x in df["Lineage_parent"]]
+        l2m = compute.cl.build_lineage_to_mutation_dict(df)
+        mid, gain, loss = {}, [], []
+        for i, x in enumerate(names):
+            pm = l2m[names[par[i]]] if par[i] >= 0 else frozenset()
+            gain.append(sorted(mid.setdefault(m, len(mid)) for m in l2m[x] - pm))
+            loss.append(sorted(mid.setdefault(m, len(mid)) for m in pm - l2m[x]))
+        hosts = [rng.randrange(0, 4) for _ in names]
+        stx = list(hosts)
+        for i in range(len(names) - 1, 0, -1):
+            stx[par[i]] += stx[i]
+        k, mt = rng.choice([2, 3, 4]), rng.choice([0.0, 0.02, 0.1])
+        _c, _l, pcm, meta = compute.cl.cluster_lin_into_clades_with_meta(
+            df, shared_mut_threshold=k, support=dict(zip(names, stx)), min_support=mt * sum(hosts))
+        st = compute.cl.cluster_lin_into_clades_with_meta(df, shared_mut_threshold=k)[3]["root_lineage"]
+        rec = packed(par, range(len(names)), [idx[x] for x in st], k=k, sib_rank=list(range(len(names))),
+                     host=[int(h.startswith("long")) for h in df["Host_type"]], hosts=hosts,
+                     total_tx=sum(hosts), nedge=[min(255, len(g)) for g in gain], **edges(gain, loss))
+        a = clades.answer(rec, k, mt)
+        want = {c: (sum(str(h).startswith("long") for h in pcm[c]["host_type"]), len(pcm[c])) for c in meta["clade"]}
+        hit += {c["name"]: (c["nl"], c["ndef"]) for c in a["clades"]} == want
+        old = clades.answer({x: v for x, v in rec.items() if x not in clades.EDGE}, k, mt)
+        old_hit += {c["name"]: (c["nl"], c["ndef"]) for c in old["clades"]} == want
+        n_cl += len(want)
+    check(hit == 60, f"60 random phylogenies with back-mutation, k 2-4, m_T 0/2%/10%: names, nl, ndef "
+                     f"equal the clustering's per_clade_mut_df ({hit}; {n_cl} clades)")
+    check(old_hit < 60, f"the same records without egain/eloss (nedge): {old_hit} of 60 equal, so the test can fail")
 
 
 def make_store(top):
@@ -393,7 +471,7 @@ def no_series(top, store):
               "cold and from the memo; '1'/'true' keep it")
         top_keys = {"kind", "scenario", "k", "mt", "floor_rule", "runs", "origin_rules", "notes"}
         run_keys = {"seed_index", "seed", "n_lineages", "n_no_clade", "n_base", "floor", "lineage_clade", "clades", "n_clades",
-                    "singletons", "singleton_pct", "n_never_sampled", "n_name_tie"}
+                    "singletons", "singleton_pct", "n_never_sampled", "n_name_tie", "defining_rule"}
         for sc in ("SOT", "control"):
             for k, mt in ((5, 0.0), (7, 0.01), (10, 0.1)):
                 q = dict(scenario=sc, k=k, mt=mt)
@@ -625,6 +703,7 @@ def main():
         roundtrip()
         flags()
         pipeline_rules()
+        defining()
         store = make_store(top)
         if a.keep_store:
             dst = os.path.join(a.keep_store, "test_clades_store")

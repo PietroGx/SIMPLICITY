@@ -42,6 +42,7 @@ ORIGIN_RULES = {
     "root": "Root: the host type of the clade's root lineage (long or standard); "
             "founder for the founding clade",
 }
+EDGE = ("egain_ptr", "egain", "eloss_ptr", "eloss")
 _DT = dict(parent="<i4", host="u1", nedge="u1", depth="<u2", tem="<u2", hosts="<u4",
            times="<u2", f_start="<i4", f_len="<u2", f_vals="<u2")
 
@@ -63,6 +64,8 @@ def decode_run(o):
         D["sib_rank"] = _dec(o["sib_rank"], "<u4")
     if "total_tx" in o:
         D["total_tx"] = int(o["total_tx"])
+    if all(x in o for x in EDGE):
+        D.update({x: _dec(o[x], "<u4") for x in EDGE})
     return D
 
 
@@ -109,9 +112,37 @@ def designate(D, k, mt):
     return base, roots, pclade, stx, total, min_tx, len(starts)
 
 
+def defining_rule(D):
+    return "distinct_last_gain" if "egain" in D else "gain_count_legacy"
+
+
+def _definers(D, r, pr):
+    """(nl, ns) of clade root r, parent clade root pr: the mutations whose first
+    event on the segment (pr exclusive, r inclusive, top down) is a gain and
+    whose last is a gain, each credited to the host of its last gain."""
+    par, host = D["parent"], D["host"]
+    gp, g, lp, l = (D[x] for x in EDGE)
+    seg, v = [], r
+    while v >= 0 and v != pr:
+        seg.append(v)
+        v = int(par[v])
+    first, last = {}, {}
+    for v in reversed(seg):
+        for m in g[gp[v]:gp[v + 1]]:
+            first.setdefault(m, True)
+            last[m] = v
+        for m in l[lp[v]:lp[v + 1]]:
+            first.setdefault(m, False)
+            last[m] = -1
+    hs = [int(host[v]) for m, v in last.items() if v >= 0 and first[m]]
+    return sum(hs), len(hs) - sum(hs)
+
+
 def clade_info(D, base, roots, pclade):
-    """Per clade root: computeClades' info."""
+    """Per clade root: computeClades' info; nl/ns by _definers when the record
+    has the edge arrays, else by summing nedge (gain_count_legacy)."""
     par, host, nedge = D["parent"], D["host"], D["nedge"]
+    exact = "egain" in D
     m = base >= 0
     size = np.bincount(base[m], minlength=D["n"])
     hosts = np.bincount(base[m], weights=D["hosts"][m].astype(np.float64), minlength=D["n"])
@@ -119,6 +150,9 @@ def clade_info(D, base, roots, pclade):
     for r in roots:
         r = int(r)
         pr, nl, ns, v = pclade[r], 0, 0, r
+        if exact:
+            nl, ns = _definers(D, r, pr)
+            v = pr
         while v >= 0 and v != pr:
             if host[v]:
                 nl += int(nedge[v])
@@ -267,7 +301,13 @@ NOTES = dict(
     total_tx="the m_T floor's total: the record's total_tx (cl.transmission_total, "
              "every transmission event, the clade build's) when present "
              "(total_source 'record'), else the sum of the record's hosts "
-             "('sum_hosts', records exported before v2.6.42)")
+             "('sum_hosts', records exported before v2.6.42)",
+    defining_rule="which rule gave nl/ns/ndef: 'distinct_last_gain' (the record has "
+                  "egain/eloss, v2.6.46): a clade's defining mutations are its root's "
+                  "minus its parent clade root's, each once, credited to the host of "
+                  "its last gain on the segment, as the clustering since v2.6.44; "
+                  "'gain_count_legacy': every gain on the segment counted by nedge, "
+                  "which overcounts a mutation lost or regained there")
 
 
 def answer(obj, k, mt):
@@ -303,7 +343,8 @@ def answer(obj, k, mt):
                 n_lineages=D["n"], n_no_clade=int((base < 0).sum()), n_base=n_base, lineage_clade=b64(lc, "<i4"),
                 clades=clades, origin_rules=dict(ORIGIN_RULES),
                 n_clades=len(clades), singletons=s, singleton_pct=spct,
-                n_never_sampled=int(zero.sum()), n_name_tie=int(sum(ties)), notes=dict(NOTES),
+                n_never_sampled=int(zero.sum()), n_name_tie=int(sum(ties)), defining_rule=defining_rule(D),
+                notes=dict(NOTES),
                 series=dict(unit=UNIT, times=[int(t) for t in times],
                             same_days_as_run=bool(np.array_equal(times, _dec(obj["times"], "<u2"))),
                             f=b64(clade_series(D, base, roots), "<f4")))
@@ -319,7 +360,7 @@ def counts_of(obj, k, mt):
                 n_never_sampled=int(never_sampled(D, base, roots).sum()))
 
 
-OWN_DEPS = ("_dec", "b64", "decode_run", "tree_root", "designate", "clade_info", "label_of", "clade_names",
+OWN_DEPS = ("_dec", "b64", "decode_run", "tree_root", "designate", "defining_rule", "_definers", "clade_info", "label_of", "clade_names",
             "name_ties", "sampled", "never_sampled", "clade_series", "singletons", "_read", "answer",
             "counts_of", "run_file", "run_index", "group_of", "_file_id", "_run_path")
 
@@ -327,7 +368,7 @@ OWN_DEPS = ("_dec", "b64", "decode_run", "tree_root", "designate", "clade_info",
 def own_hash():
     ns = dict(globals(), run_file=panels.run_file, run_index=panels.run_index,
               group_of=outbreaks.group_of)
-    return ch.names_hash(ns, OWN_DEPS, extra=repr([UNIT, RULES, ORIGIN_RULES, NOTES, _DT, panels.RUNS_DIR]))
+    return ch.names_hash(ns, OWN_DEPS, extra=repr([UNIT, RULES, ORIGIN_RULES, NOTES, _DT, EDGE, panels.RUNS_DIR]))
 
 
 _IDS = {}

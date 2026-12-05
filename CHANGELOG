@@ -5,6 +5,56 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.47 — 2026-12-05 — pietro gerletti
+
+### clades.py: the clustering's defining mutations, from the record's edge arrays
+
+Merges r-switch 2.6.46 (export_clade_explorer.py ships `egain`/`eloss`, each
+lineage's edge gains and losses by mutation id). clades.py computed nl/ns from
+`nedge`, a count of gains, and so disagreed with the build (clustering.py since
+v2.6.44) wherever a mutation is lost on a segment.
+
+- With the arrays (clades._definers): along a kept clade's segment, from its
+  parent clade's root (exclusive) to its root (inclusive), top down, a mutation
+  is defining iff its FIRST event there is a gain (the parent root lacks it)
+  and its LAST is a gain (the root carries it), credited to the host of the
+  lineage of that last gain. nl/ns/ndef, p, vote, labels and group follow. The
+  founding clade: its root's own set, credited to the root, as the clustering.
+- Without them (records exported before v2.6.46): `nedge` as before.
+- `defining_rule` per run answer (and per run in scenario_clades):
+  "distinct_last_gain" or "gain_count_legacy"; `notes.defining_rule` explains.
+- The segment and the floor: the build clusters at m_T
+  (compute.run_context passes support and min_support), so a refused start
+  folds into its parent during the walk and the segment runs from the nearest
+  KEPT ancestor's root; keep_designated_clades then drops nothing a non-zero
+  ndef keeps. clades.designate's pclade is that same nearest kept start. The
+  two readings (parent in the unfloored clustering vs nearest kept ancestor)
+  cannot differ for a kept clade: the support term is cumulative down the
+  tree, so every ancestor start of a kept start carries at least its support
+  and is kept too.
+- clades.own_hash re-keys (0174c1acd211): every run_clades and clade_counts
+  memo. No other key moves. test_episodes_means.py's clades.own_hash pin
+  now names v2.6.47's hash. test_clades.py: `defining_rule` added to the
+  expected notes and scenario_clades run keys.
+- figures_data_processing/README.md: slurm_refresh_runs.sh also brings
+  `egain`/`eloss` to a run exported before v2.6.46.
+
+Verified: test_clades.py, made-up records with edge arrays: a plain gain;
+gain, loss, regain across hosts (once, at the regain's host); gain then loss
+(not defining); a mutation on the parent root lost and regained (not
+defining); a split segment; 60 random phylogenies with back-mutation, k 2-4,
+m_T 0/2%/10%, equal to cluster_lin_into_clades_with_meta's per_clade_mut_df
+in names, nl, ndef (926 clades; the same records through `nedge`: 21 of 60).
+The 126 A1 cases (no arrays) still match 100%. 6,548 ok.
+
+Rehearsal, real exporter (`_export_seed`) and clade pass (compute._one, v2.6.44
+clustering), impact_long_shedders #2 HIV_high and control seed_0000/0001,
+k 5/7/10 x m_T 0/0.01/0.05: 24 of 36 cases match on names, size, nlong, ndef,
+ntx, founding (every m_T > 0). The 12 m_T = 0 cases differ only in 72 clades
+the build omits, all flagged never_sampled. Through `nedge` the same records
+also differ in nlong/ndef in 3 cases (HIV_high seed_0000, m_T 0, k 5/7/10).
+9,090 clade names compared.
+
 ## Version 2.6.46 — 2026-12-05 — pietro gerletti
 
 ### export_clade_explorer.py: each lineage's edge gains and losses, by identity
@@ -63,6 +113,7 @@ e.g. {"runs": 4, "episodes_per_clade": {"mean": 1.0556, "n": 3},
   m_F 0 and 0.1, the skip rule, no lo/hi, bands false, _boot never called,
   and the key proofs. test_step5, test_outbreaks and test_clades now expect
   "episodes" among the re-keyed tags.
+
 ## Version 2.6.44 — 2026-12-05 — pietro gerletti
 
 ### One definition of a clade's defining mutations. Re-precompute required.

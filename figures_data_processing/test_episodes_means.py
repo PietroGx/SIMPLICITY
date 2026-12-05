@@ -120,9 +120,9 @@ def keys(top):
                     "meta": ch.names_hash(vars(m), ("_run_meta_build", "_hosts_of"))}
     check(ek(be) == ek(explore), f"explore's panel and meta hashes as at {BASE_COMMIT}: {ek(explore)}")
     check(bo.own_hash() == ob.own_hash(), f"outbreaks.own_hash as at {BASE_COMMIT}: {ob.own_hash()}")
-    # v2.6.43 (sib_rank, second root, total_tx) re-keyed clades deliberately; the means touch none of it
-    check(bc.own_hash() == clades.own_hash() or clades.own_hash() == "dd8e2019d3ec",
-          f"clades.own_hash as at {BASE_COMMIT} or v2.6.43: {clades.own_hash()}")
+    # v2.6.43 (sib_rank, second root, total_tx) and v2.6.47 (egain/eloss) re-keyed clades deliberately
+    check(bc.own_hash() == clades.own_hash() or clades.own_hash() == "0174c1acd211",
+          f"clades.own_hash as at {BASE_COMMIT} or v2.6.47: {clades.own_hash()}")
 
 
 def main():
