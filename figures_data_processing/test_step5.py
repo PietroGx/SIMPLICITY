@@ -1,7 +1,7 @@
 """Step 5 against the page it replaces (test_reference_page/ A14-A17): Figure 3's
 violin and intensity ratio (panels.panel2), Figure 1's half50
 (fig1_readoff), the m_T tab's size curve and table (panels.across_size). Then
-the memo and the keys: only p2 re-keys; every other panels.scoped_hash and
+the memo and the keys: only p2 (and episodes, v2.6.45) re-keys; every other panels.scoped_hash and
 explore's hashes are as at BASE_COMMIT. Works in a throwaway directory, never
 on Data/.
 
@@ -23,7 +23,7 @@ import fig1_readoff                                               # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "7e9c3bb"   # v2.6.35, before step 5
-RE_KEYED = {"p2"}
+RE_KEYED = {"p2", "episodes"}   # episodes: v2.6.45 means (test_episodes_means.py)
 PREV_COMMIT = "411dec3"   # v2.6.38, before across_size's ref and outbreaks' v2.6.39 fields
 ok = fail = 0
 
@@ -270,8 +270,8 @@ def keys(top):
         check(False, f"git show {PREV_COMMIT} failed")
         return
     prev = {t: pp.scoped_hash(t) for t in pp.MEMO_DEPS}
-    check({t for t in prev if prev[t] != now[t]} == {"across_size"} and set(prev) == set(now),
-          f"since {PREV_COMMIT} only across_size re-keys: {prev['across_size']} -> {now['across_size']}")
+    check({t for t in prev if prev[t] != now[t]} == {"across_size", "episodes"} and set(prev) == set(now),
+          f"since {PREV_COMMIT} only across_size and episodes (v2.6.45) re-key: {prev['across_size']} -> {now['across_size']}")
     check(ek(pe) == ek(explore), f"explore's hashes as at {PREV_COMMIT}")
     check(po.own_hash() != ob.own_hash(), f"outbreaks.own_hash re-keys: {po.own_hash()} -> {ob.own_hash()}")
     check(pc.own_hash() != clades.own_hash(), f"clades.own_hash re-keyed in v2.6.43 (sib_rank, second root, total_tx): {pc.own_hash()} -> {clades.own_hash()}")

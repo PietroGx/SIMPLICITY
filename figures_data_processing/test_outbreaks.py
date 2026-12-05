@@ -23,7 +23,7 @@ import outbreaks as ob                                            # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "ab0d256"   # v2.6.34, before outbreaks.py
-RE_KEYED_SINCE = {"p2"}   # v2.6.36, Figure 3's violin and intensity ratio (test_step5.py)
+RE_KEYED_SINCE = {"p2", "episodes"}   # v2.6.36, Figure 3's violin and intensity ratio (test_step5.py); v2.6.45 episodes means
 GATES = {"off": (False, "trunc"), "start": (True, "start"), "trunc": (True, "trunc")}
 MEASURES = {"breakouts": "outbreaks", "cryptic": "cryptic"}
 ok = fail = 0

@@ -32,7 +32,7 @@ import check_run_clades as crc                                    # noqa: E402
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "2aa96b9"   # v2.6.36, before clades.py
 KEY_COMMIT = "3278f4d"    # v2.6.39, before series=0, scenario_clades and fields
-RE_KEYED_2639 = {"across_size"}   # v2.6.39: across_size's ref, outbreaks' new fields (test_step5.py)
+RE_KEYED_2639 = {"across_size", "episodes"}   # v2.6.39: across_size's ref (test_step5.py); v2.6.45: episodes means (test_episodes_means.py)
 INFO = {"nl": "nl", "ns": "ns", "p": "p", "vote": "vote", "root": "root_host", "size": "size",
         "hosts": "hosts", "isRoot": "is_root", "ndef": "ndef"}
 ok = fail = 0
@@ -574,7 +574,8 @@ def keys(top):
     print("keys:")
     diff = subprocess.run(["git", "-C", ROOT, "diff", "--name-only", BASE_COMMIT, "--", "."],
                           capture_output=True, text=True).stdout.split()
-    allowed = {"CHANGELOG", "setup.py", "figures_data_processing/clades.py",
+    allowed = {"CHANGELOG", "setup.py", "BACKLOG.md", "figures_data_processing/clades.py",
+               "figures_data_processing/test_episodes_means.py",
                "figures_data_processing/check_run_clades.py", "figures_data_processing/test_clades.py",
                "figures_data_processing/outbreaks.py", "figures_data_processing/panels.py",
                "figures_data_processing/test_outbreaks.py", "figures_data_processing/test_step5.py",
