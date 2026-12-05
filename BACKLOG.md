@@ -97,7 +97,7 @@ it invalidates output produced before it.
   - [ ] repack N3000 (#20261204-2136): `bash scripts/repack_run.sh --stamp
     20261204-2136`, check MANIFEST.txt, then again with `--delete-data`; then
     BIG. Delete the old-layout copies by hand afterwards.
-- [ ] **`panels.episode_view` at m_F = 0 bootstraps every emergence episode
+- [x] **`panels.episode_view` at m_F = 0 bootstraps every emergence episode
   of a build pooled** (figures_data_processing/panels.py:801-812, `_boot`
   :282): an NBOOT x n matrix, 2000 x n draws, the likely cause of N3000's
   warm OOM (CHANGELOG 2.6.33; not measured on N3000's builds). The warm-up no
@@ -105,6 +105,8 @@ it invalidates output produced before it.
   It also pools clades as independent draws, which panel 3 stopped doing
   (panels.py:663-668). Bootstrap per-simulation means, or in chunks; changes
   that tab's intervals. Owner's decision.
+  Resolved v2.6.45: no bootstrap, means over simulations only (owner's
+  decision; CHANGELOG 2.6.45).
 - [ ] **First production run with the stage 2 check (v2.6.30).**
   `check_#S` runs after every stage-2 job and appends
   `===== stage 2 summary #S: PASS|FAIL =====` to the pipeline log.

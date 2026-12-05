@@ -51,7 +51,7 @@ MEMO_DEPS = {
     "p3": ("panel3", "_load_builds", "_build_dir", "classes_for", "class_of",
            "emergence_of", "_boot", "_prev", "_dur"),
     "episodes": ("episode_view", "_load_builds", "_build_dir", "emergence_of",
-                 "class_of", "_boot"),
+                 "class_of", "_mean_n"),
     "across": ("across", "across_the_set", "values_on_disk", "_load_builds",
                "_build_dir", "_doubling_bins", "_median_per_value", "_median"),
     "across_ci": ("@across", "across_ci", "_across_ci_of", "_boot"),
@@ -284,6 +284,12 @@ def _boot(vals, lo=2.5, hi=97.5):
     bs = rng.choice(v, size=(NBOOT, len(v)), replace=True).mean(axis=1)
     return dict(n=int(len(v)), mean=float(v.mean()),
                 lo=float(np.percentile(bs, lo)), hi=float(np.percentile(bs, hi)))
+
+
+def _mean_n(vals):
+    """Mean over simulations, no interval: {mean, n}; mean None when n = 0."""
+    v = [float(x) for x in vals if x is not None and np.isfinite(x)]
+    return dict(mean=float(np.mean(v)) if v else None, n=len(v))
 
 
 def classes_for(k):
@@ -828,20 +834,23 @@ def episode_view(store, q):
     out = {}
     for sc in idx["scenarios"]:
         runs = data.get(sc) or []
-        per_clade, rates, amps = [], [], []
+        rates, rise, n_rise, n_eps = [], [], 0, 0
         for r in runs:
             ks = {c["c"]: c for c in cl.keep_designated_clades(r["clades"])}
             eps = [e for e in r["episodes"]
                    if e["c"] in ks and e["top"] >= mf]
             if ks:
                 rates.append(len(eps) / len(ks))
-            per_clade += [e["days"] for e in eps if e["emg"]]
-            amps += [e["amp"] for e in eps]
+            d = [e["days"] for e in eps if e["emg"]]
+            if d:
+                rise.append(float(np.mean(d)))
+            n_rise += len(d)
+            n_eps += len(eps)
         out[sc] = dict(runs=len(runs),
-                       episodes_per_clade=_boot(rates),
-                       emergence_rise_days=_boot(per_clade),
-                       n_episodes=len(amps))
-    return dict(kind="episodes", params=p, mt=mt, scenarios=out,
+                       episodes_per_clade=_mean_n(rates),
+                       emergence_rise_days=_mean_n(rise),
+                       n_episodes=n_eps, n_rise_clades=n_rise)
+    return dict(kind="episodes", bands=False, params=p, mt=mt, scenarios=out,
                 counts=idx.get("counts"), failed=idx.get("failed"))
 
 

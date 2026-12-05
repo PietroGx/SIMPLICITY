@@ -5,6 +5,43 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.45 — 2026-12-05 — pietro gerletti
+
+### panels.episode_view: means over simulations, no bootstrap
+
+The owner's decision: the studio's Episodes tab does not bootstrap; means are
+enough. `emergence_rise_days` was `_boot` over every clade's emergence rise
+time pooled from all simulations: an NBOOT x n matrix (2000 x n draws), the
+likely cause of the warm shards' OOM (CHANGELOG 2.6.33), and clades treated as
+independent draws, which panel 3 stopped doing. `episodes_per_clade` was
+already per simulation; it loses its interval too.
+
+Shape change: removes lo/hi. Per scenario:
+
+- `episodes_per_clade`: {mean, n}, the mean over simulations of each
+  simulation's episodes / designated clades; n = simulations with clades.
+- `emergence_rise_days`: {mean, n}, the mean over simulations of each
+  simulation's mean emergence rise time; a simulation without an emergence
+  episode is skipped; n = simulations contributing. mean is null at n = 0.
+- `n_episodes` as before; `n_rise_clades` (new): the pooled count of
+  emergence episodes, for context.
+- top level: `bands: false` (new), so the suite page draws means only.
+
+e.g. {"runs": 4, "episodes_per_clade": {"mean": 1.0556, "n": 3},
+"emergence_rise_days": {"mean": 37.5, "n": 2}, "n_episodes": 6,
+"n_rise_clades": 3}.
+
+- `_mean_n` (new) replaces `_boot` in MEMO_DEPS["episodes"]; nothing else on
+  that path calls `_boot`. Only "episodes" re-keys (5027ca3b81af ->
+  58ae168ec901); every other panels.scoped_hash, explore's hashes,
+  outbreaks.own_hash and clades.own_hash as at 8aa0077.
+- test_episodes_means.py (new): both means against hand-computed values at
+  m_F 0 and 0.1, the skip rule, no lo/hi, bands false, _boot never called,
+  and the key proofs. test_step5, test_outbreaks and test_clades now expect
+  "episodes" among the re-keyed tags.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.41 — 2026-12-05 — pietro gerletti
 
 ### clades.py: `fields`, per-clade field selection
