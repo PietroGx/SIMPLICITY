@@ -117,7 +117,7 @@ def main(argv=None):
     ap.add_argument("--store", default=os.path.join(ROOT, "Data", "figures"))
     ap.add_argument("--seeds", type=int, default=50)
     ap.add_argument("--procs", type=int, default=2, help="--local: cores per step (default 2)")
-    ap.add_argument("--pack", action="store_true", help="archive into Data_Export/figures/")
+    ap.add_argument("--pack", action="store_true", help="archive into Data_Export/<name>_#<stamp>/figures/")
     ap.add_argument("--all-builds", action="store_true", help="--local: the whole grid, not the operating point")
     ap.add_argument("--only", default="", help="--local: comma-separated steps")
     ap.add_argument("--skip", default="", help="--local: comma-separated steps")

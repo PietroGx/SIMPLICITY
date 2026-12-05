@@ -10,7 +10,8 @@
 
 # ============================================================================
 # pack_cache.sh -- one experiment's studio data, archived into
-# Data_Export/figures/<name>_<stamp>/: one tar.gz per section (exploration,
+# Data_Export/<name>_#<stamp>/figures/ (the run export's figures folder,
+# scripts/run_export.py; DEST=DIR elsewhere): one tar.gz per section (exploration,
 # fig3..fig5, fig1_model; never fig1/, which holds patient-derived values), split into parts of at most 1 GB that each
 # unpack on their own (figures_data_processing/layout.py pack).
 #
@@ -68,6 +69,7 @@ STORE="${STORE:-$ROOT/Data/figures}"
 SEEDS="${SEEDS:-50}"
 STAMP="${STAMP:-1}"
 EXP_NAME="${EXP_NAME:-}"
+DEST="${DEST:-}"
 PARTIAL=0
 HERE=0
 WARM=1
@@ -86,7 +88,7 @@ if [ -z "$SLURM_JOB_ID" ] && [ "$HERE" -eq 0 ] && command -v sbatch >/dev/null 2
     mkdir -p Data/logs/precompute
     Q="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"
     QOS=(); [ -n "$Q" ] && QOS=(--qos="$Q")
-    JOB=$(STORE="$STORE" SEEDS="$SEEDS" STAMP="$STAMP" EXP_NAME="$EXP_NAME" \
+    JOB=$(STORE="$STORE" SEEDS="$SEEDS" STAMP="$STAMP" EXP_NAME="$EXP_NAME" DEST="$DEST" \
           sbatch "${QOS[@]}" --parsable figures_data_processing/pack_cache.sh "$@")
     echo "[pack] submitted job $JOB"
     echo "[pack]   watch   squeue -j $JOB"
@@ -195,6 +197,6 @@ python -I figures_data_processing/layout.py prune --base "$STORE" --stamp "$STAM
 [ -f "$EXP_ROOT/fig1_model/index.json" ] \
     || echo "[pack] WARNING: no $EXP_ROOT/fig1_model -- Figure 1 will have no model series without the simulation output" >&2
 python -I figures_data_processing/layout.py pack --base "$STORE" --stamp "$STAMP" --exp-name "$EXP_NAME" \
-    --note "builds=$HAVE of $WANT finished (sweep.py done(), not a directory count)" \
+    ${DEST:+--dest "$DEST"} --note "builds=$HAVE of $WANT finished (sweep.py done(), not a directory count)" \
     --note "panels=$WARMED" \
     --note "dirty=$(git status --porcelain -- figures_data_processing/compute.py simplicity/clustering.py figures_data_processing/prep/clade_preprocess.py | wc -l) of the 3 hashed files"

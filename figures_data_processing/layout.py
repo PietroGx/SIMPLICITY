@@ -11,7 +11,9 @@
         fig1/                   Figure 1 (fig1.py), built locally, never packed
         fig3/ fig4/ fig5/       cache/: that figure's panel cache
 
-Packed into Data_Export/figures/<exp_name>_<stamp>/, one archive per section,
+Packed into Data_Export/<exp_name>_#<stamp>/figures/ (the run export's figures
+folder, scripts/run_export.py; Data_Export/figures/<exp_name>_<stamp>/ until
+v2.6.33, still --out), one archive per section,
 none over 1 GB; a section that does not fit is split into parts that each
 unpack on their own. That folder holds one set: a pack deletes every other
 file in it. unpack checks the manifest and replaces each section whole, so an
@@ -19,7 +21,7 @@ old file never survives next to a new one.
 
     python -I figures_data_processing/layout.py migrate [--apply] [--prune]
     python -I figures_data_processing/layout.py prune --stamp 2 [--exp-name NAME] [--apply]
-    python -I figures_data_processing/layout.py pack --stamp 2 [--exp-name NAME]
+    python -I figures_data_processing/layout.py pack --stamp 2 [--exp-name NAME] [--dest DIR]
     python -I figures_data_processing/layout.py unpack <manifest.txt>
 """
 import argparse, datetime, gzip, hashlib, os, shutil, subprocess, sys, tarfile
@@ -27,7 +29,12 @@ import argparse, datetime, gzip, hashlib, os, shutil, subprocess, sys, tarfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 BASE = os.path.join(ROOT, "Data", "figures")
-EXPORT = os.path.join(ROOT, "Data_Export", "figures")
+EXPORT = os.path.join(ROOT, "Data_Export", "figures")    # the old place, --out
+
+
+def export_figures_dir(stamp, exp_name, root=ROOT):
+    """The figures folder of the run export Data_Export/<exp_name>_#<stamp>/."""
+    return os.path.join(root, "Data_Export", f"{exp_name}_#{stamp}", "figures")
 EXPLORATION = "exploration"
 # what pack archives. Not fig1/: it holds values derived from patient data that
 # may not leave this machine, and the studio builds it locally (fig1.py).
@@ -264,10 +271,10 @@ class _Part:
         self.tar.close(); self.gz.close(); self.raw.close()
 
 
-def pack(base, stamp, exp_name, out, limit=LIMIT):
+def pack(base, stamp, exp_name, out, limit=LIMIT, dest=None):
     h, root = _code_hash(), root_dir(base, stamp, exp_name)
     tag, day = exp_tag(stamp, exp_name), datetime.date.today().strftime("%Y%m%d")
-    dest = os.path.join(out, tag)
+    dest = dest or os.path.join(out, tag)
     os.makedirs(dest, exist_ok=True)
     made = []
     every = {s: section_files(root, s, h) for s in SECTIONS}   # every refusal before any archive
@@ -442,9 +449,10 @@ def main():
     u.add_argument("manifest")
     u.add_argument("--base", default=BASE)
     u.add_argument("--force", action="store_true", help="install although the build hash differs")
-    p = sub.add_parser("pack", help="archive one experiment into Data_Export/figures")
+    p = sub.add_parser("pack", help="archive one experiment into Data_Export/<name>_#<stamp>/figures")
     p.add_argument("--base", default=BASE)
-    p.add_argument("--out", default=EXPORT)
+    p.add_argument("--dest", default=None, help="the folder [Data_Export/<name>_#<stamp>/figures]")
+    p.add_argument("--out", default=None, help="old layout: <OUT>/<name>_<stamp>/ instead")
     p.add_argument("--stamp", required=True)
     p.add_argument("--exp-name", default=None)
     p.add_argument("--limit-mb", type=int, default=LIMIT // 1_000_000)
@@ -477,7 +485,8 @@ def main():
         print("\n".join(log) or "nothing to prune")
         print(f"frees  {freed/1e9:.2f} GB" + ("" if a.apply else "\ndry run: nothing changed. --apply to do it."))
         return 0
-    h, dest, made = pack(a.base, a.stamp, a.exp_name, a.out, a.limit_mb * 1_000_000)
+    dest = a.dest or (None if a.out else export_figures_dir(a.stamp, a.exp_name))
+    h, dest, made = pack(a.base, a.stamp, a.exp_name, a.out, a.limit_mb * 1_000_000, dest)
     if not made:
         print(f"[pack] nothing under {root_dir(a.base, a.stamp, a.exp_name)}", file=sys.stderr)
         return 1

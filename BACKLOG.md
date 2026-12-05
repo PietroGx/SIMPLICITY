@@ -19,8 +19,8 @@ it invalidates output produced before it.
   scripts/experiments_pipeline/nsr_range_finder.py instead of sweeping the
   settings range; a resume may change slurm.mem, mem_cal2 and qos. No
   recalibration required.
-  - [ ] scripts/launchers/run_pipeline_and_grid.sh:491 still prints "(cal_2
-    profiles at 301 MB)"; ~1.05 GB at N=10000. Needs approval to edit.
+  - [x] scripts/launchers/run_pipeline_and_grid.sh printed "(cal_2 profiles at
+    301 MB)"; now "floor ~1.05 GB at N=10000; slurm.mem_cal2" (v2.6.33).
 
 - [x] **The intra-host clock was biased, and cal_1 calibrated `NSR_long`
   against it. Recalibration required.** Resolved v2.6.18.
@@ -73,9 +73,9 @@ it invalidates output produced before it.
     array tasks with -X on Curta.
   - [ ] stage-2 jobs and logs still lack `test` under --smoke: the
     `fig2_*`/`fig1_model` jobs and `Data/logs/precompute/*`
-    (figures_data_processing/), the stage-1 pack job `simp_pkg` and
-    `Data/logs/packaging/pack_<id>.*` (scripts/package_simplicity_data.sh).
-    Outside v2.6.30's approved files; needs the owner's go-ahead.
+    (figures_data_processing/). The stage-1 pack job is `test_smoke_pack_#S`
+    with its log `Data/logs/packaging/test_smoke_impact_long_shedders_pack_#S_<id>.out`
+    since v2.6.33.
 - [x] **A phase's release found its array by job name and died when another
   array of that name was queued.** Resolved v2.6.31: released by the id
   `sbatch --parsable` returned (CHANGELOG 2.6.31). Killed Test_R_switch
@@ -85,6 +85,26 @@ it invalidates output produced before it.
     array, and after `scancel <id>` it replies empty or "Invalid job id"
     (either raises; a cancelled array still listed would be retried every
     pass instead).
+- [ ] **The run export on Curta (v2.6.33).** Smoke first, then production:
+  - [ ] `--smoke`: `test_smoke_finalize_#S` runs after the check job, the
+    pipeline log ends with `===== export summary #S: PASS =====`, "Data/
+    deleted", "smoke restore of calibration/: identical".
+  - [ ] nothing in stage 2 writes into the run's experiment directories after
+    stage 1's pack: the finalize job counts the source again and keeps Data/
+    on any difference ("the source has N entries now").
+  - [ ] the finalize job's 6 h / 8G suffice at BIG's size (sha256 of every
+    archive, a full gzip read of the studio pack).
+  - [ ] repack N3000 (#20261204-2136): `bash scripts/repack_run.sh --stamp
+    20261204-2136`, check MANIFEST.txt, then again with `--delete-data`; then
+    BIG. Delete the old-layout copies by hand afterwards.
+- [ ] **`panels.episode_view` at m_F = 0 bootstraps every emergence episode
+  of a build pooled** (figures_data_processing/panels.py:801-812, `_boot`
+  :282): an NBOOT x n matrix, 2000 x n draws, the likely cause of N3000's
+  warm OOM (CHANGELOG 2.6.33; not measured on N3000's builds). The warm-up no
+  longer runs it, but the studio's Episodes tab still does, on a 7.6 GB box.
+  It also pools clades as independent draws, which panel 3 stopped doing
+  (panels.py:663-668). Bootstrap per-simulation means, or in chunks; changes
+  that tab's intervals. Owner's decision.
 - [ ] **First production run with the stage 2 check (v2.6.30).**
   `check_#S` runs after every stage-2 job and appends
   `===== stage 2 summary #S: PASS|FAIL =====` to the pipeline log.

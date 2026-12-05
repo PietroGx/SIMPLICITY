@@ -18,7 +18,8 @@
 #      memoise every panel answer, afterany on 1 and 2
 #      (figures_data_processing/slurm_warm.sh)
 #   4. a pack job, afterany on 3, 2b and 2c (--no-pack: none), which archives the experiment into
-#      Data_Export/figures/<exp>/ (figures_data_processing/pack_cache.sh, layout.py pack). Its own warm pass then
+#      Data_Export/<name>_#<stamp>/figures/, the run export's figures folder
+#      (figures_data_processing/pack_cache.sh, layout.py pack). Its own warm pass then
 #      reads from disk and computes only what a failed shard left.
 #      --warm-shards 0 skips 3 and leaves the warming to the pack job alone.
 #
@@ -331,7 +332,7 @@ else
     COST=$(awk -v t="$TODOG" -v r="$RATE_MIN" 'BEGIN {printf "%.0f", t*r/60}')
     note "rough cost" "${COST}h of task time, about $(( TODO * 8 / 1000 )).$(( TODO * 8 % 1000 / 100 )) GB"
 fi
-note "archive afterwards" "Data_Export/figures/$EXP_REL/, one tar.gz per section, parts of <= 1 GB"
+note "archive afterwards" "Data_Export/${EXP_NAME}_#${STAMP}/figures/, one tar.gz per section, parts of <= 1 GB"
 
 echo
 if [ "$fail" -ne 0 ] && [ "$DRY_RUN" -eq 1 ]; then
@@ -489,6 +490,6 @@ WATCH="$(IFS=,; echo "${JOBS[*]}")${PACKJ:+,$PACKJ}"
 echo "  watch:     squeue -j $WATCH"
 echo "  logs:      Data/logs/precompute/"
 echo "  failures:  Data/logs/precompute/failed/group_<IDX>.txt"
-echo "  result:    Data_Export/figures/$EXP_REL/*_${HASH}_<date>*.tar.gz + .manifest.txt"
+echo "  result:    Data_Export/${EXP_NAME}_#${STAMP}/figures/*_${HASH}_<date>*.tar.gz + .manifest.txt"
 echo "  if the grid is short the pack job exits 3 and names the indices;"
 echo "  then: bash figures_data_processing/run_precompute.sh --resubmit"

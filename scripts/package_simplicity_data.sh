@@ -16,6 +16,14 @@
 #       a range-finder probe, a scratch experiment -- which then rode along in
 #       the export.
 #
+#   package_simplicity_data.sh --path P [--path P ...] --base B --out DIR --name NAME [--slurm]
+#       Exactly these files or directories, member names relative to B (the
+#       repo root, so members read Data/...). Archives DIR/NAME_partN.tar.xz,
+#       and DIR/NAME.verified once every part verified: one line per part,
+#       "<archive> <members> <sha256>". Deletes nothing from the source; earlier
+#       NAME_part* and NAME.verified in DIR are removed first. scripts/run_export.py
+#       uses it for a run export's calibration/ and experiment/ folders.
+#
 # TAG goes into the archive name. Without it two runs packed on the same day
 # both write simplicity_export_<date>_part1.tar.xz and the second overwrites
 # the first.
@@ -43,6 +51,7 @@ MAX_SIZE_BYTES=${SIMPLICITY_PACK_PART_BYTES:-$((1024 * 1024 * 1024))}
 
 USAGE="Usage: ./scripts/package_simplicity_data.sh [SOURCE_DIR] [SUFFIX] [--slurm]
        ./scripts/package_simplicity_data.sh --dir D [--dir D ...] [--tag TAG] [--slurm]
+       ./scripts/package_simplicity_data.sh --path P [--path P ...] --base B --out DIR --name NAME [--slurm]
        --slurm adds --qos=\$SIMPLICITY_SLURM_QOS, else --qos=\$SBATCH_QOS, if set"
 
 ORIGINAL_ARGS=("$@")
@@ -51,6 +60,10 @@ SUFFIX=""
 TAG=""
 USE_SLURM=0
 EXPLICIT_DIRS=()
+PATHS=()
+BASE=""
+OUT=""
+NAME=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -58,6 +71,11 @@ while [[ $# -gt 0 ]]; do
                  EXPLICIT_DIRS+=("$2"); shift 2 ;;
         --tag)   [[ -n "$2" ]] || { echo "--tag needs a value"; exit 1; }
                  TAG="$2"; shift 2 ;;
+        --path)  [[ -n "$2" ]] || { echo "--path needs a path"; exit 1; }
+                 PATHS+=("$2"); shift 2 ;;
+        --base)  BASE="$2"; shift 2 ;;
+        --out)   OUT="$2"; shift 2 ;;
+        --name)  NAME="$2"; shift 2 ;;
         --slurm) USE_SLURM=1; shift ;;
         -*)      echo "Unknown option: $1"; echo "$USAGE"; exit 1 ;;
         *)       if [[ -z "$SOURCE_DIR" ]]; then SOURCE_DIR="$1"
@@ -67,7 +85,16 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ ${#EXPLICIT_DIRS[@]} -gt 0 ]]; then
+if [[ ${#PATHS[@]} -gt 0 ]]; then
+    if [[ ${#EXPLICIT_DIRS[@]} -gt 0 || -n "$SOURCE_DIR" || -n "$TAG" ]]; then
+        echo "--path is its own mode: no --dir, --tag or SOURCE_DIR/SUFFIX."; echo "$USAGE"; exit 1
+    fi
+    if [[ -z "$BASE" || -z "$OUT" || ! "$NAME" =~ ^[A-Za-z0-9_.+#-]+$ ]]; then
+        echo "--path needs --base, --out and a plain --name."; echo "$USAGE"; exit 1
+    fi
+elif [[ -n "$BASE$OUT$NAME" ]]; then
+    echo "--base, --out and --name go with --path."; echo "$USAGE"; exit 1
+elif [[ ${#EXPLICIT_DIRS[@]} -gt 0 ]]; then
     if [[ -n "$SOURCE_DIR" ]]; then
         echo "--dir and SOURCE_DIR/SUFFIX are different modes; pick one."
         echo "$USAGE"; exit 1
@@ -103,7 +130,20 @@ fi
 
 if ! command -v pixz &> /dev/null; then echo "Error: pixz not found."; exit 1; fi
 
-if [[ ${#EXPLICIT_DIRS[@]} -gt 0 ]]; then
+if [[ ${#PATHS[@]} -gt 0 ]]; then
+    BASE_ABS=$(realpath -s "$BASE") || { echo "Error: --base $BASE"; exit 1; }
+    TARGET_FOLDERS=(); MISSING=0
+    for p in "${PATHS[@]}"; do
+        rel=$(realpath -s --relative-to="$BASE_ABS" "$p")
+        if [[ "$rel" == /* || "$rel" == ".." || "$rel" == ../* || "$rel" == "." ]]; then
+            echo "Error: $p is not under --base $BASE"; exit 1
+        fi
+        if [[ -e "$p" || -L "$p" ]]; then TARGET_FOLDERS+=("${p%/}")
+        else echo "Error: not on disk: $p"; MISSING=1; fi
+    done
+    [[ "$MISSING" -eq 0 ]] || exit 1
+    echo "--- PACKING ${#TARGET_FOLDERS[@]} named path(s) as $OUT/$NAME ---"
+elif [[ ${#EXPLICIT_DIRS[@]} -gt 0 ]]; then
     TARGET_FOLDERS=()
     for folder in "${EXPLICIT_DIRS[@]}"; do
         if [[ -d "$folder" ]]; then
@@ -135,10 +175,15 @@ if [[ ${#FORBIDDEN[@]} -gt 0 ]]; then
     exit 1
 fi
 
-mkdir -p "$EXPORT_DIR"
-if [[ -n "$TAG" ]]; then
+if [[ ${#PATHS[@]} -gt 0 ]]; then
+    mkdir -p "$OUT"
+    rm -f "$OUT/$NAME".verified "$OUT/$NAME"_part*.tar.xz "$OUT/$NAME"_part*.tar.xz.FAILED
+    ARCHIVE_PREFIX="$OUT/$NAME"
+elif [[ -n "$TAG" ]]; then
+    mkdir -p "$EXPORT_DIR"
     ARCHIVE_PREFIX="$EXPORT_DIR/simplicity_export_${TAG}_${DATE_STAMP}"
 else
+    mkdir -p "$EXPORT_DIR"
     ARCHIVE_PREFIX="$EXPORT_DIR/simplicity_export_${DATE_STAMP}"
 fi
 shopt -s nullglob
@@ -164,7 +209,8 @@ new_part() { n_parts=$((n_parts + 1)); : > "$LISTS/$n_parts"; cur_size=0; cur_ba
 for i in "${!TARGET_FOLDERS[@]}"; do
     folder="${TARGET_FOLDERS[$i]}"
     parent=$(dirname "$folder")
-    if [[ "$parent" == "." ]]; then base="."; rel="$folder"
+    if [[ ${#PATHS[@]} -gt 0 ]]; then base="$BASE_ABS"; rel=$(realpath -s --relative-to="$BASE_ABS" "$folder")
+    elif [[ "$parent" == "." ]]; then base="."; rel="$folder"
     else base=$(dirname "$parent"); rel="$(basename "$parent")/$(basename "$folder")"; fi
     if ! (cd "$base" && find "$rel" -printf '%s %p\0') > "$LISTS/scan"; then
         echo "    ERROR: could not read all of $folder (permissions?); not packed"
@@ -226,7 +272,17 @@ for p in "${MADE[@]}"; do
     fi
 done
 
-if [[ "${SIMPLICITY_KEEP_SLURM_LOGS:-0}" == "1" ]]; then
+if [[ ${#PATHS[@]} -gt 0 ]]; then
+    echo "--- STEP 4: NOTHING DELETED (--path) ---"
+    if [ "$ERRORS" -eq 0 ]; then
+        for p in "${MADE[@]}"; do
+            a="${ARCHIVE_PREFIX}_part${p}.tar.xz"
+            printf '%s %s %s\n' "$(basename "$a")" "$(tr -cd '\0' < "$LISTS/$p" | wc -c)" \
+                "$(sha256sum "$a" | cut -d' ' -f1)"
+        done > "$OUT/$NAME.verified.tmp" && mv "$OUT/$NAME.verified.tmp" "$OUT/$NAME.verified" \
+            || { echo "ERROR: could not write $OUT/$NAME.verified"; ERRORS=$((ERRORS + 1)); }
+    fi
+elif [[ "${SIMPLICITY_KEEP_SLURM_LOGS:-0}" == "1" ]]; then
     echo "--- STEP 4: KEEPING slurm/ LOGS (SIMPLICITY_KEEP_SLURM_LOGS=1) ---"
 else
     # The only record of why a task failed: deleted from the source only once
@@ -252,7 +308,7 @@ done
 echo "=========================================================="
 if [ "$ERRORS" -eq 0 ]; then
     echo "SUCCESS: ${#MADE[@]} archive(s) packed and verified."
-    echo "Extract with:  ./scripts/reconstruct_simplicity_data.sh $(basename "$ARCHIVE_PREFIX")"
+    [[ ${#PATHS[@]} -gt 0 ]] || echo "Extract with:  ./scripts/reconstruct_simplicity_data.sh $(basename "$ARCHIVE_PREFIX")"
 else
     echo "ERROR: $ERRORS failure(s) packing or verifying; see above."
 fi

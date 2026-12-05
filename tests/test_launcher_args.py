@@ -103,10 +103,16 @@ def test_launcher():
           str(s2))
     j2 = job2(out)
     log = os.path.join(REPO, 'Data', 'logs', 'pipeline', f'impact_long_shedders_pipeline_#{stamp}.log')
-    check('job 2: prepare_#S runs prepare.py under stage2_check.sh with the pipeline log',
+    fin = ['--finalize', '--consensus', 'distribution', '--store', os.path.join(REPO, 'Data', 'figures')]
+    check('job 2: prepare_#S runs prepare.py under stage2_check.sh with the pipeline log, then finalize',
           f'--job-name=prepare_#{stamp}' in j2
-          and j2[j2.index('bash'):j2.index('bash') + 5] == ['bash', 'scripts/launchers/stage2_check.sh', stamp, log, '--']
-          and j2[j2.index('bash') + 5:] == s2 and 'SIMPLICITY_SMOKE=1' not in j2, str(j2))
+          and j2[j2.index('bash'):j2.index('bash') + 10] == ['bash', 'scripts/launchers/stage2_check.sh', stamp, log, *fin, '--']
+          and j2[j2.index('bash') + 10:] == s2 and 'SIMPLICITY_SMOKE=1' not in j2, str(j2))
+    check('screen: Data/ deleted once verified', 'Data/ deleted once verified' in out, out[-600:])
+    _, _, _, out_k, _ = launch(F, '--keep-data')
+    j = job2(out_k)
+    check('--keep-data reaches the finalize job', j[j.index('--', j.index('scripts/launchers/stage2_check.sh')) - 1]
+          == '--keep-data' and 'Data/ kept (--keep-data)' in out_k, str(j))
     check('screen: compact lines', all(f'\n{k} ' in out for k in ('run', 'calib', 'slurm', 'figures', 'checks'))
           and '\noverrides' not in out, out[-600:])
 
@@ -140,7 +146,8 @@ def test_launcher():
           opt(s2, '--slurm-qos') == 'test' and opt(s2, '--exp-name') == 'impact_long_shedders_amx', str(s2))
 
     _, s1, s2, _, _ = launch(F, '--no-compress', '--limit', '4', '--store', os.path.join(SCRATCH, 'test_store'))
-    check('--no-compress: neither --pack-results nor --pack', '--pack-results' not in s1 and '--pack' not in s2)
+    check('--no-compress: neither --pack-results nor --pack, no finalize', '--pack-results' not in s1
+          and '--pack' not in s2 and '--finalize' not in s2)
     check('--store/--limit reach stage 2 only', opt(s2, '--store') == os.path.join(SCRATCH, 'test_store')
           and s2[-2:] == ['--limit', '4'] and '--store' not in s1, str(s2))
 
@@ -156,7 +163,9 @@ def test_launcher():
     log = os.path.join(REPO, 'Data', 'logs', 'pipeline', f'test_smoke_impact_long_shedders_pipeline_#{stamp}.log')
     check('--smoke job 2: test_smoke_prepare_#S, stage2_check.sh under SIMPLICITY_SMOKE=1, the test pipeline log',
           f'--job-name=test_smoke_prepare_#{stamp}' in j2 and 'SIMPLICITY_SMOKE=1' in j2
-          and j2[j2.index('bash'):j2.index('bash') + 5] == ['bash', 'scripts/launchers/stage2_check.sh', stamp, log, '--'],
+          and j2[j2.index('bash'):j2.index('bash') + 10] == ['bash', 'scripts/launchers/stage2_check.sh', stamp, log,
+                                                             '--finalize', '--consensus', 'distribution', '--store',
+                                                             os.path.join(REPO, 'Data', 'test_smoke_figures'), '--'],
           str(j2))
     os.remove(os.path.join(REPO, 'Data', 'logs', 'pipeline', f'test_smoke_settings_Test_R_switch_#{stamp}.json'))
 

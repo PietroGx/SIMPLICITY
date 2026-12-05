@@ -440,7 +440,7 @@ def prepare_figures(stamp, log_fh, consensus_modes, runner, seeds, pack):
     """figures_data_processing/prepare.py for each consensus mode's experiment, now that
     the experiments are sealed: Slurm jobs under --runner slurm (it returns once
     they are submitted), the same steps here otherwise. pack adds the figure
-    archive to Data_Export/figures/. A failure is reported with the command to
+    archive to the run export's figures/ (scripts/run_export.py). A failure is reported with the command to
     rerun, not raised: the run's data is complete either way."""
     script = os.path.join(SCRIPT_DIR, os.pardir, os.pardir, "figures_data_processing", "prepare.py")
     for mode in consensus_modes:
@@ -458,33 +458,19 @@ def prepare_figures(stamp, log_fh, consensus_modes, runner, seeds, pack):
                  console=True)
 
 
-def compress_results(stamp, log_fh, consensus, keep_slurm_logs=True):
-    """Pack everything this run produced into Data_Export/*.tar.xz.
-
-    Names the directories outright (run_export_dirs) instead of handing
-    package_simplicity_data.sh a `Data/*_#<stamp>` match, which also picked
-    up anything else whose name ended in the same number -- a range-finder
-    probe, a scratch experiment -- and silently shipped it. Since 8e the list
-    is short: the experiment, setup data, the sanity grid.
-
-    The tag puts the experiment name and number in the archive filename, so two
-    runs packed on the same day no longer collide on part1.
-
-    Submitted to Slurm (16 cpus) rather than run here: pixz over several GB
-    does not belong on a login node. The pipeline does not wait for it; the
-    parts appear in Data_Export/ when the packing job finishes.
-    """
-    script = os.path.join(SCRIPT_DIR, os.pardir, "package_simplicity_data.sh")
-    cmd = [script]
-    for d in run_export_dirs(stamp, consensus):
-        cmd += ["--dir", d]
-    cmd += ["--tag", run_exp_name(stamp, consensus), "--slurm"]
-    keep = "1" if keep_slurm_logs else "0"
-    env = dict(os.environ, SIMPLICITY_KEEP_SLURM_LOGS=keep)
-    header = f"\n$ {' '.join(cmd)}"
-    _log(log_fh, header)
+def compress_results(stamp, log_fh, consensus):
+    """Pack the run's calibration/ and experiment/ into its run export,
+    Data_Export/<run>/ (scripts/run_export.py pack, from run_export_dirs: named
+    directories, never a `Data/*_#<stamp>` match). A Slurm job: pixz over
+    several GB does not belong here, and the pipeline does not wait for it.
+    figures/, MANIFEST.txt and the deletion of Data/ come after stage 2, in the
+    finalize job (scripts/launchers/stage2_check.sh)."""
+    script = os.path.join(SCRIPT_DIR, os.pardir, "run_export.py")
+    cmd = [sys.executable, "-I", os.path.abspath(script), "pack", "--stamp", str(stamp),
+           "--consensus", consensus, "--slurm"]
+    _log(log_fh, f"\n$ {' '.join(cmd)}")
     result = subprocess.run(cmd, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, env=env)
+                            stderr=subprocess.STDOUT, text=True)
     for line in result.stdout.splitlines():
         _log(log_fh, line)
     if result.returncode != 0:
@@ -492,8 +478,7 @@ def compress_results(stamp, log_fh, consensus, keep_slurm_logs=True):
         # not raised: a packing failure must not read as a failed pipeline
         _log(log_fh, f"[warn] packaging exited {result.returncode}; "
                      f"the run itself is unaffected. Pack it by hand with:\n"
-                     f"  SIMPLICITY_KEEP_SLURM_LOGS={keep} "
-                     f"{' '.join(shlex.quote(c) for c in cmd)}", console=True)
+                     f"  {' '.join(shlex.quote(c) for c in cmd)}", console=True)
         return None
     return result.stdout.strip()
 
@@ -558,19 +543,17 @@ def parse_args(argv=None):
                             "jobs under --runner slurm, here otherwise. Figure 1 "
                             "is not among them; the studio builds it locally.")
     parser.add_argument('--pack-results', action='store_true',
-                        help="Pack the run's directories (run_export_dirs) into "
-                            "Data_Export/*.tar.xz (a Slurm job); with "
-                            "--prepare-figures, also the figure files into "
-                            "Data_Export/figures/. Off by default since v2.5.27.")
+                        help="Pack the run's calibration/ and experiment/ into its run "
+                            "export Data_Export/<run>/ (scripts/run_export.py, a Slurm "
+                            "job); with --prepare-figures, also figures/. Off by "
+                            "default since v2.5.27.")
     parser.add_argument('--console', choices=['progress', 'full'], default='progress',
                         help="progress (default): the console shows milestones, warnings "
                              "and errors, the log everything; full: the console shows "
                              "everything too.")
     parser.add_argument('--drop-slurm-logs', action='store_true',
-                        help="Let the packager delete each experiment's slurm/ "
-                            "directory (its old behaviour). They are kept by "
-                            "default: they are the only record of why a task "
-                            "failed, and the deletion is in place on Data/.")
+                        help="No effect since v2.6.33: slurm/ is packed with the "
+                            "run and nothing is deleted from Data/ by the pack.")
     add_slurm_resource_args(parser)
     sl = SETTINGS["slurm"]
     parser.set_defaults(slurm_mem=sl["mem"],
@@ -781,12 +764,13 @@ def _main():
             summary_lines += [f"  - {f}" for f in HEALTH_REPORT_FAILURES]
         summary_lines.append(f"Full log: {log_file}")
         summary_lines.append(f"Artifacts archive: {archive_path}")
+        export = os.path.join("Data_Export", run_exp_name(args.stamp, consensus))
         if args.pack_results:
-            summary_lines.append("Full results    : Data_Export/*.tar.xz "
+            summary_lines.append(f"Full results    : {export}/calibration, experiment "
                                  "(packing job submitted below)")
         if args.prepare_figures:
             summary_lines.append("Figure data     : Data/figures/ (prepared below)"
-                                 + (", packed into Data_Export/figures/" if args.pack_results else ""))
+                                 + (f", packed into {export}/figures/" if args.pack_results else ""))
 
         for line in summary_lines:
             _log(log_fh, line, console=True)
@@ -804,10 +788,9 @@ def _main():
 
         if args.pack_results:
             _log(log_fh, "\n===== Packing results for download =====")
-            packed = compress_results(args.stamp, log_fh, consensus,
-                                      keep_slurm_logs=not args.drop_slurm_logs)
+            packed = compress_results(args.stamp, log_fh, consensus)
             if packed is not None:
-                _say(log_fh, "pack job submitted: Data_Export/*.tar.xz when it finishes")
+                _say(log_fh, f"pack job submitted: {export}/ when it finishes")
             job = _SBATCH_JOB_ID_RE.search(packed or "")
             step("pack job submitted", packed is not None,
                  f"pack_job={job.group(1)}" if job else "no job id")

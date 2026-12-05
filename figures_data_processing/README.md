@@ -129,10 +129,11 @@ python -I figures_data_processing/prepare.py --stamp 2 --local [--procs 2] [--pa
 A pipeline run does the same once its experiments are sealed:
 `run_impact_long_shedders_pipeline.py --prepare-figures [--pack-results]`
 (Slurm jobs under `--runner slurm`, `--local` otherwise). `--pack-results`
-packs the run's data into `Data_Export/*.tar.xz`, and with `--prepare-figures`
-also the figure data into `Data_Export/figures/`. Both are off by default.
+packs the run's data into its run export, `Data_Export/<name>_#<stamp>/`
+(`calibration/`, `experiment/`), and with `--prepare-figures` also the figure
+data (`figures/`). Both are off by default.
 `scripts/launchers/run_pipeline_and_grid.sh` runs `prepare.py --slurm` as its stage 2 and
-packs both the run data and the figure data unless `--no-compress`.
+packs both unless `--no-compress`; see "The run export" below.
 
 | step | `--local` runs | `--slurm` job | depends on |
 |---|---|---|---|
@@ -142,7 +143,7 @@ packs both the run data and the figure data unless `--no-compress`.
 | fig1_model | `fig1_model.py export` | `slurm_fig1_model.sh` (1 h, 8G, 1 cpu) | -- |
 | explore | `warm_explore.py` at the operating point, its Figure 5 panel and S3's levels | `slurm_explore.sh` at every (k, m_T) of the grid (2 h, 16G, 4 cpu), then one task for the Figure 5 panels at each pair and at S4's levels (6 h) | -- |
 | grid | `compute.py` at the operating point; `--all-builds`: `sweep.py` | `slurm_precompute.sh`, one (k, m_T) group of 8 builds a task, 21 tasks (3 h, 16G, 4 cpu) | -- |
-| warm | `warm_panels.py` | `slurm_warm.sh`, 32 shards (1 h, 8G, 4 cpu) | grid, tx, explore |
+| warm | `warm_panels.py` | `slurm_warm.sh`, 32 shards by a hash of each job (1 h, 8G, 4 cpu) | grid, tx, explore |
 | pack | `pack_cache.sh --here` (`--partial` unless `--all-builds`) | `pack_cache.sh` (3 h, 16G, 8 cpu) | everything, afterany |
 
 `--slurm` is `run_precompute.sh` with `--no-pack` unless `--pack`; calling it
@@ -163,13 +164,59 @@ log says which. `fig1/` is never packed (`layout.LOCAL`), because it holds
 values derived from the patient data; `layout.py pack` refuses a patient file
 in any section and any file in `fig1_model/` other than `fig1_model.FILES`.
 
-The pack job (`layout.py pack`) writes `Data_Export/figures/<name>_<stamp>/`:
+The pack job (`layout.py pack`) writes `Data_Export/<name>_#<stamp>/figures/`
+(`Data_Export/figures/<name>_<stamp>/` until v2.6.33, still `--out`):
 one `.tar.gz` per section (exploration, fig2..fig5, fig1_model), only
 builds at the current hash, split into `_partNN` files of at most 1 GB that each
 unpack on their own, plus a manifest with checksums and the extract line. A
 missing `tx/` or `runs/` is a warning, a partial grid is a refusal (exit 3).
 The warm pass skips a memo only if its file exists, and the file name carries
 the hash of the code that computes it, so a changed panel re-warms itself.
+
+## The run export
+
+A production run ends as one folder, `Data_Export/<name>_#<stamp>/`
+(`scripts/run_export.py`; `<name>` is `impact_long_shedders`, `_amx` for argmax):
+
+```
+calibration/   calibration_partN.tar.xz: the cal_1 and cal_2 groups, the auto calibration experiment
+experiment/    experiment_partN.tar.xz: the production groups, the sanity grid
+figures/       the studio pack (above) and records/: setup_data/ (settings, code_version.json,
+               the calibration table), Fit_results/, the pipeline logs, fit and sanity plots
+MANIFEST.txt   what each folder holds, every archive's size, member count and sha256, the restore command
+```
+
+An experiment directory's `02_Simulations`, `03_Repeats` and `04_Output`
+entries go to the folder of their group (`calib_long__*`, `calib_std__*` to
+calibration, `exp__*` to experiment); everything else in it (`01_Settings`,
+`setup_data`, `Fit_results`, `05_Plots`, `experiment_state.json`, `slurm/`)
+is copied into both, so either restores on its own into a usable experiment.
+
+Stage 1's pack job writes calibration/ and experiment/ (`run_export.py pack`),
+stage 2's pack job figures/, and the finalize job (`finalize_#<stamp>`, after
+the check job, `scripts/launchers/stage2_check.sh`) the records and
+MANIFEST.txt. It then deletes the run's experiment directories
+(`run_export_dirs`) and its figure store `Data/figures/<name>_<stamp>/`, by
+their computed paths, only if the run summary and the stage 2 summary are
+PASS and every archive verified: the pack's full decompression and member
+count, every checksum again, and the source counted again. `Data/logs/` stays;
+patient files and `fig1/` are never deleted. Anything else keeps Data/, and
+`===== export summary #<stamp>` in the pipeline log says why. `--keep-data` on
+the launcher keeps it anyway.
+
+```bash
+bash scripts/restore_run.sh Data_Export/impact_long_shedders_#S              # all
+bash scripts/restore_run.sh Data_Export/impact_long_shedders_#S experiment   # or calibration, figures
+bash scripts/repack_run.sh --stamp S [--delete-data] [--no-warm]              # a run packed before v2.6.33
+```
+
+Both submit themselves as Slurm jobs on a login node (`--here` runs them in
+the shell). restore checks every checksum and refuses to overwrite anything in
+Data/ (a shared file already there and identical is left alone). repack packs
+from Data/, runs `pack_cache.sh --here` (its warm pass computes what failed
+warm shards left; a partial grid is refused), and with `--delete-data` deletes
+the run's Data/ if the export verified and the run summary is PASS. It never
+touches an export in the old layout.
 
 ## Checks
 

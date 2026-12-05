@@ -13,7 +13,6 @@ Measured cold, run #2, 168 builds:
     panel 1h  not timed  key [build, burn-in]             336 keys  (Figure 4; S2 reads it at every build)
     panel 2        ~0 s  key [burn-in]                      2 keys
     panel 3     0.18 s   key [build, m_T, m_F]           1,344 keys
-    episodes    0.04 s   key [build, m_T, m_F]           1,344 keys
     across      1.0 s    key [build, present]              168 keys
     daily       0.8-3.3s key [k, scenario, seed, m_T]    one per seed the build holds
 
@@ -32,11 +31,13 @@ so an edit to panel1 re-warms p1 without being told to.
     python figures_data_processing/warm_panels.py --stamp 2 --shard 3/16   # 4th of 16
     python figures_data_processing/warm_panels.py --stamp 2 --shard 0/32 --list  # jobs per shard
 
---shard I/N takes every N-th job from I, so each shard gets a mix of kinds.
+--shard I/N takes the jobs whose key hashes to I mod N (shard_of), so no
+shard gets every value of one axis; within a shard the plan's order stands.
 figures_data_processing/slurm_warm.sh runs the N shards as an array; a key two shards
 both reach is just computed twice.
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -62,8 +63,7 @@ BURNIN = (True, False)
 BASE = {"k": "7", "win": "15", "prom": "0.1", "lo": "0.1", "hi": "0.9",
         "window": "post"}
 
-KINDS = ("p2", "p1", "p1c", "p1h", "p3", "episodes", "across",
-         "daily")
+KINDS = ("p2", "p1", "p1c", "p1h", "p3", "across", "daily")
 
 
 def builds_on_disk(store):
@@ -108,8 +108,6 @@ def plan(store, kinds):
         jobs += [("p1h", _q(p, n="1h", burnin=int(b))) for p in ps for b in BURNIN]
     if "p3" in kinds:
         jobs += [("p3", _q(p, n=3, mf=mf)) for p in ps for mf in MF_VALUES]
-    if "episodes" in kinds:
-        jobs += [("episodes", _q(p, mf=mf)) for p in ps for mf in MF_VALUES]
     if "across" in kinds:
         jobs += [("across", _q(p)) for p in ps]
     if "daily" in kinds and ps:
@@ -122,6 +120,17 @@ def plan(store, kinds):
     return ps, jobs
 
 
+def shard_of(job, n):
+    return int(hashlib.sha1(json.dumps(job, sort_keys=True).encode()).hexdigest()[:8], 16) % n
+
+
+def shard(jobs, i, n):
+    """Shard i of n. Not jobs[i::n]: the plan nests axes, so a stride picks
+    one value of an inner axis (with 32 shards, every m_F = 0 job landed on
+    shards 2, 10, 18, 26, CHANGELOG 2.6.33)."""
+    return [j for j in jobs if shard_of(j, n) == i]
+
+
 STORE = None
 
 
@@ -131,8 +140,6 @@ def _one(job):
     try:
         if kind in ("p1", "p1c", "p1h", "p2", "p3"):
             panels.panel(STORE, q)
-        elif kind == "episodes":
-            panels.episode_view(STORE, q)
         elif kind == "across":
             panels.across(STORE, q)
         elif kind == "daily":
@@ -194,13 +201,13 @@ def main():
         print(f"[warm] {len(ps)} builds, {len(jobs)} jobs over {sn} shard(s)")
         print("shard " + " ".join(f"{k:>8s}" for k in ks) + "    total")
         for i in range(sn):
-            sh = jobs[i::sn]
+            sh = shard(jobs, i, sn)
             print(f"{i:5d} " + " ".join(f"{sum(j[0] == k for j in sh):8d}" for k in ks)
                   + f" {len(sh):8d}")
         print("total " + " ".join(f"{sum(j[0] == k for j in jobs):8d}" for k in ks)
               + f" {len(jobs):8d}")
         return 0
-    jobs = jobs[si::sn]
+    jobs = shard(jobs, si, sn)
     print(f"[warm] store  {store}")
     print(f"[warm] builds {len(ps)} readable at code {compute.code_hash()}")
     for k in KINDS:

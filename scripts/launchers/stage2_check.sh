@@ -3,7 +3,7 @@
 # stage2_check.sh -- stage 2 of a run, and its verdict. run_pipeline_and_grid.sh
 # runs it inside the prepare job, production and --smoke alike:
 #
-#     stage2_check.sh STAMP LOG -- PREPARE_CMD...
+#     stage2_check.sh STAMP LOG [--finalize ARGS...] -- PREPARE_CMD...
 #
 # Runs PREPARE_CMD (prepare.py --slurm), reads the job ids run_precompute.sh
 # prints (array, tx, explore, runs, warm, fig1_model, pack) and the stage-1
@@ -12,6 +12,13 @@
 # `stage2_check.sh --check STAMP LOG IDS...`: sacct state of every job and
 # array task, "===== stage 2 summary #STAMP: PASS|FAIL =====" appended to LOG
 # (the pipeline log), PASS only if every one COMPLETED; exit 1 on FAIL.
+#
+# --finalize ARGS: after the check job (afterany) the finalize job,
+# finalize_#STAMP (test_smoke_finalize_#STAMP), runs
+# `scripts/run_export.py finalize --stamp STAMP --log LOG ARGS` (ARGS:
+# --consensus M --store B [--keep-data]): records, verification and MANIFEST.txt
+# of the run export, then the run's Data/ deleted only if both summaries are
+# PASS and the export verified; "===== export summary #STAMP =====" in LOG.
 # ============================================================================
 set -o pipefail
 summary() {   # verdict lines... -> LOG and stdout
@@ -37,11 +44,17 @@ if [ "$1" = "--check" ]; then
 fi
 
 STAMP="$1"; LOG="$2"; shift 2
+FIN=()
+if [ "$1" = "--finalize" ]; then
+    shift
+    while [ $# -gt 0 ] && [ "$1" != "--" ]; do FIN+=("$1"); shift; done
+fi
 [ "$1" = "--" ] && shift
 OUT=$("$@" 2>&1 | tee /dev/stderr)
 RC=$?
 if [ "$RC" -ne 0 ]; then
-    summary "===== stage 2 summary #$STAMP: FAIL =====" "  prepare.py exited $RC (its output: the prepare job's .out)"
+    summary "===== stage 2 summary #$STAMP: FAIL =====" "  prepare.py exited $RC (its output: the prepare job's .out)" \
+        "  Data/ kept: no finalize job"
     exit "$RC"
 fi
 IDS=$(printf '%s\n' "$OUT" | grep -E '^  (array|tx|explore|runs|warm|fig1_model|pack) ' \
@@ -62,3 +75,10 @@ J=$(sbatch --parsable "${QOS[@]}" --job-name="${PFX}check_#$STAMP" --dependency=
         --wrap="bash scripts/launchers/stage2_check.sh --check '$STAMP' '$LOG' $IDS") || {
     summary "===== stage 2 summary #$STAMP: FAIL =====" "  sbatch refused the check job"; exit 1; }
 echo "stage 2 check job ${J%%;*} after: $IDS"
+[ "${#FIN[@]}" -gt 0 ] || exit 0
+FCMD=$(printf '%q ' "$(command -v python)" -I scripts/run_export.py finalize --stamp "$STAMP" --log "$LOG" "${FIN[@]}")
+F=$(sbatch --parsable "${QOS[@]}" --job-name="${PFX}finalize_#$STAMP" --dependency="afterany:${J%%;*}" \
+        --time=06:00:00 --mem=8G --cpus-per-task=4 --chdir="$PWD" --open-mode=append \
+        --output="${LOG%.log}_finalize.out" --wrap="$FCMD") || {
+    summary "===== export summary #$STAMP: FAIL =====" "  sbatch refused the finalize job; Data/ kept"; exit 1; }
+echo "finalize job ${F%%;*} after the check job: $FCMD"

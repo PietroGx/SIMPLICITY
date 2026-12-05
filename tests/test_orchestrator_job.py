@@ -197,7 +197,8 @@ def test_launch():
         plog = os.path.join(CLONE, 'Data', 'logs', 'pipeline', f'impact_long_shedders_pipeline_#{stamp}.log')
         check(f'{label}: job 2 command == v2.6.23 stage 2, under stage2_check.sh with the pipeline log',
               c2 == ['env', 'SIMPLICITY_SLURM_QOS=standard', 'bash', 'scripts/launchers/stage2_check.sh', stamp,
-                     plog, '--', 'python', '-I', 'figures_data_processing/prepare.py',
+                     plog, '--finalize', '--consensus', 'distribution', '--store',
+                     os.path.join(CLONE, 'Data', 'figures'), '--', 'python', '-I', 'figures_data_processing/prepare.py',
                      '--slurm', '--yes', '--stamp', stamp, '--exp-name', 'impact_long_shedders',
                      '--seeds', seeds, '--pack'], str(c2))
         check(f'{label}: launcher log impact_long_shedders_pipeline_and_grid_#S_<time>.log',
@@ -518,7 +519,8 @@ def test_smoke_launch():
     check('job 2: test_smoke_prepare after job 1, stage2_check.sh around prepare.py on the test store',
           o2.get('--job-name') == f'test_smoke_prepare_#{stamp}' and o2.get('--dependency') == 'afterok:4242'
           and c2 == ['env', 'SIMPLICITY_SLURM_QOS=standard', 'SIMPLICITY_SMOKE=1', 'bash',
-                     'scripts/launchers/stage2_check.sh', stamp, log, '--', 'python', '-I',
+                     'scripts/launchers/stage2_check.sh', stamp, log, '--finalize', '--consensus', 'distribution',
+                     '--store', os.path.join(CLONE, 'Data', 'test_smoke_figures'), '--', 'python', '-I',
                      'figures_data_processing/prepare.py', '--slurm', '--yes', '--stamp', stamp,
                      '--exp-name', 'test_smoke_impact_long_shedders', '--seeds', '2', '--store',
                      os.path.join(CLONE, 'Data', 'test_smoke_figures'), '--pack', '--', '--warm-shards', '4'],

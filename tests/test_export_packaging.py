@@ -170,7 +170,7 @@ def test_artifacts_archive():
 
 # ===========================================================================
 def test_compress_command():
-    print('\n=== the export command names directories; no SOURCE_DIR/SUFFIX')
+    print('\n=== the export command: scripts/run_export.py pack, a Slurm job')
     captured = {}
 
     class FakeResult:
@@ -179,7 +179,6 @@ def test_compress_command():
 
     def fake_run(cmd, **kw):
         captured['cmd'] = cmd
-        captured['env'] = kw.get('env')
         return FakeResult()
 
     log = io.StringIO()
@@ -187,30 +186,15 @@ def test_compress_command():
     pipeline.subprocess.run = fake_run
     try:
         for mode in cfg.CONSENSUS_MODES:
-            pipeline.compress_results(4, log, mode, keep_slurm_logs=True)
+            pipeline.compress_results(4, log, mode)
             cmd = captured['cmd']
-            check(f'{mode}: calls the packer',
-                  os.path.basename(cmd[0]), 'package_simplicity_data.sh')
-            dirs = [cmd[i + 1] for i, a in enumerate(cmd) if a == '--dir']
-            check(f'{mode}: --dir list is run_export_dirs',
-                  dirs, cfg.run_export_dirs(4, mode))
-            check(f'{mode}: tagged with the experiment',
-                  cmd[cmd.index('--tag') + 1], f'{cfg.exp_name(mode)}_#4')
+            check(f'{mode}: calls run_export.py pack',
+                  (os.path.basename(cmd[2]), cmd[3]), ('run_export.py', 'pack'))
+            check(f'{mode}: the stamp and the mode',
+                  (cmd[cmd.index('--stamp') + 1], cmd[cmd.index('--consensus') + 1]), ('4', mode))
             check(f'{mode}: submitted to slurm', '--slurm' in cmd, True)
-            # the old call was [script, "Data", "_#4", "--slurm"]
-            check(f'{mode}: no bare suffix argument', '_#4' in cmd, False)
-            check(f'{mode}: no bare source directory', 'Data' in cmd, False)
-        check('slurm logs kept when asked',
-              captured['env']['SIMPLICITY_KEEP_SLURM_LOGS'], '1')
-        pipeline.compress_results(4, log, cfg.DEFAULT_CONSENSUS,
-                                  keep_slurm_logs=False)
-        check('and dropped when not',
-              captured['env']['SIMPLICITY_KEEP_SLURM_LOGS'], '0')
+            check(f'{mode}: no glob, no bare suffix', '_#4' in cmd or 'Data' in cmd, False)
 
-        # carried over from tests/test_parallel_dispatch.py, retired with the
-        # per-scenario threading it was written for: the data is on disk and
-        # intact whatever the packer does, so a packing failure is reported
-        # rather than raised -- it must not read as a failed run.
         class Failed:
             returncode = 1
             stdout = 'pixz not found'
@@ -219,10 +203,7 @@ def test_compress_command():
         out = pipeline.compress_results(4, log, cfg.DEFAULT_CONSENSUS)
         check('a packing failure is reported, not raised', out, None)
         check('and the log says how to pack it by hand',
-              '--dir' in log.getvalue() and 'packaging exited 1' in log.getvalue(),
-              True)
-        check('with the slurm logs kept',
-              'SIMPLICITY_KEEP_SLURM_LOGS=1 ' in log.getvalue(), True)
+              'run_export.py pack' in log.getvalue() and 'packaging exited 1' in log.getvalue(), True)
     finally:
         pipeline.subprocess.run = real_run
 

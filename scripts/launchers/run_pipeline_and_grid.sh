@@ -36,7 +36,18 @@
 #        It runs under scripts/launchers/stage2_check.sh, which submits
 #        check_#<stamp> after every stage-2 job and the stage-1 pack job
 #        (afterany): "===== stage 2 summary #<stamp>: PASS|FAIL =====" is
-#        appended to the pipeline log, after stage 1's run summary.
+#        appended to the pipeline log, after stage 1's run summary. Then
+#        finalize_#<stamp> (afterany on the check job, unless --no-compress)
+#        completes the run export (GLOSSARY.md), Data_Export/<experiment>/:
+#        calibration/ and experiment/ (stage 1's pack job), figures/ (stage 2's
+#        pack job) plus records/, and MANIFEST.txt with every checksum.
+#
+# The run's Data/ is deleted at the end: its experiment directories and its
+# figure store Data/figures/<name>_<stamp>/ (Data/logs/ stays), only if the
+# run summary and the stage 2 summary are PASS and every archive of the export
+# verified (scripts/run_export.py finalize); otherwise it is kept and the
+# pipeline log's "===== export summary" says why. --keep-data keeps it anyway.
+# Back from the export: bash scripts/restore_run.sh Data_Export/<experiment>.
 #
 # Resume: --stamp S naming a run that exists continues it (stage 1 gets
 # --resume): completed simulations are kept, the rest re-run, every phase
@@ -54,9 +65,8 @@
 # experiment name, test_smoke_impact_long_shedders under --smoke (--verbose
 # prints them on screen too). --check-only writes no log.
 #
-# Nothing is destructive by default: the pipeline keeps each experiment's
-# slurm/ logs and the run is packed into Data_Export. --drop-slurm-logs and
-# --no-compress are opt-in.
+# --no-compress packs nothing and so deletes nothing. --drop-slurm-logs has no
+# effect since v2.6.33.
 #
 # No 'set -u': conda's activate.d hooks are not nounset-safe.
 # ============================================================================
@@ -95,6 +105,7 @@ YES=0
 CHECK_ONLY=0
 VERBOSE=0
 NO_COMPRESS=0
+KEEP_DATA=0
 DROP_SLURM_LOGS=0
 AUTO=""
 AUTO_SEEDS_ARG=""
@@ -102,7 +113,7 @@ TYPED=()      # the overrides as typed, for the screen
 PASS1=()      # the typed overrides stage 1 takes as they are
 
 usage() {
-    sed -n '2,62p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,69p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     cat <<'EOF2'
 Usage: run_pipeline_and_grid.sh F [flags]       (or --settings F)
 
@@ -138,8 +149,9 @@ Launcher behaviour:
   --store PATH          figure store for the grid               [<repo>/Data/figures]
   --limit N             throttle the grid array                 [none]
   --log PATH            this launcher's log                     [Data/logs/pipeline/...]
-  --no-compress         skip the Data_Export packing (run data and figure data)
-  --drop-slurm-logs     let the packager DELETE each experiment's slurm/ logs
+  --no-compress         no run export (Data_Export/<experiment>/), so no deletion
+  --keep-data           keep the run's Data/ after a verified run export
+  --drop-slurm-logs     no effect since v2.6.33
 EOF2
 }
 
@@ -162,6 +174,7 @@ while [ $# -gt 0 ]; do
         --limit)            LIMIT="$2"; typed "$1" "$2"; shift ;;
         --log)              LOG="$2"; shift ;;
         --no-compress)      NO_COMPRESS=1; typed "$1" ;;
+        --keep-data)        KEEP_DATA=1; typed "$1" ;;
         --drop-slurm-logs)  DROP_SLURM_LOGS=1; typed "$1" ;;
         --auto)             AUTO=1; typed "$1"; PASS1+=("$1") ;;
         --no-auto)          AUTO=0; typed "$1"; PASS1+=("$1") ;;
@@ -409,7 +422,6 @@ STAGE1=(python "$PIPELINE" --settings "$SETTINGS" --stamp "$STAMP" --runner slur
 [ -z "$AUTO_SEEDS_ARG" ] || STAGE1+=(--auto-seeds "$AUTO_SEEDS_ARG")
 STAGE1+=("${PASS1[@]}")
 [ "$NO_COMPRESS" -eq 1 ] || STAGE1+=(--pack-results)
-[ "$DROP_SLURM_LOGS" -eq 0 ] || STAGE1+=(--drop-slurm-logs)
 [ "$RESUME" -eq 0 ] || STAGE1+=(--resume)
 
 # --- a resume: nothing of #S still queued, not sealed, same settings ------
@@ -477,9 +489,12 @@ EXTRA2=()
 [ -z "$LIMIT" ] || EXTRA2+=(--limit "$LIMIT")
 [ "${#EXTRA2[@]}" -eq 0 ] || STAGE2+=(-- "${EXTRA2[@]}")
 PIPE_LOG="Data/logs/pipeline/${NAME}_pipeline_#$STAMP.log"
-# what job 2 runs: prepare.py, and the check job after it
+# what job 2 runs: prepare.py, then the check job and the finalize job
+FIN=()
+[ "$NO_COMPRESS" -eq 1 ] || FIN=(--finalize --consensus "$CONSENSUS" --store "$STORE")
+[ "$NO_COMPRESS" -eq 1 ] || [ "$KEEP_DATA" -eq 0 ] || FIN+=(--keep-data)
 JOB2=(env SIMPLICITY_SLURM_QOS="$SLURM_QOS" "${SMOKE_ENV[@]:1}"
-      bash scripts/launchers/stage2_check.sh "$STAMP" "$ROOT/$PIPE_LOG" -- "${STAGE2[@]}")
+      bash scripts/launchers/stage2_check.sh "$STAMP" "$ROOT/$PIPE_LOG" "${FIN[@]}" -- "${STAGE2[@]}")
 
 # --- what was resolved: the log, and the screen with --verbose -----------
 DETAIL+=$'\n'"  resolved settings"$'\n'
@@ -488,7 +503,7 @@ row "experiment" "${RUN_NAME:-?}_#$STAMP  (consensus: $CONSENSUS)"
 row "calibration seeds" "$CAL_SEEDS per calibration grid point"
 row "experiment seeds" "$EXP_SEEDS per scenario, ${N_SCEN:-?} scenarios"
 row "slurm mem (cal_1 + experiment)" "$SLURM_MEM  (edge_case peaks ~1.57 GB)"
-row "slurm mem cal_2" "${SLURM_MEM_CAL2:-as cal_1}  (cal_2 profiles at 301 MB)"
+row "slurm mem cal_2" "${SLURM_MEM_CAL2:-as cal_1}  (floor ~1.05 GB at N=10000; slurm.mem_cal2)"
 row "slurm time" "${SLURM_TIME:-pipeline default (SIMPLICITY_SLURM_TIME)}"
 row "slurm qos (every sbatch)" "${SLURM_QOS:-none (no --qos passed)}"
 row "orchestrator job" "$ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME  (slurm.orchestrator_*)"
@@ -502,8 +517,8 @@ else
 fi
 row "grid experiment" "${GRID_EXP_NAME:-?} #$STAMP, gate at $GRID_SEEDS seeds"
 row "grid store" "$STORE${LIMIT:+  (array throttled to $LIMIT)}"
-row "packing" "$([ "$NO_COMPRESS" -eq 1 ] && echo 'SKIPPED (--no-compress)' || echo 'Data_Export: run tar.xz + figure tar.gz')"
-row "slurm logs" "$([ "$DROP_SLURM_LOGS" -eq 1 ] && echo 'DELETED by the packager (--drop-slurm-logs)' || echo 'kept')"
+row "run export" "$([ "$NO_COMPRESS" -eq 1 ] && echo 'SKIPPED (--no-compress)' || echo "Data_Export/${GRID_EXP_NAME:-?}_#$STAMP/")"
+row "Data/ after the export" "$([ "$NO_COMPRESS" -eq 1 ] || [ "$KEEP_DATA" -eq 1 ] && echo 'kept' || echo 'deleted if both summaries PASS and the export verified')"
 row "overrides" "${TYPED[*]:-none}"
 DETAIL+=$'\n'"  plan"$'\n'
 DETAIL+="    stage 1  PYTHONUNBUFFERED=1 ${STAGE1[*]}"$'\n'
@@ -523,7 +538,7 @@ SCREEN="$(
         printf '%-10s %s\n' calib "$N_GROUPS cal_1 groups + cal_2 x $CAL_SEEDS seeds; manual (the file's NSR ranges)"
     fi
     printf '%-10s %s\n' slurm "$SLURM_MEM${SLURM_MEM_CAL2:+ (cal_2 $SLURM_MEM_CAL2)}${SLURM_TIME:+, time $SLURM_TIME}, qos ${SLURM_QOS:-none}"
-    printf '%-10s %s\n' figures "$WANT builds, gate $GRID_SEEDS seeds, $([ "$NO_COMPRESS" -eq 1 ] && echo 'NO pack' || echo 'pack after')$([ "$DROP_SLURM_LOGS" -eq 1 ] && echo ', slurm logs DELETED')"
+    printf '%-10s %s\n' figures "$WANT builds, gate $GRID_SEEDS seeds, $([ "$NO_COMPRESS" -eq 1 ] && echo 'NO pack, Data/ kept' || { echo -n "pack after, Data/ "; [ "$KEEP_DATA" -eq 1 ] && echo 'kept (--keep-data)' || echo 'deleted once verified'; })"
     printf '%-10s %s\n' jobs "orchestrator $ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME${BEGIN:+, begins $BEGIN}; prepare after it (afterok), then ${JPFX}check_#$STAMP"
     [ "$RESUME" -eq 0 ] || printf '%-10s %s\n' RESUME "#$STAMP: completed simulations kept, the rest re-run"
     [ "${#TYPED[@]}" -eq 0 ] || printf '%-10s %s\n' overrides "${TYPED[*]}"

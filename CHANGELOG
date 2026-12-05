@@ -5,6 +5,162 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.33 — 2026-12-05 — pietro gerletti
+
+### The run export: one folder per run, Data/ deleted once it verified; restore and repack; the warm OOM
+
+A run was packed into Data_Export/simplicity_export_<run>_<date>_partN.tar.xz
+(every run directory whole) and Data_Export/figures/<name>_<stamp>/, and Data/
+was never cleaned. Now each run ends as one run export (GLOSSARY.md):
+
+    Data_Export/<run>/              <run> = run_exp_name(stamp, consensus)
+      calibration/  calibration_partN.tar.xz, calibration.verified, calibration.paths
+      experiment/   experiment_partN.tar.xz, ...
+      figures/      the studio pack (layout.py pack) and records/
+      MANIFEST.txt  owned/shared paths per folder, size, members and sha256 of every
+                    archive and record, the restore command
+
+The split (scripts/run_export.py `plan`): in every run directory
+(run_export_dirs), 02_Simulations/sim_NNN__* (group from 01_Settings'
+simulations), 03_Repeats/<group> and 04_Output/<group> go to the folder of
+their group's phase (calib_long, calib_std -> calibration; exp -> experiment);
+`sanity/` to experiment; the auto calibration experiment whole to calibration;
+everything else of the directory (01_Settings, setup_data, Fit_results,
+05_Plots, experiment_state.json, slurm/, anything new) is "shared" and packed
+into both. Restoring either folder alone gives a valid experiment directory
+(01_Settings lists the other phase's groups, whose output directories are
+absent; get_simulation_output_dirs skips those). An argmax run works the same:
+the _amx directory's setup_data is shared, so calibration/ carries the table.
+
+- scripts/package_simplicity_data.sh: a third mode, `--path P ... --base B
+  --out DIR --name NAME`: exactly these paths, members relative to B (Data/...),
+  DIR/NAME_partN.tar.xz, and DIR/NAME.verified ("archive members sha256")
+  written only once every part verified (full decompression, member count).
+  Deletes nothing; clears its own earlier parts. SOURCE_DIR/SUFFIX and --dir
+  are unchanged (archive_paper_runs.sh, nsr_sensitivity_analysis.py).
+- scripts/run_export.py: `pack` (calibration/ and experiment/; `--slurm`:
+  16 CPUs, 32G, 12 h, job `pack_#S`, test_smoke_ under --smoke, log
+  Data/logs/packaging/<EXP_NAME>_pack_#S_<id>.out), `finalize`, `restore`,
+  `repack`, `plan`.
+- finalize: copies the records into figures/records/ (setup_data, Fit_results
+  of both directories, top-level 05_Plots of the calibration and auto
+  calibration experiments, the sanity plot, the artifacts zip, every
+  Data/logs/pipeline file of the run), verifies, writes MANIFEST.txt, decides,
+  and appends "===== export summary #S: PASS|FAIL =====" (PASS = verified) with
+  "Data/ deleted: ..." or "Data/ kept: <reasons>" to the pipeline log.
+  Verified means: calibration/ and experiment/ each have NAME.verified, the
+  archives on disk are exactly those, each sha256 recomputed matches, the part
+  owns at least one path, and the source counted again (what `find` would
+  list) equals the archives' member count; figures/ has one studio manifest of
+  this experiment, each archive's sha256 matches it, each decompresses fully
+  with its member count, an exploration section exists, and the store's
+  current files per section (layout.section_files) equal the pack's.
+  Deleted only if: no --keep-data, the export verified, the last
+  "===== run summary <EXP_NAME> #S" is PASS, the last "===== stage 2 summary
+  #S" is PASS and after it, and every target is a real directory strictly
+  inside Data/ by path and by realpath. Targets are computed, never globbed:
+  run_export_dirs(S, M) and layout.root_dir(store, S, exp_name(M)). Under
+  them, patient files and fig1/ are kept and everything else deleted. Data/logs/
+  is never a target. Under SIMPLICITY_SMOKE=1, after deleting, it restores
+  calibration/ and compares every file's sha256 with the source before deletion.
+- restore (scripts/restore_run.sh Data_Export/<run> [calibration|experiment|
+  figures|all]): checks every listed file's size and sha256 against
+  MANIFEST.txt first, refuses if any owned path or the figure store exists,
+  lists every archive (regular files and directories only, under the
+  manifest's paths, the manifest's member count), extracts into
+  Data/.restore_<part>_<run>, refuses if any file would replace a different
+  one (an identical shared file is left), then moves. figures/ goes through
+  layout.unpack (its build-hash refusal stays; --force-hash). On a login node
+  the script submits itself (8 CPUs, 16G, 6 h, --qos from
+  SIMPLICITY_SLURM_QOS/SBATCH_QOS); --here runs it in the shell.
+- repack (scripts/repack_run.sh --stamp S [--consensus M] [--delete-data]
+  [--no-warm]): packs calibration/ and experiment/ from Data/, then
+  pack_cache.sh --here with DEST=<export>/figures and SEEDS from the run's
+  recorded seeds.exp (its warm pass computes what failed shards left; a
+  partial grid exits 3), then finalize with --repack: the stage 2 summary is
+  not required (N3000's is FAIL because of the warm OOM, which this redoes),
+  the run summary is; Data/ is deleted only with --delete-data. Never touches
+  Data_Export/simplicity_export_* or Data_Export/figures/. Submits itself
+  (16 CPUs, 48G, 24 h).
+- figures_data_processing/layout.py: `pack --dest DIR`, default
+  Data_Export/<name>_#<stamp>/figures (`export_figures_dir`); `--out` keeps the
+  old <OUT>/<name>_<stamp>/. pack_cache.sh passes DEST through.
+  run_precompute.sh's printed paths follow.
+- scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py:
+  `compress_results` runs `run_export.py pack --slurm` (the printed
+  "Submitted batch job N" still becomes pack_job=N, which the check job waits
+  on). --drop-slurm-logs is accepted and has no effect: the --path mode never
+  deletes slurm/, and the run goes whole with Data/.
+- scripts/launchers/stage2_check.sh: `STAMP LOG --finalize ARGS -- CMD`
+  submits finalize_#S (test_smoke_finalize_#S), afterany on the check job,
+  4 CPUs, 8G, 6 h, output <pipeline log>_finalize.out. A failed prepare.py
+  writes "Data/ kept: no finalize job".
+- scripts/launchers/run_pipeline_and_grid.sh: hands stage2_check.sh
+  `--finalize --consensus M --store STORE` unless --no-compress; `--keep-data`
+  adds --keep-data. The screen and log say where the export goes and whether
+  Data/ is deleted. The cal_2 memory row said "(cal_2 profiles at 301 MB)";
+  now "(floor ~1.05 GB at N=10000; slurm.mem_cal2)" (CHANGELOG 2.6.32).
+
+### The warm array's OOM: every m_F = 0 job on shards 2, 10, 18, 26
+
+N3000's warm array (figures_data_processing/slurm_warm.sh, 32 shards, 8G)
+lost shards 2, 10, 18, 26 to OUT_OF_MEMORY. Shard i took `jobs[i::32]`
+(warm_panels.py:203 at v2.6.32) of a plan that lists p2 (2 jobs), p1, p1c,
+p1h (2 per build each), then p3 and episodes with the 8 MF_VALUES innermost
+(warm_panels.py:110, 112). With 168 builds p3 starts at job 1010 and episodes
+at 2354, both 18 mod 32, so jobs 1010 + 8b + m land on shard 18 + m mod 8: every
+m_F = 0 job of both kinds went to the shards 2 mod 8, and nothing else is
+peculiar to them (the shards 3 mod 8 read the same builds at m_F = 0.01).
+episodes calls panels.episode_view (panels.py:791), which pools every
+emergence episode of a build over all simulations (:808) and bootstraps the
+pool with _boot (:812 -> :282), `rng.choice(v, size=(2000, n))`: 2000 x n
+int64 indices plus 2000 x n floats, 32 KB per episode. At m_F = 0 no episode
+is filtered, so n is largest, and four workers share the 8G. This is a reading
+of the code: N3000's builds are not here, so n was not measured. episode_view
+is also not memoised (no _memo), so warming it computed and threw away.
+
+- warm_panels.py: the episodes kind is gone; `shard(jobs, i, n)` assigns a job
+  by a hash of its kind and request (`shard_of`), so no shard gets every value
+  of an axis; within a shard the plan's order stands. On the 168-build grid
+  every shard gets 1-11 m_F = 0 p3 jobs instead of 0 or 42.
+- Not changed: episode_view itself (BACKLOG), the 8G.
+
+Tests: tests/test_run_export.py (new; fixture runs under SIMPLICITY_SMOKE=1 in
+test_run_export_* scratch, stamps test-run-export-N, each with Data/reference.txt
+copied in): pack -> finalize -> delete -> restore of calibration/, experiment/,
+figures/ alone and all, byte-identical to the run before packing; a second
+restore over it, a shared file that differs and a corrupt archive refused with
+nothing changed; calibration/ after experiment/ accepted; deletion refused on
+stage 1 FAIL, stage 2 FAIL, stage 2 missing, a corrupt archive, a source
+changed after the pack, --keep-data and a store resolving outside Data/; a
+patient file refused by the pack, fig1/ and patient files kept by the delete;
+the sibling stamp -20 of -2 untouched; argmax; repack (pack_cache.sh --here
+--no-warm on 168 fake builds, stage 2 FAIL) deletes with --delete-data,
+restores identically and leaves an old-layout export alone; restore_run.sh and
+repack_run.sh submit themselves with --qos; stage2_check.sh --finalize submits
+the finalize job after the check job. tests/test_warm_shards.py (new; fails on
+v2.6.32, which has no shard()): the legacy stride puts all 168 m_F = 0 p3 jobs
+on shards 2, 10, 18, 26 (negative control); shard() spreads them and
+partitions the plan; no episodes kind. tests/test_export_packaging.py,
+test_launcher_args.py and test_orchestrator_job.py follow the new commands.
+tests/test_consensus_pipelines.py fails before and after this change
+(dm.slurm_qos_args missing in its stub); not touched.
+
+What a pull does to a run in progress: the orchestrator has its modules
+loaded, so its compress_results is the old one, which calls
+package_simplicity_data.sh --dir from disk (still supported: old layout).
+Job 2's command line was fixed at submission, without --finalize, so no
+finalize job is submitted and nothing is deleted; but stage 2 runs the new
+run_precompute.sh, slurm_warm.sh and pack_cache.sh from disk, so the warm uses
+the new sharding and the figure pack lands in Data_Export/<run>/figures/.
+repack_run.sh completes the export afterwards.
+
+No recalibration required. Build hash unchanged (compute.py, clustering.py,
+clade_preprocess.py untouched). panels.py untouched, so no panel cache is
+invalidated.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.32 — 2026-12-05 — pietro gerletti
 
 ### cal_2 at N=10000: 4G per task; a group that lost every simulation stops the stage; a resume may change task memory
