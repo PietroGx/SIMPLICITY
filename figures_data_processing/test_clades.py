@@ -582,7 +582,9 @@ def keys(top):
                # v2.6.42, merged from r-switch: the exporter's sib_rank/total_tx, the runs/ refresh, fig1 daily
                "BACKLOG.md", "figures_data_processing/README.md", "figures_data_processing/export_clade_explorer.py",
                "figures_data_processing/slurm_refresh_runs.sh", "figures_data_processing/fig1.py",
-               "figures_data_processing/test_fig1_mirrors_pipeline.py"}
+               "figures_data_processing/test_fig1_mirrors_pipeline.py",
+               # v2.6.44, merged from r-switch: one definition of defining mutations (re-keys every build)
+               "simplicity/clustering.py", "tests/test_clustering_defining.py"}
     check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
     bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
     be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")
