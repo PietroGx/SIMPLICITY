@@ -11,6 +11,15 @@ it invalidates output produced before it.
 
 ## Blockers (before next production rerun)
 
+- [ ] **Re-precompute every clade build: one definition of defining mutations
+  (v2.6.44).** clustering.py changed, so compute.code_hash orphans every build.
+  Rerun figures_data_processing/run_precompute.sh on the HPC for N3000 and BIG
+  (Test_R_switch does it itself). No recalibration required.
+  - [ ] GLOSSARY.md "defining mutations" / "`n_defining`": now the root's
+    mutations minus the parent root's, each at its last gain; `n_defining` is
+    no longer "events", it equals the root's divergence from the parent root
+    (>= k for non-founding clades). Needs the owner's approval to edit.
+
 - [x] **cal_2 OOMed at N=10000 and the stage walked on (Test_R_switch
   #20261205-0731).** Resolved v2.6.32. slurm.mem_cal2 is 4G in
   Test_R_switch.json and impact_long_shedders_BIG_N10000_T1825.json; a group
