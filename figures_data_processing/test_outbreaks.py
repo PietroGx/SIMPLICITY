@@ -21,6 +21,7 @@ import outbreaks as ob                                            # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "ab0d256"   # v2.6.34, before outbreaks.py
+RE_KEYED_SINCE = {"p2"}   # v2.6.36, Figure 3's violin and intensity ratio (test_step5.py)
 GATES = {"off": (False, "trunc"), "start": (True, "start"), "trunc": (True, "trunc")}
 MEASURES = {"breakouts": "outbreaks", "cryptic": "cryptic"}
 ok = fail = 0
@@ -393,8 +394,9 @@ def memo_and_keys(top, inp):
     if bp is None or be is None:
         check(False, f"git show {BASE_COMMIT} failed")
         return
-    base = {t: bp.scoped_hash(t) for t in bp.MEMO_DEPS}
-    check(base == after, f"every panels.scoped_hash as at {BASE_COMMIT}: {sorted(after.items())}")
+    base = {t: bp.scoped_hash(t) for t in bp.MEMO_DEPS if t not in RE_KEYED_SINCE}
+    check(base == {t: after[t] for t in base},
+          f"every panels.scoped_hash as at {BASE_COMMIT} but {sorted(RE_KEYED_SINCE)}: {sorted(base.items())}")
     eb, en = explore_keys(be), explore_keys(explore)
     check(eb == en, f"explore's panel and meta deps hashes as at {BASE_COMMIT}: {en}")
     check({"_panel_build", "detect", "_cross"} <= set(ob._panel_deps()),

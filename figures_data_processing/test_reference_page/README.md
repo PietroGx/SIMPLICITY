@@ -1,10 +1,11 @@
 # The page's science on made-up inputs
 
-Copied from SIMPLICITY-suite `tools/studio/checks/reference/` (suite v0.4.27),
+Copied from SIMPLICITY-suite `tools/studio/checks/reference/` (suite v0.4.27, commit 494acb6),
 regenerable there with `node tools/studio/checks/reference_outputs.js --out <folder>`
 (`--pin` for this pinned set). `figures_data_processing/test_outbreaks.py` holds
-`outbreaks.py` equal to it (A3, A7, A8, A9, A11, A12); A1/A4/B1 and A13-A17
-are for later steps.
+`outbreaks.py` equal to it (A3, A7, A8, A9, A11, A12) and
+`test_step5.py` holds panels.py and `fig1_readoff.py` to A14-A17; A1/A4/B1 and
+A13 are for later steps.
 
 These files hold what the Figures studio's page computes today, in its
 JavaScript, on inputs made up for the purpose. They are the reference for the

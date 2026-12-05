@@ -5,6 +5,52 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.36 — 2026-12-05 — pietro gerletti
+
+### Figure 3's violin and intensity ratio, Figure 1's half50 and the m_T tab's size curve move from the page
+
+Four small pieces of science the studio page (SIMPLICITY-suite) computed in its
+JavaScript now come from here; the page will only draw them.
+
+- tab_panel2.js's violin KDE -> `panels._violin`, in `_jump_summary` as
+  `violin: {y, d, bw, kernel: "gauss", bw_rule, n, points: 81}`: a Gaussian
+  KDE of the pooled jump counts, the page's bandwidth (population sd * n^-0.2,
+  0.25 when sd = 0), 81 points from the lowest to the highest non-empty jump.
+  `d` is a density (integrates to 1 before the cut at the data's range); the
+  page width-normalises it when drawing. One value only: 81 points at it,
+  d = 1/(0.25 sqrt(2 pi)). No events: null.
+- **Figure 3's violins and quartiles now come from the full sample**, not the
+  page's 800-event subsample (`p2Sample`, not ported). The quartiles shift
+  slightly (on the fixture histograms the subsample's equal the full sample's
+  in 41 of 50 cases; e.g. Q3 2.25 against 2.0) and the violins are drawn with a
+  narrower bandwidth, since n^-0.2 now runs on every event.
+- tab_panel2.js `p2Ratio` -> `panels._intensity_ratio`, panel2's
+  `intensity_ratio: {ratio, n}` per scenario: long / standard mean intensity,
+  n the smaller of the two simulation counts, ratio null when a mean is
+  missing or the standard mean is 0.
+- tab_fig1.js `f1Half50` -> `fig1_readoff.half50`; `fig1_readoff.load(store)`
+  is fig1.load plus `half50` on each `A.curves` entry. New module so fig1.py
+  and its SOURCES hash stay untouched. A curve that never reaches 0.5 gets
+  **null ("not reached")**; the page gave it the first day after its maximum.
+- tab_across.js `paintSizeBins` and `whatIsLeftTable` -> `panels.across_size`,
+  a new memo tag "across_size" built from the across answer as across_ci and
+  keyed like it: per scenario `survival` (per value, the percentage of clades
+  at or above each doubling bin, to the largest bin over every scenario and
+  value) and `left` (per value: clades, kept_pct, singleton_pct, from the
+  across median rows). **`ref_m` is explicit**: the first value on disk, which
+  the page's table headed "m_T = 0" even when that build is missing (then it
+  is m_T = 0.001). The page's x axis spans only the scenarios shown; ours
+  spans all of them. warm_panels.py warms it; layout.READS_BUILDS lists it.
+- Keys: only "p2" re-keys (its memos rebuild on the next warm); every other
+  panels.scoped_hash and explore's panel and meta hashes are as at v2.6.35.
+  test_outbreaks.py's key proof now excludes p2.
+- figures_data_processing/test_step5.py (new) matches A14 (quartile rule),
+  A15 7/7, A16 7/7 (one deliberate null), A17 22/22 (survival to 1.4e-14,
+  table cells as printed). test_reference_page/README.md names the suite
+  commit, 494acb6.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.35 — 2026-12-05 — pietro gerletti
 
 ### outbreaks.py: Figure 5's outbreak rules, counts, bands and tests move from the page

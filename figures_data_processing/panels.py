@@ -47,7 +47,7 @@ MEMO_DEPS = {
     "p1c": ("panel1_clades", "_load_builds", "_build_dir", "_prev", "_dur"),
     "p3b": ("panel3_breakouts", "_load_builds", "_build_dir", "_prev", "_dur"),
     "p1h": ("panel1_hosts", "_load_builds", "_build_dir", "_boot", "_prev", "_dur"),
-    "p2": ("panel2", "_boot", "_jump_summary"),
+    "p2": ("panel2", "_boot", "_jump_summary", "_violin", "_intensity_ratio"),
     "p3": ("panel3", "_load_builds", "_build_dir", "classes_for", "class_of",
            "emergence_of", "_boot", "_prev", "_dur"),
     "episodes": ("episode_view", "_load_builds", "_build_dir", "emergence_of",
@@ -55,6 +55,7 @@ MEMO_DEPS = {
     "across": ("across", "across_the_set", "values_on_disk", "_load_builds",
                "_build_dir", "_doubling_bins", "_median_per_value", "_median"),
     "across_ci": ("@across", "across_ci", "_across_ci_of", "_boot"),
+    "across_size": ("@across", "across_size", "_across_size_of"),
     "daily": ("run_daily", "_daily_series", "_load_builds", "_build_dir"),
 }
 
@@ -557,11 +558,13 @@ def panel2(store, burnin):
             m = min(nd, acc.shape[1])
             acc[:, :m] += cur[:, :m]
             cnt[:m] += 1
+        it = {h: _boot(v) for h, v in inten.items()}
         out[sc] = dict(
             runs=len(who),
             who_transmits=_boot(who),
             where=({c: _boot(cells[c]) for c in CELLS}),
-            intensity={h: _boot(v) for h, v in inten.items()},
+            intensity=it,
+            intensity_ratio=_intensity_ratio(it),
             jump=({t.split("_")[0]: _jump_summary(*v) for t, v in jumps.items()}
                   if has_jump else None))
         if acc is not None:
@@ -584,7 +587,7 @@ def _jump_summary(hists, means):
         hist[:len(h)] += h
     n = int(hist.sum())
     if not n:
-        return dict(n=0, runs=len(means), hist=[], q=None, mean=_boot(means))
+        return dict(n=0, runs=len(means), hist=[], q=None, violin=None, mean=_boot(means))
     cum = np.cumsum(hist)
     at = lambda i: int(np.searchsorted(cum, i, side="right"))
     def pct(p):
@@ -592,7 +595,33 @@ def _jump_summary(hists, means):
         lo, hi = int(np.floor(x)), int(np.ceil(x))
         return float(at(lo) + (at(hi) - at(lo)) * (x - lo))
     return dict(n=n, runs=len(means), hist=hist.tolist(),
-                q=[pct(p) for p in (25, 50, 75)], mean=_boot(means))
+                q=[pct(p) for p in (25, 50, 75)], violin=_violin(hist), mean=_boot(means))
+
+
+def _violin(hist):
+    """Gaussian KDE of the pooled events, the page's rule on the full sample: bw =
+    population sd * n^-0.2 (0.25 when sd = 0), 81 points from the lowest to the
+    highest non-empty value, a density (integrates to 1 before the cut). One
+    value only: 81 equal points at it, d = 1 / (0.25 sqrt(2 pi))."""
+    v = np.arange(len(hist), dtype=float)
+    n = int(hist.sum())
+    nz = np.flatnonzero(hist)
+    lo, hi = float(nz[0]), float(nz[-1])
+    m = (hist * v).sum() / n
+    sd = np.sqrt(max(0.0, (hist * v * v).sum() / n - m * m))
+    bw = float(sd * n ** -0.2) if sd > 0 else 0.25
+    y = lo + (hi - lo) * np.arange(81) / 80
+    d = (hist * np.exp(-0.5 * ((y[:, None] - v) / bw) ** 2)).sum(1) / (n * bw * np.sqrt(2 * np.pi))
+    return dict(y=y.tolist(), d=d.tolist(), bw=bw, kernel="gauss",
+                bw_rule="sd*n^-0.2 (population sd; 0.25 when sd = 0)", n=n, points=81)
+
+
+def _intensity_ratio(inten):
+    """Figure 3's long / standard intensity: a ratio of the two means, no interval."""
+    L, S = (inten or {}).get("long"), (inten or {}).get("standard")
+    n = min((L or {}).get("n") or 0, (S or {}).get("n") or 0)
+    miss = lambda x: not x or x.get("mean") is None
+    return dict(ratio=None if miss(L) or miss(S) or not S["mean"] else L["mean"] / S["mean"], n=n)
 
 
 # ------------------------------------------------------------------ panel 3
@@ -1038,6 +1067,44 @@ def across_ci(store, q):
     present = values_on_disk(store, p)
     return _memo(store, "across_ci", [p, present],
                  lambda: _across_ci_of(across(store, q)))
+
+
+def _across_size_of(a):
+    """The m_T tab's clade-size curve and its "what is left" table. survival: at
+    each doubling bin from 0 to the largest over every scenario and value, the
+    percentage of clades in that bin and above. left: per value, the median row's
+    clades, as a percentage of ref_m's (the first value on disk) and its singleton
+    percentage."""
+    vals = a["values"]
+    ref_m = vals[0] if vals else None
+    top = max((b["bin"] for d in a["scenarios"].values() for sb in d["size_bins"] for b in sb), default=0)
+    out = {}
+    for sc, d in a["scenarios"].items():
+        surv = []
+        for m, sb in zip(vals, d["size_bins"]):
+            if not sb:
+                continue
+            per = {b["bin"]: b["n"] for b in sb}
+            tot, cum, bins = sum(per.values()), 0, []
+            for b in range(top + 1):
+                bins.append(dict(bin=b, lo=1 << b, share_pct=100 * (1 - cum / max(tot, 1))))
+                cum += per.get(b, 0)
+            surv.append(dict(m=m, bins=bins))
+        med = d["median"]
+        ref = med[0]["clades"] if med else 0
+        left = [dict(m=r["m"], clades=r["clades"], kept_pct=100 * r["clades"] / max(ref, 1),
+                     singleton_pct=100 * r["singleton_frac"]) for r in med]
+        out[sc] = dict(survival=surv, left=left)
+    return dict(kind="across_size", params=a["params"], values=vals, ref_m=ref_m, scenarios=out)
+
+
+def across_size(store, q):
+    """The m_T tab's size curve and table, built from the across answer and
+    memoised on its key, as across_ci."""
+    p = clean_params(q)
+    present = values_on_disk(store, p)
+    return _memo(store, "across_size", [p, present],
+                 lambda: _across_size_of(across(store, q)))
 
 
 EXP_NUM = 1
