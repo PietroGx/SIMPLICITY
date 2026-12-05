@@ -40,9 +40,14 @@ def _serialize_definers_for_clade(def_df: pd.DataFrame) -> List[Dict[str, Any]]:
 # percentage: 0.01 is the same floor the old MIN_TX_FRAC = 1.0 computed.
 MIN_TX_FRAC = 0.01
 
+# Which definition of a clade's defining mutations a clustering table carries;
+# _table_matches refuses any other. 2: the root's mutations minus the parent
+# clade root's, each credited to its last gain on the segment (v2.6.44).
+DEFINING_RULE = 2
+
 
 def _table_matches(path, shared_mut_threshold, min_tx_frac) -> bool:
-    """Was this clustering CSV built by this (k, min_tx_frac)?
+    """Was this clustering CSV built by this (k, min_tx_frac, DEFINING_RULE)?
 
     A table written before v2.5.7 carries neither column, so it cannot be shown
     to match and is rebuilt. Any read failure counts as no match too:
@@ -56,7 +61,8 @@ def _table_matches(path, shared_mut_threshold, min_tx_frac) -> bool:
     if len(head) == 0:
         return False
     for col, want in (("shared_mut_threshold", shared_mut_threshold),
-                      ("min_tx_frac", min_tx_frac)):
+                      ("min_tx_frac", min_tx_frac),
+                      ("defining_rule", DEFINING_RULE)):
         if col not in head.columns:
             return False
         try:
@@ -151,6 +157,7 @@ def get_clustering_for_ssod(
             # back before the file is ever served from cache
             "shared_mut_threshold": int(shared_mut_threshold),
             "min_tx_frac": float(min_tx_frac),
+            "defining_rule": DEFINING_RULE,
             "clade": clade,
             "root_lineage": root_lineage,
             "parent_clade": parent_clade,
@@ -440,7 +447,9 @@ def cluster_lin_into_clades_with_meta(
     per_clade_mut_df  : dict
         { clade_name → DataFrame with columns:
             ['mutation', 'emergence_lineage', 'host_type', 'time'] }
-        These rows are *only* the clade-defining mutations for that clade.
+        One row per defining mutation: the root's mutations minus the parent
+        clade root's (the founding clade: its root's own), each at its LAST
+        gain on the segment, the one the root inherits. len == n_defining.
     clade_meta_df     : pd.DataFrame
         Columns: ['clade','root_lineage','parent_clade','n_defining','start_time']
     """
@@ -527,20 +536,26 @@ def cluster_lin_into_clades_with_meta(
                 clade_branch_counts[clade_path] += 1
                 new_clade = f"{clade_path}.{idx}"
 
-            # Collect clade-defining mutation records from segment nodes
-            records = []
-            defining_set = set()
+            # Defining mutations: the root's set minus the parent clade root's,
+            # each at the last segment node that gained it.
+            parent_root_mut = clade_root_mutset if clade_path != "" else frozenset()
+            last_gain, pos = {}, {n: i for i, n in enumerate(segment_nodes)}
             for node in segment_nodes:
-                node_time = lin2time.get(node)
-                node_host = _norm_host(lin2host.get(node))
                 for m in edge_muts.get(node, ()):
-                    defining_set.add(m)
-                    records.append({
-                        "mutation": m,
-                        "emergence_lineage": node,
-                        "host_type": node_host if node_host is not None else "unknown",
-                        "time": node_time
-                    })
+                    last_gain[m] = node
+            if clade_path == "":
+                last_gain.update((m, current_lin) for m in current_mut)
+            records = []
+            for m in sorted(current_mut - parent_root_mut,
+                            key=lambda m: (pos[last_gain[m]], m)):
+                node = last_gain[m]
+                node_host = _norm_host(lin2host.get(node))
+                records.append({
+                    "mutation": m,
+                    "emergence_lineage": node,
+                    "host_type": node_host if node_host is not None else "unknown",
+                    "time": lin2time.get(node)
+                })
 
             # clade objects
             clade_to_lineages.setdefault(new_clade, set())
@@ -549,7 +564,7 @@ def cluster_lin_into_clades_with_meta(
                 "clade": new_clade,
                 "root_lineage": current_lin,
                 "parent_clade": parent_clade,
-                "n_defining": len(defining_set),
+                "n_defining": len(records),
                 "start_time": lin2time.get(current_lin)
             })
 

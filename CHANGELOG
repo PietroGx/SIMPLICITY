@@ -5,6 +5,61 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.44 — 2026-12-05 — pietro gerletti
+
+### One definition of a clade's defining mutations. Re-precompute required.
+
+One clade carried two counts. `n_defining` (clade_meta) was the DISTINCT
+mutations gained on the segment from the parent clade's root (exclusive) to the
+clade root; the definer table (`per_clade_mut_df`) had one row per GAIN, (segment
+node, edge mutation). The rows feed `n_def_standard`/`n_def_long` in the
+clustering table, the origin vote (`label_clades_from_definers`) and
+figures_data_processing/compute.py's `nlong`. A mutation gained, lost and
+regained on one segment was one in `n_defining` and two in the rows, so `nlong`
+could exceed `ndef`; a mutation gained and then lost was counted in both
+although the clade root does not carry it.
+
+Now (simplicity/clustering.py, cluster_lin_into_clades_with_meta): a clade's
+defining mutations are its root lineage's mutation set minus its parent clade
+root's, one row each, credited to the host, time and lineage of the LAST
+segment node that gained it -- the gain the root inherits. A mutation gained
+and then lost on the segment is not one. The founding clade: its root's own
+set, credited to the root, as before (`wt` carries none, so `n_defining` 0, no
+rows, label founder). `n_defining` is len(rows) everywhere, so `nlong <=
+ndef` holds by construction. Since `founds_clade` tests the same set
+difference, a non-founding clade's `n_defining` is now exactly its root's
+divergence from the parent root, so >= k.
+
+Which lineages found clades does not change: founds_clade, the walk and the
+naming are untouched. Checked against v2.6.33 on 200 random phylogenies with
+back-mutation (k 2/3/4, with and without a support floor: clade_to_lineages,
+lineage_to_clade, names, roots, parents identical) and on the local
+impact_long_shedders #2 runs (all 250 seeds at k 5/7/10, m_T 0.01: 750/750
+clusterings identical; 10 seeds at m_T 0: 30/30).
+
+Measured on those 250 seeds at m_T 0.01, 10,335 clades: n_defining changed in
+11 (HIV_high 6, edge_case 4, HIV_low 1; k 5: 3, k 7: 2, k 10: 6), nlong in 7,
+origin vote in 0, origin group in 0; nlong > ndef before in 0. Every change is
+a gain then loss on the segment; a regain did not occur in these runs (edges
+that lose a mutation are ~0.3% of lineages).
+
+- Cached clustering tables: a `defining_rule` column (DEFINING_RULE = 2) is
+  written and _table_matches refuses a table without it or with another
+  value, so get_clustering_for_ssod rebuilds every old table.
+- compute.code_hash covers clustering.py, so every clade build is orphaned.
+  **Re-precompute required**: rerun figures_data_processing/run_precompute.sh
+  on the HPC for N3000 and BIG; Test_R_switch precomputes by itself. No
+  recalibration: nothing in simplicity/ or scripts/ outside the figure code and
+  scripts/archive/ calls the clustering, so the simulations and calibration are
+  unaffected.
+- scripts/nextstrain.py: reuses an existing table whenever the file exists
+  (nextstrain.py:95, no _table_matches), but reads only `lineages` and
+  `root_lineage` (:105-133), which are unchanged. Its output does not change.
+- tests/test_clustering_defining.py (new): gain; gain, loss, regain across
+  hosts; gain then loss; founding clade; membership vs v2.6.33 and
+  designate_clades; nlong <= ndef; the table marker through
+  get_clustering_for_ssod in a tempdir.
+
 ## Version 2.6.42 — 2026-12-05 — pietro gerletti
 
 Versions 2.6.34 to 2.6.41 live on the studio-compute branch (the studio's
