@@ -6,6 +6,11 @@ The browser must be able to reproduce the pipeline's clustering EXACTLY, so
 what gets shipped is the clustering's own decisions, not an approximation:
 
   parent / host / nedge / depth / tem   one row per lineage
+  egain_ptr / egain, eloss_ptr / eloss  the mutations each lineage's edge gains
+                                        and loses against its parent, as CSR
+                                        (base64 Uint32, n+1 pointers); ids are
+                                        run-local, from the same lin2mut as
+                                        the clustering's edge_muts
   sib_rank                              each lineage's rank under the key the
                                         clustering orders siblings by,
                                         (Time_emergence, name)
@@ -60,6 +65,14 @@ def _b64(a):
     return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode("ascii")
 
 
+def _csr(key, rows):
+    """{key_ptr, key}: per-row id lists as CSR, base64 Uint32."""
+    ptr = np.zeros(len(rows) + 1, np.uint32)
+    ptr[1:] = np.cumsum([len(r) for r in rows])
+    return {f"{key}_ptr": _b64(ptr),
+            key: _b64(np.array([x for r in rows for x in r], np.uint32))}
+
+
 def sample_index(n):
     """Which of a run's n frequency samples the export keeps."""
     return np.unique(np.linspace(0, n - 1, min(N_TIMES, n)).astype(int))
@@ -111,9 +124,13 @@ def _export_seed(job):
     lin2mut = cl.build_lineage_to_mutation_dict(ph)
     depth = np.array([len(lin2mut[m]) for m in names], np.uint16)
     nedge = np.zeros(n, np.uint8)
+    mid, gain, loss = {}, [], []
     for i, m in enumerate(names):
         pm = lin2mut[names[par[i]]] if par[i] >= 0 else frozenset()
-        nedge[i] = min(255, len(lin2mut[m] - pm))
+        g = lin2mut[m] - pm
+        nedge[i] = min(255, len(g))
+        gain.append(sorted(mid.setdefault(x, len(mid)) for x in g))
+        loss.append(sorted(mid.setdefault(x, len(mid)) for x in pm - lin2mut[m]))
     host = np.array([1 if str(h).strip().lower().startswith("long") else 0
                      for h in ph["Host_type"]], np.uint8)
     tem = np.clip(ph["Time_emergence"].to_numpy(float), 0, 65535).astype(np.uint16)
@@ -181,6 +198,7 @@ def _export_seed(job):
         "scenario": scenario, "seed": seed, "n": int(n),
         "thresholds": THRESHOLDS,
         "parent": _b64(par), "host": _b64(host), "nedge": _b64(nedge),
+        **_csr("egain", gain), **_csr("eloss", loss),
         "depth": _b64(depth), "tem": _b64(tem), "sib_rank": _b64(sib_rank), "hosts": _b64(hosts),
         "total_tx": int(total_tx),
         "starts": starts,
