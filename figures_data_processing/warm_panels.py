@@ -14,6 +14,7 @@ Measured cold, run #2, 168 builds:
     panel 2        ~0 s  key [burn-in]                      2 keys
     panel 3     0.18 s   key [build, m_T, m_F]           1,344 keys
     across      1.0 s    key [build, present]              168 keys
+    across_ci not timed  key [build, present]              168 keys  (S6's band, from across)
     daily       0.8-3.3s key [k, scenario, seed, m_T]    one per seed the build holds
 
 m_T is both a build parameter and an argument, and the two always move
@@ -63,7 +64,7 @@ BURNIN = (True, False)
 BASE = {"k": "7", "win": "15", "prom": "0.1", "lo": "0.1", "hi": "0.9",
         "window": "post"}
 
-KINDS = ("p2", "p1", "p1c", "p1h", "p3", "across", "daily")
+KINDS = ("p2", "p1", "p1c", "p1h", "p3", "across", "across_ci", "daily")
 
 
 def builds_on_disk(store):
@@ -110,6 +111,8 @@ def plan(store, kinds):
         jobs += [("p3", _q(p, n=3, mf=mf)) for p in ps for mf in MF_VALUES]
     if "across" in kinds:
         jobs += [("across", _q(p)) for p in ps]
+    if "across_ci" in kinds:
+        jobs += [("across_ci", _q(p)) for p in ps]
     if "daily" in kinds and ps:
         n_seeds = {sc: len(r) for sc, r in
                    panels._load_builds(store, panels.clean_params(ps[0]))[1].items()}
@@ -142,6 +145,8 @@ def _one(job):
             panels.panel(STORE, q)
         elif kind == "across":
             panels.across(STORE, q)
+        elif kind == "across_ci":
+            panels.across_ci(STORE, q)
         elif kind == "daily":
             panels.run_daily(STORE, q)
         return kind, q, time.time() - t0, None

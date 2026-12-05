@@ -50,7 +50,8 @@ MEMO_HOME = {"p1": "fig4", "p1c": "fig4", "p1h": "fig4",
              "p2": "fig3", "p3": "fig5", "p3b": "fig5"}
 # panel-cache tags that read a clade build (panels.MEMO_DEPS); only these can be
 # older than the build they read. _explore, p2 and daily never read one.
-READS_BUILDS = ("p1", "p1c", "p1h", "p3", "p3b", "episodes", "across")
+READS_BUILDS = ("p1", "p1c", "p1h", "p3", "p3b", "episodes", "across",
+                "across_ci")
 LIMIT = 1_000_000_000
 
 

@@ -54,6 +54,7 @@ MEMO_DEPS = {
                  "class_of", "_boot"),
     "across": ("across", "across_the_set", "values_on_disk", "_load_builds",
                "_build_dir", "_doubling_bins", "_median_per_value", "_median"),
+    "across_ci": ("@across", "across_ci", "_across_ci_of", "_boot"),
     "daily": ("run_daily", "_daily_series", "_load_builds", "_build_dir"),
 }
 
@@ -1014,6 +1015,29 @@ def across(store, q):
     present = values_on_disk(store, p)
     return _memo(store, "across", [p, present],
                  lambda: across_the_set(store, p))
+
+
+def _across_ci_of(a):
+    """S6's band: _boot over the simulations' values at each m_T, one metric at
+    a time. A simulation without that value is skipped, not counted as zero."""
+    out = {}
+    for sc, d in a["scenarios"].items():
+        out[sc] = {}
+        for key in a["metrics"]:
+            out[sc][key] = [dict(m=m, **_boot(
+                [v[key] for s in d["seeds"] for v in s["per_value"] if v["m"] == m]))
+                for m in a["values"]]
+    return dict(kind="across_ci", params=a["params"], values=a["values"],
+                scenarios=out)
+
+
+def across_ci(store, q):
+    """The across answer's confidence band, built from that answer so the two
+    cannot disagree, and memoised on the same key."""
+    p = clean_params(q)
+    present = values_on_disk(store, p)
+    return _memo(store, "across_ci", [p, present],
+                 lambda: _across_ci_of(across(store, q)))
 
 
 EXP_NUM = 1

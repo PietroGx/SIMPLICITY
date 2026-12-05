@@ -5,6 +5,38 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.34 — 2026-12-05 — pietro gerletti
+
+### across_ci: S6's confidence band comes from panels._boot, not the page
+
+Supplementary figure S6's band was bootstrapped in the studio page's JavaScript
+(SIMPLICITY-suite): 1,000 draws from a Park–Miller generator seeded 12345. The
+science moves into this repo and the page only draws, so the band now comes
+from panels._boot like every other interval here (NBOOT 2000,
+numpy default_rng(SEED 20261116), percentile 2.5/97.5, no interval below 3
+simulations). The S6 band shifts slightly because the generator and the draw
+count change; the per-seed values it bootstraps are the same.
+
+- figures_data_processing/panels.py: `across_ci(store, q)`, a new memo tag
+  "across_ci", keyed like `across` ([clean_params(q), values_on_disk]) and
+  built from the `across` answer itself (`_across_ci_of`), so the two cannot
+  disagree. Answer: {kind: "across_ci", params, values: [m_T ...],
+  scenarios: {sc: {metric: [{m, n, mean, lo, hi}, ...]}}}, one entry per m_T
+  in `values` for each metric of the across answer (ACROSS_METRICS), over the
+  simulations that have that value; a simulation without it is skipped.
+  MEMO_DEPS "across_ci" = ("@across", "across_ci", "_across_ci_of", "_boot").
+  `across` and `across_the_set` are untouched: scoped_hash("across") stays
+  e90baadbceb0, so the warmed across memos stand.
+- figures_data_processing/warm_panels.py: "across_ci" in KINDS, one job per
+  build like "across".
+- figures_data_processing/layout.py: "across_ci" in READS_BUILDS, so `prune`
+  treats it like the across memos.
+- figures_data_processing/test_across_ci.py (new): shape, numbers equal to
+  _boot by hand, n < 3 gives no interval, the second call is a memo hit, the
+  across key is unchanged since v2.6.33. 15 ok.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.33 — 2026-12-05 — pietro gerletti
 
 ### The run export: one folder per run, Data/ deleted once it verified; restore and repack; the warm OOM
