@@ -4,7 +4,7 @@ k x m_T; every case must match exactly (series bit for bit in float32). Then
 base64 round trips, the memo (second call from disk, a re-exported run
 re-keys, clade_counts in /api/runs order), check_run_clades.py on a made-up
 store with one deliberately inconsistent build, and the existing memo keys
-(unchanged since BASE_COMMIT); series=0, scenario_clades and its seeds, and
+(unchanged since BASE_COMMIT); series=0, fields, scenario_clades and its seeds, and
 run_clades' memo key (unchanged since KEY_COMMIT). Works in a throwaway
 directory, never on Data/.
 
@@ -31,7 +31,7 @@ import check_run_clades as crc                                    # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "2aa96b9"   # v2.6.36, before clades.py
-KEY_COMMIT = "3278f4d"    # v2.6.39, before series=0 and scenario_clades
+KEY_COMMIT = "3278f4d"    # v2.6.39, before series=0, scenario_clades and fields
 RE_KEYED_2639 = {"across_size"}   # v2.6.39: across_size's ref, outbreaks' new fields (test_step5.py)
 INFO = {"nl": "nl", "ns": "ns", "p": "p", "vote": "vote", "root": "root_host", "size": "size",
         "hosts": "hosts", "isRoot": "is_root", "ndef": "ndef"}
@@ -368,6 +368,60 @@ def no_series(top, store):
     shutil.rmtree(memo)
 
 
+def fields_sel(top, store):
+    print("fields (made-up store):")
+    memo = os.path.join(top, "test_clades_memo_fields")
+    real, calls = clades.answer, []
+    clades.answer = lambda *a: calls.append(1) or real(*a)
+    try:
+        full = {(sc, i, k, mt): clades.run_clades(store, dict(scenario=sc, seed=i, k=k, mt=mt), memo=memo)
+                for sc in ("SOT", "control") for i in range(5) for k, mt in ((5, 0.0), (7, 0.01))}
+        a0 = clades.run_clades(store, dict(scenario="SOT", seed=0, k=5, mt=0.0), memo=memo)
+        check(set(a0["clades"][0]) == set(clades.CLADE_FIELDS) and len(a0["clades"][0]) == len(clades.CLADE_FIELDS),
+              "CLADE_FIELDS lists every per-clade field")
+        n, m = len(calls), 0
+        for fl in ("root,is_root,p,labels", "id", "name", " vote , group,vote", ",".join(clades.CLADE_FIELDS)):
+            want = {x.strip() for x in fl.split(",")} | {"id"}
+            for (sc, i, k, mt), f in full.items():
+                for ser in ("1", "0"):
+                    a = clades.run_clades(store, dict(scenario=sc, seed=i, k=k, mt=mt, fields=fl, series=ser), memo=memo)
+                    exp = dict(f, clades=[{x: v for x, v in c.items() if x in want} for c in f["clades"]])
+                    if ser == "0":
+                        exp.pop("series")
+                    m += 1
+                    check(a == exp and all(list(c) == [x for x in clades.CLADE_FIELDS if x in want] for c in a["clades"]),
+                          f"{sc} {i} k={k} mt={mt} fields={fl!r} series={ser}", quiet=True)
+        for fl in (None, "", " , "):
+            check(clades.run_clades(store, dict(scenario="SOT", seed=1, k=7, mt=0.01, fields=fl), memo=memo)
+                  == full[("SOT", 1, 7, 0.01)], f"fields={fl!r}: every field")
+        check(len(calls) == n, f"{m} selections: the full records projected onto the fields (id always), "
+              "from the same memo entry, no computation")
+        for sc in ("SOT", "control"):
+            for k, mt in ((5, 0.0), (7, 0.01)):
+                q = dict(scenario=sc, k=k, mt=mt)
+                a, b = (clades.scenario_clades(store, dict(q, fields=fl), memo=memo) for fl in (None, "root,is_root,p,labels"))
+                cc = clades.clade_counts(store, q, memo=memo)
+                check(len(calls) == n and len(a["runs"]) == len(b["runs"]) == len(cc["runs"])
+                      and all({x: v for x, v in rb.items() if x != "clades"} == {x: v for x, v in ra.items() if x != "clades"}
+                              and rb["clades"] == [{x: c[x] for x in ("id", "root", "p", "is_root", "labels")} for c in ra["clades"]]
+                              and all(rb[x] == rc[x] for x in rc)
+                              for ra, rb, rc in zip(a["runs"], b["runs"], cc["runs"]))
+                      and {x: v for x, v in a.items() if x != "runs"} == {x: v for x, v in b.items() if x != "runs"},
+                      f"{sc} k={k} mt={mt}: scenario_clades fields=root,is_root,p,labels: the projection, "
+                      "order and per-run counts unchanged")
+    finally:
+        clades.answer = real
+    for fl in ("root,bogus", "series", "ID", "labels.frac", "clades"):
+        for fn, q in ((clades.run_clades, dict(scenario="SOT", seed=0)), (clades.scenario_clades, dict(scenario="SOT"))):
+            try:
+                fn(store, dict(q, k=7, mt=0.01, fields=fl), memo=os.path.join(top, "test_clades_memo_fields_err"))
+                check(False, f"{fn.__name__} fields={fl!r} raises ValueError")
+            except ValueError as e:
+                check(True, f"{fn.__name__} fields={fl!r} raises ValueError: {str(e)[:60]}")
+    check(not os.path.exists(os.path.join(top, "test_clades_memo_fields_err")), "a bad fields value computes and writes nothing")
+    shutil.rmtree(memo)
+
+
 def memo_key(top):
     print(f"run_clades' memo key as at {KEY_COMMIT}:")
     src = subprocess.run(["git", "-C", ROOT, "show", f"{KEY_COMMIT}:figures_data_processing/clades.py"],
@@ -383,16 +437,19 @@ def memo_key(top):
     check(bc.own_hash() == clades.own_hash(), f"clades.own_hash unchanged: {clades.own_hash()}")
     store = os.path.join(top, "test_clades_store")
     seen, real = [], explore._xmemo
-    explore._xmemo = lambda st, tag, parts, deps, build: seen.append(json.dumps([st, tag, parts, deps])) or {}
+    explore._xmemo = lambda st, tag, parts, deps, build: seen.append(json.dumps([st, tag, parts, deps])) or dict(clades=[])
     try:
         for q in (dict(scenario="SOT", seed=1, k=7, mt=0.01), dict(scenario="control", seed=0, k=5, mt=0.0)):
             for m in (bc, clades):
                 m.run_clades(store, q, memo="m")
             clades.run_clades(store, dict(q, series="0"), memo="m")
+            clades.run_clades(store, dict(q, series="0", fields="root,is_root,p,labels"), memo="m")
+            clades.run_clades(store, dict(q, fields="name"), memo="m")
     finally:
         explore._xmemo = real
-    check(len(seen) == 6 and len(set(seen[:3])) == 1 and len(set(seen[3:])) == 1,
-          "the key _xmemo gets (store, tag, parts, deps) is the same at 3278f4d, now, and now with series=0")
+    check(len(seen) == 10 and len(set(seen[:5])) == 1 and len(set(seen[5:])) == 1 and seen[0] != seen[5],
+          "the key _xmemo gets (store, tag, parts, deps) is the same at 3278f4d, now, now with series=0, "
+          "and with fields")
 
 
 def checker(store):
@@ -489,6 +546,7 @@ def main():
         checker(store)
         memo_and_counts(top, store)
         no_series(top, store)
+        fields_sel(top, store)
         memo_key(top)
     finally:
         shutil.rmtree(top)

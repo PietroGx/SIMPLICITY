@@ -5,6 +5,33 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.41 — 2026-12-05 — pietro gerletti
+
+### clades.py: `fields`, per-clade field selection
+
+Additive: every existing field and key is as at v2.6.40.
+
+- `run_clades` and `scenario_clades` take `fields`: comma-separated per-clade
+  field names (clades.CLADE_FIELDS: id, root, name, parent, size, hosts, stx,
+  nl, ns, ndef, p, vote, root_host, is_root, group, labels, never_sampled,
+  name_tie). Each clade record keeps only those, in their usual order; `id`
+  always kept; absent or empty: every field; an unknown name raises
+  ValueError before anything is computed. Applied after the memo, like
+  series=0; the memo key and entry are unchanged.
+- test_clades.py: 200 selections equal the full records projected onto the
+  fields (5 field lists x 20 run x (k, m_T) cases x series 1/0), all from the
+  same memo entry; scenario_clades with fields keeps order and per-run counts
+  (equal to clade_counts'); 5 bad values x both functions raise; the
+  _xmemo key and clades.own_hash identical to 3278f4d's with fields given.
+
+impact_long_shedders_20261127-1353, HIV_high seeds 0-9, series=0,
+fields=root,is_root,p,labels, MemoryMax=2G: k = 5, m_T = 0: 7.77 MB (19.30
+MB with every field), 2.8 s cold, 0.5 s from the memo. k = 7, m_T = 1%:
+1.52 MB (1.60 MB), 1.5 s cold, 0.2 s from the memo; there lineage_clade is
+most of the answer. clades.own_hash unchanged (669d082179e1).
+
+------------------------------------------------------------------------
+
 ## Version 2.6.40 — 2026-12-05 — pietro gerletti
 
 ### clades.py: run_clades without series, and scenario_clades

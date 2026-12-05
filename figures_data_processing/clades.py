@@ -312,11 +312,29 @@ def _run_path(store, scen, seed):
     return os.path.join(store, panels.RUNS_DIR, f"{scen}__{seed}.json")
 
 
+CLADE_FIELDS = ("id", "root", "name", "parent", "size", "hosts", "stx", "nl", "ns", "ndef", "p", "vote",
+                "root_host", "is_root", "group", "labels", "never_sampled", "name_tie")
+
+
+def pick_fields(fields):
+    """`fields`: comma-separated per-clade field names (CLADE_FIELDS); `id`
+    always kept. Empty or None: None, every field."""
+    want = {x.strip() for x in str(fields or "").split(",")} - {""}
+    if not want:
+        return None
+    bad = sorted(want - set(CLADE_FIELDS))
+    if bad:
+        raise ValueError(f"unknown clade field(s) {', '.join(bad)}: known {', '.join(CLADE_FIELDS)}")
+    return want | {"id"}
+
+
 def run_clades(store, q, memo=None):
     """One simulation's clades at (k, mt); q: scenario, seed (index), k, mt,
-    series ("0"/"false": the answer without `series`; the memo holds it either way).
+    series ("0"/"false": the answer without `series`), fields (pick_fields: each
+    clade record only those). Both applied after the memo, which holds the full answer.
     `memo`: the store the memo is written under, `store` by default."""
     k, mt = _read(q)
+    sel = pick_fields(q.get("fields"))
     scen = q.get("scenario") or panels.SCEN_ORDER[0]
     i = int(q.get("seed", 0))
     runs = panels.run_index(store)["scenarios"].get(scen) or []
@@ -326,6 +344,8 @@ def run_clades(store, q, memo=None):
                        lambda: answer(panels.run_file(store, q), k, mt))
     if str(q.get("series", "1")).strip().lower() in ("0", "false"):
         a.pop("series", None)
+    if sel:
+        a["clades"] = [{x: v for x, v in c.items() if x in sel} for c in a["clades"]]
     return a
 
 
@@ -359,17 +379,19 @@ def pick_seeds(seeds, runs):
 
 def scenario_clades(store, q, memo=None):
     """Chosen runs of one scenario at (k, mt), in /api/runs order; q: scenario,
-    k, mt, seeds (pick_seeds). Each run: its run_clades answer without series
+    k, mt, seeds (pick_seeds), fields (pick_fields). Each run: its run_clades answer without series
     and without the fields given once at the top. Built from run_clades' memo,
     one full run answer in memory at a time; no memo of its own."""
     k, mt = _read(q)
+    pick_fields(q.get("fields"))
     scen = q.get("scenario") or panels.SCEN_ORDER[0]
     runs = panels.run_index(store)["scenarios"].get(scen) or []
     if not runs:
         raise FileNotFoundError(f"no exported simulations for {scen}")
     out = []
     for i in pick_seeds(q.get("seeds"), runs):
-        a = run_clades(store, dict(scenario=scen, seed=i, k=k, mt=mt, series="0"), memo=memo)
+        a = run_clades(store, dict(scenario=scen, seed=i, k=k, mt=mt, series="0",
+                                           fields=q.get("fields")), memo=memo)
         out.append({x: v for x, v in a.items() if x not in _TOP})
         del a
     return dict(kind="scenario_clades", scenario=scen, k=k, mt=mt, floor_rule=FLOOR_RULE, runs=out,
