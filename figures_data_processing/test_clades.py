@@ -115,6 +115,93 @@ def roundtrip():
     check(True, f"{len(ref['inputs']['runs'])} runs round-trip")
 
 
+def packed(par, tem, starts, k=5, fl=None, fv=()):
+    """A made-up packed run: tree, whole-day tem, clade starts at k, series."""
+    n = len(par)
+    fl = [0] * n if fl is None else fl
+    return dict(n=n, scenario="made-up", seed="made-up-flags", parent=clades.b64(par, "<i4"),
+                host=clades.b64([i % 2 for i in range(n)], "u1"), nedge=clades.b64([1] * n, "u1"),
+                depth=clades.b64(range(n), "<u2"), tem=clades.b64(tem, "<u2"), hosts=clades.b64([1] * n, "<u4"),
+                starts={str(k): clades.b64(sorted(starts), "<u4")}, times=clades.b64(range(4), "<u2"),
+                f_start=clades.b64([0] * n, "<i4"), f_len=clades.b64(fl, "<u2"), f_vals=clades.b64(fv, "<u2"))
+
+
+def flag(a, what):
+    return {c["name"]: c[what] for c in a["clades"]}
+
+
+def names_under(o, rng):
+    """{root lineage: name} with same-day lineages taken in a random order
+    (parents still first): the clustering's (Time_emergence, name) order when
+    every same-day pair is an exact tie."""
+    D = clades.decode_run(o)
+    n, par, tem = D["n"], D["parent"], D["tem"]
+    dep = np.zeros(n, int)
+    for i in range(n):
+        dep[i] = dep[par[i]] + 1 if par[i] >= 0 else 0
+    perm = np.lexsort((rng.random(n), dep, tem))
+    inv = np.empty(n, int)
+    inv[perm] = np.arange(n)
+    st = clades._dec(o["starts"]["5"], "<u4")
+    q = dict(o, parent=clades.b64([inv[par[i]] if par[i] >= 0 else -1 for i in perm], "<i4"),
+             tem=clades.b64(tem[perm], "<u2"), starts={"5": clades.b64(sorted(inv[st]), "<u4")},
+             hosts=clades.b64(D["hosts"][perm], "<u4"), nedge=clades.b64(D["nedge"][perm], "u1"),
+             host=clades.b64(D["host"][perm], "u1"))
+    a = clades.answer(q, 5, 0.0)
+    return {int(perm[c["root"]]): c["name"] for c in a["clades"]}
+
+
+def flags():
+    print("never_sampled and name_tie (made-up runs):")
+    #        0   1  2  3  4
+    par = [-1, 0, 0, 1, 2]
+    a = clades.answer(packed(par, [0, 5, 5, 9, 9], [0, 1, 2, 3]), 5, 0.0)
+    check(flag(a, "name_tie") == {"Clade_0": False, "Clade_0.0": True, "Clade_0.1": True, "Clade_0.0.0": True}
+          and a["n_name_tie"] == 3, "siblings 1, 2 both start clades on day 5: both flagged, and 3 below 1")
+    a = clades.answer(packed(par, [0, 5, 6, 9, 9], [0, 1, 2, 3]), 5, 0.0)
+    check(a["n_name_tie"] == 0, "the same siblings on days 5 and 6: none flagged")
+    a = clades.answer(packed(par, [0, 5, 5, 9, 9], [0, 1, 3]), 5, 0.0)
+    check(a["n_name_tie"] == 0, "same day, but 2 holds no child clade of Clade_0: none flagged")
+    a = clades.answer(packed(par, [0, 5, 5, 9, 9], [0, 1, 4]), 5, 0.0)
+    check(flag(a, "name_tie") == {"Clade_0": False, "Clade_0.0": True, "Clade_0.1": True},
+          "same day, 2 not a clade root but 4 below it is Clade_0's child: 1 and 4 flagged")
+    rng, hit, extra, n_t = np.random.default_rng(7), 0, 0, 0
+    for t in range(40):
+        n = 40
+        tem = np.sort(rng.integers(0, 12, n))
+        tem[0] = 0
+        par = [-1] + [int(rng.choice([j for j in range(i) if tem[j] <= tem[i]])) for i in range(1, n)]
+        st = [0] + sorted(rng.choice(np.arange(1, n), 14, replace=False).tolist())
+        o = packed(par, tem, st)
+        a = clades.answer(o, 5, 0.0)
+        seen = {}
+        for _ in range(60):
+            for r, nm in names_under(o, rng).items():
+                seen.setdefault(r, set()).add(nm)
+        moved = {c["root"] for c in a["clades"] if len(seen[c["root"]]) > 1}
+        tied = {c["root"] for c in a["clades"] if c["name_tie"]}
+        hit += moved <= tied
+        extra += len(tied - moved)
+        n_t += len(tied)
+    check(hit == 40 and extra == 0, f"40 random trees x 60 same-day orders: every renamed clade flagged "
+          f"({hit}/40 trees), and every flagged one renamed ({n_t} flagged, {extra} never renamed)")
+    a = clades.answer(packed([-1, 0, 0, 1, 2], [0, 5, 6, 9, 9], [0, 1, 2],
+                             fl=[2, 0, 1, 0, 1], fv=[3, 3, 0, 0]), 5, 0.0)
+    check(flag(a, "never_sampled") == {"Clade_0": False, "Clade_0.0": True, "Clade_0.1": True}
+          and a["n_never_sampled"] == 2, "never_sampled: clade 1 has no series, clade 2's values are all 0")
+    a = clades.answer(packed([-1, 0, 0, 1, 2], [0, 5, 6, 9, 9], [0, 1, 2],
+                             fl=[0, 0, 1, 1, 0], fv=[0, 4]), 5, 0.0)
+    check(flag(a, "never_sampled") == {"Clade_0": True, "Clade_0.0": False, "Clade_0.1": True},
+          "never_sampled: clade 1 sampled through lineage 3, Clade_0 and clade 2 not")
+    F = dec(a["series"]["f"], "<f4").reshape(a["n_clades"], -1)
+    check([bool((r == 0).all()) for r in F] == [c["never_sampled"] for c in a["clades"]],
+          "never_sampled is exactly 'every value of the clade's series is 0'")
+    row = clades.counts_of(packed([-1, 0, 0, 1, 2], [0, 5, 6, 9, 9], [0, 1, 2], fl=[0, 0, 1, 1, 0], fv=[0, 4]), 5, 0.0)
+    check(row["n_never_sampled"] == 2 and set(a["notes"]) == {"never_sampled", "name_tie"}
+          and "zero on every packed sample day" in a["notes"]["never_sampled"]
+          and "superset" in a["notes"]["name_tie"], "clade_counts' n_never_sampled; the two notes")
+
+
 def make_store(top):
     """A made-up store: the pinned runs as two scenarios' runs/, and one clade
     build per (k, m_T) in BUILT whose records are run_clades' own, renamed to
@@ -204,8 +291,23 @@ def checker(store):
     check(rep["builds"] == [list(b) for b in BUILT], "the three readable builds found, the stale one skipped")
     check(rep["cases"] == n and rep["matched"] == n - 1, f"{n} cases, {n - 1} matched")
     check(len(rep["runs"]) == 10 and sum(rep["runs"].values()) == 9, "10 runs, 9 matched")
-    check(rep["diffs"] == [[*TAMPER, ["names:only_ours", "names:only_build", "nlong"]]],
-          f"the tampered case caught, with its fields: {rep['diffs']}")
+    check([d[:5] for d in rep["diffs"]] == [[*TAMPER, ["names:only_ours", "names:only_build", "nlong"]]],
+          f"the tampered case caught, with its fields: {[d[:5] for d in rep['diffs']]}")
+    ex = rep["diffs"][0][5]
+    check(ex["clades"] == 3 and ex["explained"] <= 2 and not crc.all_explained(rep),
+          f"3 differing clades, the build-only name unexplained: {ex}")
+    a = clades.answer(json.load(open(os.path.join(store, "runs", "SOT__made-up-tree-12.json"))), 7, 0.01)
+    fake = dict(seed="x", clades=[dict(c=c["id"], name=c["name"], nlin=c["size"] + 1, nlong=c["nl"], ndef=c["ndef"],
+                                       ntx=c["hosts"], founding=c["is_root"])
+                                  for c in a["clades"] if not c["never_sampled"]])
+    for c in a["clades"]:
+        c["name_tie"] = not c["is_root"]
+    bad, ex = crc.compare(a, fake)
+    want = dict(clades=len(a["clades"]), never_sampled=sum(c["never_sampled"] for c in a["clades"]),
+                name_tie=len(a["clades"]) - 1,
+                explained=sum(c["never_sampled"] or c["name_tie"] for c in a["clades"]))
+    check(ex == want and bad == ["names:only_ours", "size"] if want["never_sampled"] else ex == want,
+          f"compare counts the flags of the clades it finds differing: {ex}")
 
 
 def base_module(top, path, name):
@@ -262,6 +364,7 @@ def main():
         keys(top)
         a1()
         roundtrip()
+        flags()
         store = make_store(top)
         if a.keep_store:
             dst = os.path.join(a.keep_store, "test_clades_store")

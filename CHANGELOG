@@ -5,6 +5,42 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.38 — 2026-12-05 — pietro gerletti
+
+### clades.py: flags for the two known differences from the clade builds
+
+The v2.6.37 rehearsal found two differences at m_T = 0 that the packed record
+cannot settle; the exporter fix awaits a decision. run_clades now flags them.
+
+- `never_sampled` per clade, `n_never_sampled` per answer and per clade_counts
+  row: every value of the clade's packed series is 0. It approximates the
+  build's "no row in lineage_frequency" (compute.run_context `seen`), which
+  omits the clade; packed series are downsampled, so it is a superset.
+- `name_tie` per clade, `n_name_tie` per answer: the clade's name, or an
+  ancestor clade's, could change if same-day siblings were taken in another
+  order. clades.name_ties flags only ties that renumber: two same-day siblings
+  that BOTH hold a child clade of their parent's clade (the sibling itself or a
+  lineage below it). The clustering orders siblings by (Time_emergence, name);
+  the record keeps row order and whole-day `tem`, so exact ties cannot be told
+  from same-day ones: a superset of the real swaps.
+- `notes.never_sampled`, `notes.name_tie` say so in the answer.
+- check_run_clades: each differing case also counts its differing clades and
+  how many carry each flag (a build-only name carries none), and ends with
+  "all differences explained by the flags" or "NOT all ...".
+- test_clades.py: positive and negative made-up cases for both flags; on 40
+  random trees x 60 random same-day orders, the clades whose name changes are
+  exactly the flagged ones (354 flagged, 0 never renamed).
+
+Rehearsal, impact_long_shedders_#2 HIV_high and control seed_0000/0001, real
+exporter and clade pass in a temp store, k 5/7/10 x m_T 0/0.01/0.05: 24 of 36
+cases match (every m_T > 0); the 12 differing cases (all m_T = 0) have 78
+differing clades, all explained by the flags. never_sampled: 973 flagged, 72
+omitted by the build, all 72 flagged. name_tie: 4,893 flagged, 10 real swaps
+(root lineage differs from the build's under that name), all 10 flagged.
+clades.own_hash changes; no other key moved.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.37 — 2026-12-05 — pietro gerletti
 
 ### clades.py: the per-run clade designation moves from the page

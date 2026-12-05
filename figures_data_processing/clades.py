@@ -149,6 +149,51 @@ def clade_names(D, base, roots, pclade):
     return [names[int(r)] for r in roots]
 
 
+def name_ties(D, base, roots, pclade):
+    """Per clade, in roots order: could its name change if same-day siblings
+    were taken in another order? The clustering orders siblings by
+    (Time_emergence, name); the record keeps row order and whole-day `tem`.
+    Swapping siblings a, b (parent P) renumbers the child clades of base[P]
+    that each subtree holds, but only when both hold one; a clade under a
+    renumbered one inherits the new prefix."""
+    n, par, tem = D["n"], D["parent"], D["tem"].astype(np.int64)
+    isr = base == np.arange(n)
+    has, sub = isr.copy(), np.zeros(n, bool)
+    for u in range(n - 1, -1, -1):
+        has[u] = isr[u] or sub[u]
+        if has[u] and par[u] >= 0:
+            sub[par[u]] = True
+    c = np.flatnonzero(has & (par >= 0))
+    key = par[c].astype(np.int64) * 65536 + tem[c]
+    _u, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
+    hot = np.zeros(n, bool)
+    hot[c[cnt[inv] >= 2]] = True
+    acc, tie = np.zeros(n, bool), {}
+    for u in range(n):
+        up = par[u] >= 0 and acc[par[u]]
+        if isr[u]:
+            tie[u] = bool(hot[u] or up or (pclade[u] >= 0 and tie[pclade[u]]))
+        else:
+            acc[u] = hot[u] or up
+    return [tie[int(r)] for r in roots]
+
+
+def sampled(D):
+    """Per lineage: any nonzero value in its packed series."""
+    fl = D["f_len"].astype(np.int64)
+    out, has = np.zeros(D["n"], bool), np.flatnonzero(fl)
+    if len(has):
+        cs = np.concatenate([[0], np.cumsum(D["f_vals"] > 0)])
+        end = np.cumsum(fl[has])
+        out[has] = cs[end] > cs[end - fl[has]]
+    return out
+
+
+def never_sampled(D, base, roots):
+    """Per clade, in roots order: zero on every packed sample day."""
+    return np.bincount(base, weights=sampled(D), minlength=D["n"])[roots] == 0
+
+
 def clade_series(D, base, roots):
     """cladeSeries over every clade, in clade-id order: each lineage's
     trajectory / 65535 added in lineage order, the sum held in float32."""
@@ -178,12 +223,29 @@ def _read(q):
     return k, mt
 
 
+NOTES = dict(
+    never_sampled="zero on every packed sample day: an approximation of the clade "
+                  "build's 'no row in lineage_frequency' (compute.run_context), which "
+                  "omits such clades; the packed series are downsampled, so a clade "
+                  "seen only between sample days is flagged too",
+    name_tie="the clade's name, or an ancestor clade's, could swap with a same-day "
+             "sibling's: the clustering orders siblings by (Time_emergence, name), "
+             "the packed record keeps only row order and whole-day tem, so it cannot "
+             "tell exact ties from same-day ones; a superset of the real swaps")
+
+
 def answer(obj, k, mt):
-    """run_clades' answer from one run_file object."""
+    """run_clades' answer from one run_file object.
+
+    never_sampled: zero on every packed sample day, an approximation of the
+    build's "no row in lineage_frequency" (packed series are downsampled).
+    name_tie: the name could swap with a same-day sibling's (name_ties), a
+    superset of the real swaps. Both explained in `notes`."""
     D = decode_run(obj)
     base, roots, pclade, stx, total, min_tx, n_base = designate(D, k, mt)
     info = clade_info(D, base, roots, pclade)
     names = clade_names(D, base, roots, pclade)
+    ties, zero = name_ties(D, base, roots, pclade), never_sampled(D, base, roots)
     cid = {int(r): j for j, r in enumerate(roots)}
     clades = []
     for j, r in enumerate(roots):
@@ -193,7 +255,8 @@ def answer(obj, k, mt):
                            ns=f["ns"], ndef=f["ndef"], p=f["p"], vote=f["vote"],
                            root_host=f["root"], is_root=f["isRoot"],
                            group=outbreaks.group_of(f["nl"], f["ndef"]),
-                           labels={rl: label_of(f, rl) for rl in RULES}))
+                           labels={rl: label_of(f, rl) for rl in RULES},
+                           never_sampled=bool(zero[j]), name_tie=ties[j]))
     lc = np.array([cid[int(b)] for b in base], np.int32)
     s, spct = singletons([c["size"] for c in clades])
     times = D["times"]
@@ -203,6 +266,7 @@ def answer(obj, k, mt):
                 n_lineages=D["n"], n_base=n_base, lineage_clade=b64(lc, "<i4"),
                 clades=clades, origin_rules=dict(ORIGIN_RULES),
                 n_clades=len(clades), singletons=s, singleton_pct=spct,
+                n_never_sampled=int(zero.sum()), n_name_tie=int(sum(ties)), notes=dict(NOTES),
                 series=dict(unit=UNIT, times=[int(t) for t in times],
                             same_days_as_run=bool(np.array_equal(times, _dec(obj["times"], "<u2"))),
                             f=b64(clade_series(D, base, roots), "<f4")))
@@ -214,18 +278,19 @@ def counts_of(obj, k, mt):
     base, roots, _p, _s, _t, _m, n_base = designate(D, k, mt)
     s, spct = singletons(np.bincount(base, minlength=D["n"])[roots])
     return dict(seed_index=obj.get("seed_index"), seed=obj.get("seed"), n_lineages=D["n"],
-                n_base=n_base, n_clades=len(roots), singletons=s, singleton_pct=spct)
+                n_base=n_base, n_clades=len(roots), singletons=s, singleton_pct=spct,
+                n_never_sampled=int(never_sampled(D, base, roots).sum()))
 
 
 OWN_DEPS = ("_dec", "b64", "decode_run", "designate", "clade_info", "label_of", "clade_names",
-            "clade_series", "singletons", "_read", "answer", "counts_of", "run_file", "run_index",
-            "group_of", "_file_id", "_run_path")
+            "name_ties", "sampled", "never_sampled", "clade_series", "singletons", "_read", "answer",
+            "counts_of", "run_file", "run_index", "group_of", "_file_id", "_run_path")
 
 
 def own_hash():
     ns = dict(globals(), run_file=panels.run_file, run_index=panels.run_index,
               group_of=outbreaks.group_of)
-    return ch.names_hash(ns, OWN_DEPS, extra=repr([UNIT, RULES, ORIGIN_RULES, _DT, panels.RUNS_DIR]))
+    return ch.names_hash(ns, OWN_DEPS, extra=repr([UNIT, RULES, ORIGIN_RULES, NOTES, _DT, panels.RUNS_DIR]))
 
 
 _IDS = {}
