@@ -363,6 +363,9 @@ def next_window(df, target, window, steps, window_days):
     sat = df.loc[df['saturated'], 'nsr']
 
     if side == 'none':
+        if df['low_sims'].all():
+            return {'action': 'stop', 'window': None, 'tuning_window': None,
+                    'no_data': True, 'reason': 'every sweep point is a low-sims OSR point'}
         return {'action': 'stop', 'window': None, 'tuning_window': None,
                 'reason': 'every sweep point is a low-sims or saturated OSR point'}
     if b is not None:
@@ -452,7 +455,7 @@ def zoom_advance(st, df, target, steps, window_days, loop_n):
     probed = st['window']
     if df.empty:
         dec = {'action': 'stop', 'window': None, 'tuning_window': None,
-               'reason': 'no simulation output'}
+               'no_data': True, 'reason': 'no simulation output'}
     else:
         st['history'].append(df.assign(loop_n=loop_n))
         dec = next_window(df, target, probed, steps, window_days)
@@ -464,6 +467,7 @@ def zoom_advance(st, df, target, steps, window_days, loop_n):
         st['active'], st['status'] = False, 'converged'
     elif dec['action'] == 'stop':
         st['active'], st['status'] = False, f"stopped: {dec['reason']}"
+        st['no_data'] = dec.get('no_data', False)
     else:
         st['prev'], st['window'] = b, dec['window']
     return {'loop': loop_n, 'window': probed, 'table': df, 'tuning_window': b,
@@ -918,19 +922,7 @@ def auto_calibrate(stage, stamp, runner, target, build, min_seq=30, min_len=100,
                        auto['max_loops'], min_seq, min_len, model=model)
 
     steps = {l: r['steps'] for l, r in starts.items()}
-    found = recommended(result['finals'], steps)
-    ranges, warnings = {}, []
-    for l, r in starts.items():
-        status = result['state'][l]['status']
-        if l in found:
-            ranges[l] = found[l]
-            if status != 'converged':
-                warnings.append(f"{l}: {status}; sweeping the last OSR tuning window's range "
-                                f"{found[l]['min']:g} .. {found[l]['max']:g} anyway")
-        else:
-            ranges[l] = dict(r)
-            warnings.append(f"{l}: no OSR tuning window ({status}); sweeping its settings "
-                            f"range {r['min']:g} .. {r['max']:g}")
+    ranges, warnings, how, no_data = sweep_ranges(starts, result)
 
     plots_dir = dm.get_experiment_plots_dir(numbered)
     stem = f"{numbered}_{spec['cal']}"
@@ -963,6 +955,49 @@ def auto_calibrate(stage, stamp, runner, target, build, min_seq=30, min_len=100,
                                            index=False)
     print("\n" + "\n".join(tail))
     print(f"Auto calibration recap: {recap_path}")
+    if no_data:
+        raise RuntimeError(
+            f"{spec['cal']} auto calibration: no usable simulation data, so no sweep range "
+            f"(recap: {recap_path}):\n  " + "\n  ".join(no_data))
     cfg.progress(f"{spec['cal']} auto calibration done, sweep ranges: " + ", ".join(
-        f"{l} {r['min']:g}..{r['max']:g}" for l, r in ranges.items()))
+        f"{l} {r['min']:g}..{r['max']:g}{how[l]}" for l, r in ranges.items()))
     return ranges
+
+
+def sweep_ranges(starts, result):
+    """(ranges, warnings, {label: progress suffix}, no-data errors) for the
+    real sweep. A group without an OSR tuning window keeps its settings range,
+    unless its loops stopped for lack of data: then it is an error, with every
+    loop's per-sweep-point reasons."""
+    found = recommended(result['finals'], {l: r['steps'] for l, r in starts.items()})
+    ranges, warnings, how, no_data = {}, [], {}, []
+    for l, r in starts.items():
+        st = result['state'][l]
+        status = st['status']
+        if l in found:
+            ranges[l] = found[l]
+            how[l] = "" if status == 'converged' else " (UNCONFIRMED)"
+            if status != 'converged':
+                warnings.append(f"{l}: {status}; sweeping the last OSR tuning window's range "
+                                f"{found[l]['min']:g} .. {found[l]['max']:g} anyway")
+            continue
+        ranges[l] = dict(r)
+        how[l] = " (FALLBACK: settings range, no OSR tuning window)"
+        if not st.get('no_data'):
+            warnings.append(f"{l}: no OSR tuning window ({status}); sweeping its settings "
+                            f"range {r['min']:g} .. {r['max']:g}")
+        else:
+            warnings.append(f"{l}: no usable simulation data ({status}); stage stopped")
+            why = [f"{l}: {status}"]
+            for row in (x for x in result['rows'] if x['group'] == l):
+                att = row.get('attempts')
+                if att is None or att.empty:
+                    why.append(f"  loop {row['loop']}: no simulation output directory")
+                    continue
+                for _, a in att.sort_values('nsr').iterrows():
+                    d = a.get('reasons') or {}
+                    why.append(f"  loop {row['loop']} NSR {a['nsr']:.4g}: {int(a['n_seeds'])} seeds"
+                               + (f", dropped: " + ", ".join(f"{n} {k}" for k, n in sorted(d.items()))
+                                  if d else ""))
+            no_data.append("\n  ".join(why))
+    return ranges, warnings, how, no_data

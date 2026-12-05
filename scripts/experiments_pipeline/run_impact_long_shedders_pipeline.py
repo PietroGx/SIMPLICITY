@@ -122,17 +122,9 @@ CONSOLE = "progress"
 FAILURE_TAIL = 40
 
 def cal2_memory(slurm_mem, slurm_mem_cal2=None):
-    """cal_2's per-task memory: the standard request unless overridden.
-
-    It carried a 5G override until v2.4.106. That was sized when cal_2
-    inherited production's 1095-day window and the BOUND pipeline swept it
-    inside a mixed population -- where every OOM kill that pipeline ever took
-    landed. Neither holds: build_cal2_settings pins CAL2_FINAL_TIME=365 and
-    long_shedders_ratio=0, and the stage profiles as the CHEAPEST in the
-    pipeline, 301 MB against the default 1G
-    (tests/profile_simulation_cost.py). So the one stage asking five times
-    the default was the one needing it least.
-    """
+    """cal_2's per-task memory: slurm.mem_cal2, else slurm.mem. Its floor
+    scales with population_size (the reservoir, ~1 KB per slot): ~1.05 GB at
+    N=10000 even for a 1-minute run, so 1G OOMs (CHANGELOG 2.6.32)."""
     return slurm_mem_cal2 or slurm_mem
 
 
@@ -319,10 +311,15 @@ def effective_settings(args, consensus):
     return es.check(s, "effective settings")
 
 
+# per-task resources a resume may change; slurm.time stays: it sets max_runtime
+RESUMABLE_SLURM_KEYS = ("mem", "mem_cal2", "qos")
+
+
 def _identity(s):
-    """The settings that define a run: all but the orchestrator job's resources."""
+    """The settings that define a run: all but the orchestrator job's
+    resources and RESUMABLE_SLURM_KEYS."""
     s = json.loads(json.dumps(s))
-    for k in es.ORCHESTRATOR_KEYS:
+    for k in es.ORCHESTRATOR_KEYS + RESUMABLE_SLURM_KEYS:
         s["slurm"].pop(k, None)
     return s
 
@@ -345,8 +342,10 @@ def record_settings(s, stamp, consensus):
     """Write the run's settings into its setup_data/ and point every stage at
     that copy. A second invocation into the same run (--resume, --skip-cal1)
     must not change them: the calibration already on disk was built from the
-    first. The orchestrator job's resources may change (a resume with more
-    time); the record keeps the first launch's."""
+    first. The orchestrator job's resources may change (the record keeps the
+    first launch's); RESUMABLE_SLURM_KEYS may too, and the record takes this
+    invocation's, which the stages read (slurm.qos). code_version.json has
+    every invocation's."""
     path = recorded_settings_path(stamp, consensus)
     if os.path.exists(path):
         diff = settings_conflict(s, stamp, consensus)
@@ -355,6 +354,14 @@ def record_settings(s, stamp, consensus):
                 f"{path} records different settings for this run (differs in: "
                 f"{', '.join(diff)}). One run, one set of settings: use a new "
                 f"stamp, or launch with that file as --settings.")
+        prior = es.load(path)
+        now = {k: s["slurm"][k] for k in RESUMABLE_SLURM_KEYS}
+        if any(prior["slurm"][k] != v for k, v in now.items()):
+            print(f"[resume] slurm resources " + ", ".join(
+                f"{k} {prior['slurm'][k]} -> {v}" for k, v in now.items()
+                if prior["slurm"][k] != v) + f", recorded in {path}", flush=True)
+            prior["slurm"].update(now)
+            es.write(prior, path)
     else:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         es.write(s, path)
@@ -365,10 +372,11 @@ def record_settings(s, stamp, consensus):
 CODE_VERSION_FILENAME = "code_version.json"
 
 
-def record_code_version(stamp, consensus):
-    """Append this launch's commit, branch and dirty flag to the run's
-    setup_data/, one record per invocation: a --skip-cal1 relaunch on other
-    code shows up as a second record. None where git cannot say."""
+def record_code_version(stamp, consensus, slurm=None):
+    """Append this launch's commit, branch, dirty flag and `slurm` resources
+    to the run's setup_data/, one record per invocation: a --skip-cal1 or
+    --resume relaunch on other code or memory shows up as a second record.
+    None where git cannot say."""
     repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
     def git(*a):
@@ -381,6 +389,8 @@ def record_code_version(stamp, consensus):
     rec = {"launched": datetime.now().isoformat(timespec="seconds"),
            "commit": git("rev-parse", "HEAD"), "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
            "dirty": None if status is None else bool(status)}
+    if slurm is not None:
+        rec["slurm"] = dict(slurm)
     path = os.path.join(setup_dir(stamp, consensus), CODE_VERSION_FILENAME)
     prior = []
     if os.path.exists(path):
@@ -567,8 +577,8 @@ def parse_args(argv=None):
                         slurm_time=sl["time"] or os.environ["SIMPLICITY_SLURM_TIME"])
     parser.add_argument('--slurm-mem-cal2', type=str, default=sl["mem_cal2"],
                         help="Per-task SLURM memory for cal_2 only. Defaults "
-                             "to --slurm-mem: cal_2 is the cheapest stage in "
-                             "the pipeline and has no reason to ask for more.")
+                             "to --slurm-mem. Its floor grows with "
+                             "population_size: ~1.05 GB at N=10000.")
     parser.add_argument('--slurm-qos', type=str,
                         default=sl["qos"] or os.environ.get("SBATCH_QOS", ""),
                         help="Slurm QOS passed as --qos to every sbatch of the run "
@@ -632,7 +642,7 @@ def _main():
         dm.assert_experiment_writable(name)
     dm.mark_experiment_started(numbered)
     settings_file = record_settings(eff, args.stamp, consensus)
-    record_code_version(args.stamp, consensus)
+    record_code_version(args.stamp, consensus, eff["slurm"])
 
     log_file = args.log_file or os.path.join(
         "Data", "logs", "pipeline",

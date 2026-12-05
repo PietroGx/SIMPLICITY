@@ -219,12 +219,13 @@ def test_effective_settings():
     import simplicity.dir_manager as dm
     shutil.copytree(os.path.join(dm.get_data_dir(), '00_Reference_parameters'),
                     os.path.join(DATA, '00_Reference_parameters'))
-    # v2.6.22's launcher printed exactly these for Test_R_switch.json (auto on in the file)
+    # v2.6.22's launcher printed exactly these for Test_R_switch.json (auto on in the file;
+    # mem_cal2 4G since v2.6.32)
     old_long = ['--cal-seeds', '10', '--exp-seeds', '10', '--consensus', 'distribution',
-                '--slurm-mem', '3G', '--slurm-mem-cal2', '1G', '--slurm-qos', 'standard',
+                '--slurm-mem', '3G', '--slurm-mem-cal2', '4G', '--slurm-qos', 'standard',
                 '--pack-results', '--auto']
     old_seeds2 = ['--cal-seeds', '2', '--exp-seeds', '2', '--consensus', 'distribution',
-                  '--slurm-mem', '3G', '--slurm-mem-cal2', '1G', '--slurm-qos', 'standard',
+                  '--slurm-mem', '3G', '--slurm-mem-cal2', '4G', '--slurm-qos', 'standard',
                   '--pack-results', '--auto', '--auto-seeds', '2']
     for label, new_args, old_tail in (('plain', (), old_long), ('--seeds 2', ('--seeds', '2'), old_seeds2)):
         _, s1, _, out, stamp = launch(F, *new_args)

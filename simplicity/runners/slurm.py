@@ -790,6 +790,41 @@ def run_seeded_simulations(experiment_name, run_seeded_simulation, groups=None):
 
     # completed
     print_simulations_status(status, experiment_name)
+    raise_on_failed_groups(experiment_name, list(dict.fromkeys(g for g, _ in pairs)))
+
+
+def failure_causes(records):
+    """{cause: n} over failed state records: Slurm's verdict when reconciled
+    (OUT_OF_MEMORY, TIMEOUT, launch_failed), else job()'s exception type."""
+    causes = {}
+    for r in records:
+        cause = (r.get("reconciled") or r.get("error") or "unknown").removeprefix("slurm:")
+        causes[cause] = causes.get(cause, 0) + 1
+    return causes
+
+
+def raise_on_failed_groups(experiment_name, groups):
+    """Per group of this phase, kept repeats of a resume included: none
+    completed and some failed raises; some failed warns."""
+    dead = []
+    for group in groups:
+        records = [jobs.get_state(experiment_name, g, r["index"]) or {}
+                   for g, r in jobs.all_repeats(experiment_name, [group])]
+        failed = [r for r in records if r.get("state") == jobs.FAILED]
+        if not failed:
+            continue
+        completed = sum(r.get("state") == jobs.COMPLETED for r in records)
+        why = ", ".join(f"{c} x{n}" for c, n in sorted(failure_causes(failed).items()))
+        line = f"{group}: {len(failed)}/{len(records)} simulations failed ({why})"
+        if completed:
+            print(f"[warn] {experiment_name}: {line}; continuing with {completed}", flush=True)
+        else:
+            dead.append(line)
+    if dead:
+        raise RuntimeError(f"{experiment_name}: every simulation of a group failed "
+                           f"(task memory {os.environ.get('SIMPLICITY_SLURM_MEM')}, "
+                           f"time {os.environ.get('SIMPLICITY_SLURM_TIME')}):\n  "
+                           + "\n  ".join(dead))
 
     
 def job():
@@ -844,7 +879,8 @@ def job():
         run_seeded_simulation(experiment_name, group, index)
 
     except Exception as exc:
-        jobs.set_state(experiment_name, group, index, jobs.FAILED)
+        jobs.set_state(experiment_name, group, index, jobs.FAILED,
+                       error=type(exc).__name__)
         raise exc
     else:
         jobs.set_state(experiment_name, group, index, jobs.COMPLETED)

@@ -298,6 +298,7 @@ def test_effective_settings():
     tar = subprocess.run(['git', 'archive', V2623, 'scripts', 'simplicity'], cwd=REPO,
                          capture_output=True, check=True).stdout
     subprocess.run(['tar', '-x', '-C', old], input=tar, check=True)
+    shutil.copy(os.path.join(REPO, F), os.path.join(old, F))   # one settings file, two codes
     data = os.path.join(SCRATCH, 'test_data')
     shutil.copytree(os.path.join(CLONE, 'Data', '00_Reference_parameters'),
                     os.path.join(data, '00_Reference_parameters'))

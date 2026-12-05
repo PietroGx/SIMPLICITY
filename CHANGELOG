@@ -5,6 +5,85 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.32 — 2026-12-05 — pietro gerletti
+
+### cal_2 at N=10000: 4G per task; a group that lost every simulation stops the stage; a resume may change task memory
+
+Test_R_switch #20261205-0731 (N=10000, R=1.5, T=1095) failed in cal_2. Every
+cal_2 simulation, in the range-finder loops and in the 100-task sweep, was
+OUT_OF_MEMORY at slurm.mem_cal2=1G (sacct MaxRSS 1022M). Measured on Curta:
+at N=10000 a completed simulation peaks at 1041-1079M even when it runs 1-5
+min (the reservoir, RESERVOIR_PER_CAPITA=100 at simplicity/population.py:84,
+~1 KB per slot), and BIG's running cal_2 simulations sit at 1.17-1.22 GB. The
+stage then walked on three silent paths:
+
+- `run_seeded_simulations` (simplicity/runners/slurm.py) returned normally
+  when nothing was left, failed repeats counted as resolved, so the stage went
+  to the fit and died with "FileNotFoundError x100". The serial and
+  multiprocessing runners raise.
+- cal_2's range-finder loop 1 stopped with no usable data and
+  `auto_calibrate` swept the settings range 4.8e-05..0.00048 instead.
+- A resume with more memory was refused: `_identity` exempted only the
+  orchestrator keys, and both the launcher's resume check and
+  `record_settings` compare whole sections.
+
+Changes:
+
+- scripts/experiments_settings/Test_R_switch.json: slurm.mem_cal2 1G -> 4G.
+  scripts/experiments_settings/impact_long_shedders_BIG_N10000_T1825.json:
+  2G -> 4G (BIG's running launch keeps its recorded 2G; this is for the next).
+- simplicity/runners/slurm.py: `raise_on_failed_groups`, called when a phase's
+  polling loop ends, reads every repeat of each group in that submission (a
+  resume's kept repeats included). A group with none completed and some
+  failed raises, naming group, count and cause, e.g. "calib_std: 2/2
+  simulations failed (OUT_OF_MEMORY x2)", with the task memory and time. Some
+  failed warns (`[warn] ...; continuing with N`, which the orchestrator's
+  console shows): calibration tolerates lost seeds, and cal_1's loop 1 top
+  point routinely OOMs. Causes come from the state record: `reconciled`
+  (Slurm's verdict, `slurm:` dropped) or `error`, which job()'s except block
+  now records (the exception type); `unknown` for neither.
+- scripts/experiments_pipeline/nsr_range_finder.py: a loop that stops because
+  there is no simulation output, or because every sweep point is a low-sims
+  OSR point, marks the group `no_data` (`next_window` now names that case
+  "every sweep point is a low-sims OSR point"). `sweep_ranges` (out of
+  `auto_calibrate`) raises for such a group if it has no OSR tuning window,
+  after the recap and plots are written, listing every loop's sweep points
+  with their seeds and dropped reasons. A stop because the target itself
+  saturates, or a mix of low-sims and saturated OSR points, keeps the
+  settings fallback, and the `[progress] ... auto calibration done` line now
+  marks it "(FALLBACK: settings range, no OSR tuning window)", and an
+  unconfirmed window "(UNCONFIRMED)".
+- scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py:
+  `RESUMABLE_SLURM_KEYS` = mem, mem_cal2, qos are left out of `_identity`, so
+  the launcher's check and `record_settings` accept a resume that changes
+  them. slurm.time is still compared: it sets max_runtime. When they change,
+  `record_settings` rewrites them in the run's experiment_settings.json (the
+  stages read slurm.qos from it, impact_long_shedders_config.py:64) and prints
+  the change; `record_code_version` now stores each invocation's whole slurm
+  section, so code_version.json has the memory of every launch. The
+  `cal2_memory` docstring and the --slurm-mem-cal2 help no longer say "301 MB,
+  cheapest stage" (measured at 365 days and small N).
+
+Tests (each fails on v2.6.31): tests/test_slurm_all_failed.py drives the real
+polling loop against tests/fakeslurm: every task OOM-killed or raising,
+two groups with one lost, a partial loss (warns), a healthy run, a resume with
+a kept repeat (warns) and without (raises), and a phase over one group while
+an earlier phase's group is all failed (silent). tests/test_range_finder_no_data.py
+runs `auto_calibrate` with only `collect_points` and the dispatch faked: every
+seed lost and no output directories raise with per-point reasons; a
+saturating target keeps the fallback and says FALLBACK.
+tests/test_resume_slurm_resources.py: mem, mem_cal2, qos changed are accepted
+and recorded, time changed is refused, the orchestrator keys behave as before.
+tests/test_launcher_args.py expects --slurm-mem-cal2 4G in v2.6.22's command for
+Test_R_switch.json, and tests/test_orchestrator_job.py drives v2.6.23's code with
+this tree's Test_R_switch.json, so both compare code, not the settings edit.
+
+Not changed (needs approval): scripts/launchers/run_pipeline_and_grid.sh:491
+still prints "(cal_2 profiles at 301 MB)". No recalibration required: no
+measurement changed. Build hash unchanged.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.31 — 2026-12-05 — pietro gerletti
 
 ### Slurm runner: a phase releases its array by the job id sbatch returned, not by name

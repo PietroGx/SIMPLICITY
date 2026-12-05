@@ -73,7 +73,7 @@
   "consensus": "distribution",
   "slurm": {
     "mem": "4G",
-    "mem_cal2": "2G",
+    "mem_cal2": "4G",
     "time": "1-00:00:00",
     "qos": "standard"
   }

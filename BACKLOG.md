@@ -11,6 +11,17 @@ it invalidates output produced before it.
 
 ## Blockers (before next production rerun)
 
+- [x] **cal_2 OOMed at N=10000 and the stage walked on (Test_R_switch
+  #20261205-0731).** Resolved v2.6.32. slurm.mem_cal2 is 4G in
+  Test_R_switch.json and impact_long_shedders_BIG_N10000_T1825.json; a group
+  whose every simulation failed raises in simplicity/runners/slurm.py; a
+  range-finder group with no data raises in
+  scripts/experiments_pipeline/nsr_range_finder.py instead of sweeping the
+  settings range; a resume may change slurm.mem, mem_cal2 and qos. No
+  recalibration required.
+  - [ ] scripts/launchers/run_pipeline_and_grid.sh:491 still prints "(cal_2
+    profiles at 301 MB)"; ~1.05 GB at N=10000. Needs approval to edit.
+
 - [x] **The intra-host clock was biased, and cal_1 calibrated `NSR_long`
   against it. Recalibration required.** Resolved v2.6.18.
   `evolutionary_rate.extract_ih_regression_data` put one point per lineage at
