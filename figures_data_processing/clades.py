@@ -59,12 +59,30 @@ def decode_run(o):
     D = {n: _dec(o[n], dt) for n, dt in _DT.items()}
     D["n"] = int(o["n"])
     D["starts"] = o["starts"]
+    if "sib_rank" in o:
+        D["sib_rank"] = _dec(o["sib_rank"], "<u4")
+    if "total_tx" in o:
+        D["total_tx"] = int(o["total_tx"])
     return D
 
 
+def tree_root(D, starts):
+    """The clustering's one root: the parentless lineage among the clade
+    starts (Clade_0's root), else the first parentless one by sib_rank or row."""
+    tops = np.flatnonzero(D["parent"] < 0)
+    cand = np.intersect1d(tops, starts) if len(starts) else tops
+    cand = cand if len(cand) else tops
+    rank = D.get("sib_rank")
+    return int(cand[np.argmin(rank[cand])] if rank is not None else cand[0]) if len(cand) else -1
+
+
 def designate(D, k, mt):
-    """computeClades: (base, roots, pclade, stx, total, min_tx, n_base).
-    base[i] the root lineage of lineage i's clade; roots ascending."""
+    """computeClades, with the clustering's rules where they differ:
+    (base, roots, pclade, stx, total, min_tx, n_base). base[i] the root lineage
+    of lineage i's clade, -1 for a lineage not under the tree's root (a second
+    parentless lineage and its descendants: the clustering walks one tree);
+    roots ascending. total: the record's total_tx (cl.transmission_total, the
+    build's floor total) when present, else the sum of hosts."""
     n, par = D["n"], D["parent"]
     key = str(int(k))
     if key not in D["starts"]:
@@ -72,7 +90,7 @@ def designate(D, k, mt):
                          f"(it has {', '.join(D['starts'])})")
     starts = _dec(D["starts"][key], "<u4")
     stx = D["hosts"].astype(np.float64)
-    total = float(stx.sum())
+    total = float(D["total_tx"]) if "total_tx" in D else float(stx.sum())
     for i in range(n - 1, -1, -1):
         if par[i] >= 0:
             stx[par[i]] += stx[i]
@@ -81,10 +99,11 @@ def designate(D, k, mt):
     for v in starts:
         if min_tx <= 0 or par[v] < 0 or stx[v] >= min_tx:
             start[v] = True
+    root = tree_root(D, starts)
     base = np.empty(n, np.int64)
     for i in range(n):
         p = par[i]
-        base[i] = i if (start[i] or p < 0) else base[p]
+        base[i] = (i if i == root else -1) if p < 0 else (-1 if base[p] < 0 else i if start[i] else base[p])
     roots = np.flatnonzero(base == np.arange(n))
     pclade = {int(r): (int(base[par[r]]) if par[r] >= 0 else -1) for r in roots}
     return base, roots, pclade, stx, total, min_tx, len(starts)
@@ -93,8 +112,9 @@ def designate(D, k, mt):
 def clade_info(D, base, roots, pclade):
     """Per clade root: computeClades' info."""
     par, host, nedge = D["parent"], D["host"], D["nedge"]
-    size = np.bincount(base, minlength=D["n"])
-    hosts = np.bincount(base, weights=D["hosts"].astype(np.float64), minlength=D["n"])
+    m = base >= 0
+    size = np.bincount(base[m], minlength=D["n"])
+    hosts = np.bincount(base[m], weights=D["hosts"][m].astype(np.float64), minlength=D["n"])
     out = {}
     for r in roots:
         r = int(r)
@@ -124,29 +144,29 @@ def label_of(inf, rule):
 def clade_names(D, base, roots, pclade):
     """The clustering's names (cluster_lin_into_clades_with_meta): Clade_0 at the
     root, then parent.<i>, i counting the parent's child clades in depth-first
-    order, children by emergence. The record's lineage order is emergence order,
-    so children are taken in index order. A root after the first gets None: the
-    clustering walks one tree."""
+    order, children by (Time_emergence, name): by the record's sib_rank when it
+    has one (exact), else by row order, which is emergence order but cannot
+    break same-day ties (name_ties). Only the tree's root is walked."""
     n, par = D["n"], D["parent"]
+    rank = D.get("sib_rank")
     kids = [[] for _ in range(n)]
-    tops = []
     for i in range(n):
-        (kids[par[i]] if par[i] >= 0 else tops).append(i)
+        if par[i] >= 0:
+            kids[par[i]].append(i)
+    if rank is not None:
+        kids = [sorted(c, key=lambda i: rank[i]) for c in kids]
     names, cnt = {}, {}
-    for t, top in enumerate(tops):
-        stack = [top]
-        while stack:
-            v = stack.pop()
-            if base[v] == v:
-                pr = pclade[v]
-                if pr < 0:
-                    names[v] = "Clade_0" if t == 0 else None
-                elif names.get(pr) is None:
-                    names[v] = None
-                else:
-                    names[v] = f"{names[pr]}.{cnt.get(pr, 0)}"
-                    cnt[pr] = cnt.get(pr, 0) + 1
-            stack.extend(reversed(kids[v]))
+    stack = [int(r) for r in roots if pclade[int(r)] < 0]
+    while stack:
+        v = stack.pop()
+        if base[v] == v:
+            pr = pclade[v]
+            if pr < 0:
+                names[v] = "Clade_0"
+            else:
+                names[v] = f"{names[pr]}.{cnt.get(pr, 0)}"
+                cnt[pr] = cnt.get(pr, 0) + 1
+        stack.extend(reversed(kids[v]))
     return [names[int(r)] for r in roots]
 
 
@@ -156,7 +176,10 @@ def name_ties(D, base, roots, pclade):
     (Time_emergence, name); the record keeps row order and whole-day `tem`.
     Swapping siblings a, b (parent P) renumbers the child clades of base[P]
     that each subtree holds, but only when both hold one; a clade under a
-    renumbered one inherits the new prefix."""
+    renumbered one inherits the new prefix. With the record's sib_rank the
+    order is the clustering's own: no clade is flagged."""
+    if "sib_rank" in D:
+        return [False] * len(roots)
     n, par, tem = D["n"], D["parent"], D["tem"].astype(np.int64)
     isr = base == np.arange(n)
     has, sub = isr.copy(), np.zeros(n, bool)
@@ -192,7 +215,8 @@ def sampled(D):
 
 def never_sampled(D, base, roots):
     """Per clade, in roots order: zero on every packed sample day."""
-    return np.bincount(base, weights=sampled(D), minlength=D["n"])[roots] == 0
+    m = base >= 0
+    return np.bincount(base[m], weights=sampled(D)[m], minlength=D["n"])[roots] == 0
 
 
 def clade_series(D, base, roots):
@@ -205,8 +229,10 @@ def clade_series(D, base, roots):
     fs, fl, fv = D["f_start"], D["f_len"], D["f_vals"]
     k = 0
     for i in np.flatnonzero(fl):
-        ln, c, t0 = int(fl[i]), cid[base[i]], int(fs[i])
-        F[c, t0:t0 + ln] = (F[c, t0:t0 + ln].astype(np.float64) + fv[k:k + ln] / 65535).astype(np.float32)
+        ln, t0 = int(fl[i]), int(fs[i])
+        if base[i] >= 0:
+            c = cid[base[i]]
+            F[c, t0:t0 + ln] = (F[c, t0:t0 + ln].astype(np.float64) + fv[k:k + ln] / 65535).astype(np.float32)
         k += ln
     return F
 
@@ -229,10 +255,19 @@ NOTES = dict(
                   "build's 'no row in lineage_frequency' (compute.run_context), which "
                   "omits such clades; the packed series are downsampled, so a clade "
                   "seen only between sample days is flagged too",
-    name_tie="the clade's name, or an ancestor clade's, could swap with a same-day "
+    name_tie="set only for a record without sib_rank (exported before v2.6.42): the "
+             "clade's name, or an ancestor clade's, could swap with a same-day "
              "sibling's: the clustering orders siblings by (Time_emergence, name), "
-             "the packed record keeps only row order and whole-day tem, so it cannot "
-             "tell exact ties from same-day ones; a superset of the real swaps")
+             "such a record keeps only row order and whole-day tem, so it cannot "
+             "tell exact ties from same-day ones; a superset of the real swaps. "
+             "With sib_rank the names are the clustering's and none is flagged",
+    second_root="a parentless lineage other than the tree's root, and its "
+                "descendants, belong to no clade (lineage_clade -1) and are not "
+                "counted, as in the clustering, which walks one tree",
+    total_tx="the m_T floor's total: the record's total_tx (cl.transmission_total, "
+             "every transmission event, the clade build's) when present "
+             "(total_source 'record'), else the sum of the record's hosts "
+             "('sum_hosts', records exported before v2.6.42)")
 
 
 def answer(obj, k, mt):
@@ -258,13 +293,14 @@ def answer(obj, k, mt):
                            group=outbreaks.group_of(f["nl"], f["ndef"]),
                            labels={rl: label_of(f, rl) for rl in RULES},
                            never_sampled=bool(zero[j]), name_tie=ties[j]))
-    lc = np.array([cid[int(b)] for b in base], np.int32)
+    lc = np.array([cid[int(b)] if b >= 0 else -1 for b in base], np.int32)
     s, spct = singletons([c["size"] for c in clades])
     times = D["times"]
     return dict(kind="run_clades", scenario=obj.get("scenario"), seed_index=obj.get("seed_index"),
                 seed=obj.get("seed"), k=k, mt=mt,
-                floor=dict(mt=mt, total_tx=int(total), min_tx=min_tx),
-                n_lineages=D["n"], n_base=n_base, lineage_clade=b64(lc, "<i4"),
+                floor=dict(mt=mt, total_tx=int(total), min_tx=min_tx,
+                           total_source="record" if "total_tx" in D else "sum_hosts"),
+                n_lineages=D["n"], n_no_clade=int((base < 0).sum()), n_base=n_base, lineage_clade=b64(lc, "<i4"),
                 clades=clades, origin_rules=dict(ORIGIN_RULES),
                 n_clades=len(clades), singletons=s, singleton_pct=spct,
                 n_never_sampled=int(zero.sum()), n_name_tie=int(sum(ties)), notes=dict(NOTES),
@@ -277,13 +313,13 @@ def counts_of(obj, k, mt):
     """clade_counts' row for one run: designation only, no series."""
     D = decode_run(obj)
     base, roots, _p, _s, _t, _m, n_base = designate(D, k, mt)
-    s, spct = singletons(np.bincount(base, minlength=D["n"])[roots])
+    s, spct = singletons(np.bincount(base[base >= 0], minlength=D["n"])[roots])
     return dict(seed_index=obj.get("seed_index"), seed=obj.get("seed"), n_lineages=D["n"],
                 n_base=n_base, n_clades=len(roots), singletons=s, singleton_pct=spct,
                 n_never_sampled=int(never_sampled(D, base, roots).sum()))
 
 
-OWN_DEPS = ("_dec", "b64", "decode_run", "designate", "clade_info", "label_of", "clade_names",
+OWN_DEPS = ("_dec", "b64", "decode_run", "tree_root", "designate", "clade_info", "label_of", "clade_names",
             "name_ties", "sampled", "never_sampled", "clade_series", "singletons", "_read", "answer",
             "counts_of", "run_file", "run_index", "group_of", "_file_id", "_run_path")
 

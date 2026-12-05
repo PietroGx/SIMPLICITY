@@ -274,7 +274,7 @@ def keys(top):
           f"since {PREV_COMMIT} only across_size re-keys: {prev['across_size']} -> {now['across_size']}")
     check(ek(pe) == ek(explore), f"explore's hashes as at {PREV_COMMIT}")
     check(po.own_hash() != ob.own_hash(), f"outbreaks.own_hash re-keys: {po.own_hash()} -> {ob.own_hash()}")
-    check(pc.own_hash() == clades.own_hash(), f"clades.own_hash as at {PREV_COMMIT}: {clades.own_hash()}")
+    check(pc.own_hash() != clades.own_hash(), f"clades.own_hash re-keyed in v2.6.43 (sib_rank, second root, total_tx): {pc.own_hash()} -> {clades.own_hash()}")
 
 
 def main():

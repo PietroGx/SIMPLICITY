@@ -179,7 +179,7 @@ def _panel_a(calls):
     if df.empty:
         return dict(curves=[], x_max=x_max, **_lims(ax))
     for c, g in df.groupby("cohort", sort=False):
-        g = g[g["time"] <= x_max].iloc[::2]
+        g = g[g["time"] <= x_max]
         curves.append(dict(cohort=c, t=g["time"].astype(int).tolist(), p=_r(g["p_infectious"], 4)))
     return dict(curves=curves, x_max=x_max, **_lims(ax))
 

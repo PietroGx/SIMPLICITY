@@ -208,7 +208,17 @@ the launcher keeps it anyway.
 bash scripts/restore_run.sh Data_Export/impact_long_shedders_#S              # all
 bash scripts/restore_run.sh Data_Export/impact_long_shedders_#S experiment   # or calibration, figures
 bash scripts/repack_run.sh --stamp S [--delete-data] [--no-warm]              # a run packed before v2.6.33
+bash figures_data_processing/slurm_refresh_runs.sh --stamp S                  # runs/ exported before v2.6.42
 ```
+
+`slurm_refresh_runs.sh` re-exports only `runs/` from the raw output in Data/,
+into the store the repack packs (`Data/figures/<name>_<stamp>/exploration/runs`),
+so a run exported before v2.6.42 gains `sib_rank`, the clustering's sibling
+order (`export_clade_explorer.py`). Run it before `repack_run.sh`, while Data/
+still holds the run; it refuses when the raw output is gone (restore it with
+`restore_run.sh ... experiment` first). On a login node it only submits itself,
+sized as stage 2's runs job; the job swaps the new `runs/` in only if every
+seed exported.
 
 Both submit themselves as Slurm jobs on a login node (`--here` runs them in
 the shell). restore checks every checksum and refuses to overwrite anything in

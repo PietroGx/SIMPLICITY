@@ -11,6 +11,17 @@ it invalidates output produced before it.
 
 ## Blockers (before next production rerun)
 
+- [ ] **runs/ of #20261204-2136 (N3000) and BIG predate `sib_rank` and
+  `total_tx` (v2.6.42).** Without them the studio's clade names can swap
+  same-day siblings against the clade build, and the m_T floor's total is
+  sum(hosts), not the build's. Before scripts/repack_run.sh, while Data/
+  still holds each run: `bash figures_data_processing/slurm_refresh_runs.sh
+  --stamp <stamp>`. No recalibration required.
+- [ ] **Every built fig1/ is "stale: code" (v2.6.42, panel A daily).** Rebuild
+  where the patient files are: `python -I figures_data_processing/fig1.py build
+  --stamp S --store Data/figures/<name>_<stamp>` (or open Figure 1 in the
+  studio). No recalibration required.
+
 - [x] **cal_2 OOMed at N=10000 and the stage walked on (Test_R_switch
   #20261205-0731).** Resolved v2.6.32. slurm.mem_cal2 is 4G in
   Test_R_switch.json and impact_long_shedders_BIG_N10000_T1825.json; a group

@@ -119,15 +119,20 @@ def roundtrip():
     check(True, f"{len(ref['inputs']['runs'])} runs round-trip")
 
 
-def packed(par, tem, starts, k=5, fl=None, fv=()):
-    """A made-up packed run: tree, whole-day tem, clade starts at k, series."""
+def packed(par, tem, starts, k=5, fl=None, fv=(), **extra):
+    """A made-up packed run: tree, whole-day tem, clade starts at k, series;
+    extra: sib_rank (a list, packed Uint32), total_tx, hosts."""
     n = len(par)
     fl = [0] * n if fl is None else fl
+    if "sib_rank" in extra:
+        extra["sib_rank"] = clades.b64(extra["sib_rank"], "<u4")
+    if "hosts" in extra:
+        extra["hosts"] = clades.b64(extra["hosts"], "<u4")
     return dict(n=n, scenario="made-up", seed="made-up-flags", parent=clades.b64(par, "<i4"),
                 host=clades.b64([i % 2 for i in range(n)], "u1"), nedge=clades.b64([1] * n, "u1"),
                 depth=clades.b64(range(n), "<u2"), tem=clades.b64(tem, "<u2"), hosts=clades.b64([1] * n, "<u4"),
                 starts={str(k): clades.b64(sorted(starts), "<u4")}, times=clades.b64(range(4), "<u2"),
-                f_start=clades.b64([0] * n, "<i4"), f_len=clades.b64(fl, "<u2"), f_vals=clades.b64(fv, "<u2"))
+                f_start=clades.b64([0] * n, "<i4"), f_len=clades.b64(fl, "<u2"), f_vals=clades.b64(fv, "<u2"), **extra)
 
 
 def flag(a, what):
@@ -201,9 +206,80 @@ def flags():
     check([bool((r == 0).all()) for r in F] == [c["never_sampled"] for c in a["clades"]],
           "never_sampled is exactly 'every value of the clade's series is 0'")
     row = clades.counts_of(packed([-1, 0, 0, 1, 2], [0, 5, 6, 9, 9], [0, 1, 2], fl=[0, 0, 1, 1, 0], fv=[0, 4]), 5, 0.0)
-    check(row["n_never_sampled"] == 2 and set(a["notes"]) == {"never_sampled", "name_tie"}
+    check(row["n_never_sampled"] == 2 and set(a["notes"]) == {"never_sampled", "name_tie", "second_root", "total_tx"}
           and "zero on every packed sample day" in a["notes"]["never_sampled"]
-          and "superset" in a["notes"]["name_tie"], "clade_counts' n_never_sampled; the two notes")
+          and "superset" in a["notes"]["name_tie"], "clade_counts' n_never_sampled; the four notes")
+
+
+def pipeline_rules():
+    print("sib_rank, second root, total_tx (made-up runs; the clustering's rules):")
+    #        0   1  2  3  4      siblings 1, 2 on day 5 both start a clade; 3 under 1
+    tree = ([-1, 0, 0, 1, 2], [0, 5, 5, 9, 9], [0, 1, 2, 3, 4])
+    old = clades.answer(packed(*tree), 5, 0.0)
+    check([c["name"] for c in old["clades"]] == ["Clade_0", "Clade_0.0", "Clade_0.1", "Clade_0.0.0", "Clade_0.1.0"]
+          and old["n_name_tie"] == 4, "no sib_rank: row order, the same-day pair and below flagged (unchanged)")
+    a = clades.answer(packed(*tree, sib_rank=[0, 2, 1, 4, 3]), 5, 0.0)
+    check([c["name"] for c in a["clades"]] == ["Clade_0", "Clade_0.1", "Clade_0.0", "Clade_0.1.0", "Clade_0.0.0"]
+          and a["n_name_tie"] == 0 and not any(c["name_tie"] for c in a["clades"]),
+          "sib_rank puts 2 before 1: 2 is Clade_0.0, 1 Clade_0.1, 3 Clade_0.1.0; nothing flagged")
+    b = clades.answer(packed(*tree, sib_rank=[0, 1, 2, 3, 4]), 5, 0.0)
+    check([c["name"] for c in b["clades"]] == [c["name"] for c in old["clades"]] and b["n_name_tie"] == 0,
+          "sib_rank in row order: row order's names, nothing flagged")
+    rng = np.random.default_rng(7)
+    hit = 0
+    for t in range(40):
+        n = int(rng.integers(5, 40))
+        par = [-1] + [int(rng.integers(0, i)) for i in range(1, n)]
+        tem = np.zeros(n, int)
+        for i in range(1, n):
+            tem[i] = tem[par[i]] + int(rng.integers(0, 2))
+        order = np.lexsort((rng.random(n), tem))       # parents first: tem[child] >= tem[parent], ties random
+        pos = np.empty(n, int)
+        pos[order] = np.arange(n)
+        st = sorted({0} | {int(x) for x in rng.choice(n, n // 3, replace=False)})
+        a = clades.answer(packed(par, tem, st, sib_rank=list(pos)), 5, 0.0)
+        # the clustering's walk: children by rank, preorder, parent.<i>
+        kids = {}
+        for i in sorted(range(1, n), key=lambda i: pos[i]):
+            kids.setdefault(par[i], []).append(i)
+        want, cnt, stack = {}, {}, [(0, None)]
+        sts = set(st)
+        while stack:
+            v, pc = stack.pop()
+            if pc is None:
+                want[v], cur = "Clade_0", v
+            elif v in sts:
+                want[v] = f"{want[pc]}.{cnt.get(pc, 0)}"
+                cnt[pc] = cnt.get(pc, 0) + 1
+                cur = v
+            else:
+                cur = pc
+            stack.extend((c, cur) for c in reversed(kids.get(v, [])))
+        hit += {c["root"]: c["name"] for c in a["clades"]} == want and a["n_name_tie"] == 0
+    check(hit == 40, f"40 random trees with random same-day ranks: names equal a direct (rank, preorder) walk ({hit})")
+    #        0   1   2  3  4     2 has no parent in the phylogeny: a second root, 3 under it
+    sr = packed([-1, 0, -1, 2, 0], [0, 1, 1, 2, 3], [0, 1, 2, 3], fl=[1, 1, 1, 1, 1], fv=[1, 2, 3, 4, 5])
+    a = clades.answer(sr, 5, 0.0)
+    lc = dec(a["lineage_clade"], "<i4").tolist()
+    F = dec(a["series"]["f"], "<f4").reshape(a["n_clades"], -1)
+    check([c["root"] for c in a["clades"]] == [0, 1] and lc == [0, 1, -1, -1, 0] and a["n_no_clade"] == 2
+          and [c["size"] for c in a["clades"]] == [2, 1] and [c["hosts"] for c in a["clades"]] == [2, 1]
+          and np.allclose(F[:, 0] * 65535, [6, 2]) and a["singletons"] == 1,
+          "a second parentless lineage and its child: no clade (-1), not counted in sizes, hosts or series")
+    row = clades.counts_of(sr, 5, 0.0)
+    check(row["n_clades"] == 2 and row["singletons"] == 1 and row["n_never_sampled"] == 0, "clade_counts agrees")
+    a = clades.answer(packed([-1, -1, 1, 1], [0, 0, 1, 2], [1, 3]), 5, 0.0)
+    check(dec(a["lineage_clade"], "<i4").tolist() == [-1, 0, 0, 1] and a["clades"][0]["name"] == "Clade_0",
+          "the root is the parentless lineage among the clade starts, not the first row")
+    #        0   1  2  3  4     stx: 1 -> 3, 2 -> 1; hosts sum 5
+    fl_ = ([-1, 0, 0, 1, 1], [0, 1, 2, 3, 4], [0, 1, 2])
+    a = clades.answer(packed(*fl_), 5, 0.5)
+    b = clades.answer(packed(*fl_, total_tx=10), 5, 0.5)
+    check(a["floor"] == dict(mt=0.5, total_tx=5, min_tx=2.5, total_source="sum_hosts")
+          and [c["root"] for c in a["clades"]] == [0, 1], "no total_tx: sum(hosts) 5, floor 2.5, lineage 1 (stx 3) kept")
+    check(b["floor"] == dict(mt=0.5, total_tx=10, min_tx=5.0, total_source="record")
+          and [c["root"] for c in b["clades"]] == [0], "total_tx 10: floor 5, lineage 1 folds into Clade_0")
+    check(clades.counts_of(packed(*fl_, total_tx=10), 5, 0.5)["n_clades"] == 1, "clade_counts uses total_tx too")
 
 
 def make_store(top):
@@ -316,7 +392,7 @@ def no_series(top, store):
         check(True, "20 run x (k, m_T) cases x series '0'/'false'/'False'/' FALSE '/0: the full answer minus series, "
               "cold and from the memo; '1'/'true' keep it")
         top_keys = {"kind", "scenario", "k", "mt", "floor_rule", "runs", "origin_rules", "notes"}
-        run_keys = {"seed_index", "seed", "n_lineages", "n_base", "floor", "lineage_clade", "clades", "n_clades",
+        run_keys = {"seed_index", "seed", "n_lineages", "n_no_clade", "n_base", "floor", "lineage_clade", "clades", "n_clades",
                     "singletons", "singleton_pct", "n_never_sampled", "n_name_tie"}
         for sc in ("SOT", "control"):
             for k, mt in ((5, 0.0), (7, 0.01), (10, 0.1)):
@@ -434,7 +510,7 @@ def memo_key(top):
     spec = importlib.util.spec_from_file_location("test_clades_clades_base", f)
     bc = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bc)
-    check(bc.own_hash() == clades.own_hash(), f"clades.own_hash unchanged: {clades.own_hash()}")
+    check(bc.own_hash() != clades.own_hash(), f"clades.own_hash re-keyed in v2.6.43 (sib_rank, second root, total_tx): {clades.own_hash()}")
     store = os.path.join(top, "test_clades_store")
     seen, real = [], explore._xmemo
     explore._xmemo = lambda st, tag, parts, deps, build: seen.append(json.dumps([st, tag, parts, deps])) or dict(clades=[])
@@ -447,9 +523,12 @@ def memo_key(top):
             clades.run_clades(store, dict(q, fields="name"), memo="m")
     finally:
         explore._xmemo = real
+    own = {bc.own_hash(), clades.own_hash()}
+    strip = lambda k: (lambda j: json.dumps(j[:2] + [["OWN" if x in own else x for x in j[2]]] + j[3:]))(json.loads(k))
+    seen = [strip(k) for k in seen]
     check(len(seen) == 10 and len(set(seen[:5])) == 1 and len(set(seen[5:])) == 1 and seen[0] != seen[5],
-          "the key _xmemo gets (store, tag, parts, deps) is the same at 3278f4d, now, now with series=0, "
-          "and with fields")
+          "the key _xmemo gets (store, tag, parts, deps), own_hash aside, is the same at 3278f4d, now, "
+          "now with series=0, and with fields")
 
 
 def checker(store):
@@ -498,7 +577,11 @@ def keys(top):
     allowed = {"CHANGELOG", "setup.py", "figures_data_processing/clades.py",
                "figures_data_processing/check_run_clades.py", "figures_data_processing/test_clades.py",
                "figures_data_processing/outbreaks.py", "figures_data_processing/panels.py",
-               "figures_data_processing/test_outbreaks.py", "figures_data_processing/test_step5.py"}
+               "figures_data_processing/test_outbreaks.py", "figures_data_processing/test_step5.py",
+               # v2.6.42, merged from r-switch: the exporter's sib_rank/total_tx, the runs/ refresh, fig1 daily
+               "BACKLOG.md", "figures_data_processing/README.md", "figures_data_processing/export_clade_explorer.py",
+               "figures_data_processing/slurm_refresh_runs.sh", "figures_data_processing/fig1.py",
+               "figures_data_processing/test_fig1_mirrors_pipeline.py"}
     check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
     bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
     be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")
@@ -538,6 +621,7 @@ def main():
         a1()
         roundtrip()
         flags()
+        pipeline_rules()
         store = make_store(top)
         if a.keep_store:
             dst = os.path.join(a.keep_store, "test_clades_store")

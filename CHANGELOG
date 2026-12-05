@@ -5,6 +5,130 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.43 — 2026-12-05 — pietro gerletti
+
+Merges r-switch v2.6.42 (the exporter's `sib_rank` and `total_tx`,
+slurm_refresh_runs.sh, Figure 1 panel A daily). Then clades.py takes the
+clustering's rules wherever they differ from the page's.
+
+### clades.py: clade names from `sib_rank`, one tree, the build's floor total
+
+- Names: with the record's `sib_rank`, clade_names takes a clade's children
+  in the clustering's (Time_emergence, name) order, so the names are the
+  clade build's. name_tie is then false everywhere; it is set only for a
+  record without `sib_rank` (exported before v2.6.42), where row order and the
+  flags are unchanged. `notes.name_tie` says so.
+- Second root: a parentless lineage other than the tree's root (its parent
+  missing from the phylogeny), and its descendants, get no clade
+  (lineage_clade -1) and are not counted in sizes, hosts, series or
+  clade_counts, as in the clustering, which walks one tree. The root is the
+  parentless lineage among the record's `starts` (Clade_0's root). New answer
+  field `n_no_clade`; `notes.second_root`. The page made each parentless
+  lineage a founding clade; no real run has had a second one.
+- Floor total: the m_T floor is m_T x the record's `total_tx`
+  (cl.transmission_total, every transmission event: compute.py's
+  cl.transmission_floor) when present, else sum(hosts) as before.
+  `floor.total_source` is "record" or "sum_hosts"; `notes.total_tx`.
+- clades.own_hash changes (dd8e2019d3ec): every run_clades and clade_counts
+  memo re-keys. No other key moved. The page (SIMPLICITY-suite) must accept
+  lineage_clade -1.
+
+None of the 126 cases of test_reference_page/A1_A4_B1.json changes: every
+made-up run there has one parentless lineage and no `total_tx`, so all match
+the page as before.
+
+Rehearsal, as in 2.6.38: the real exporter (`_export_seed`) and clade pass
+(compute._one) on impact_long_shedders_#2 HIV_high and control seed_0000/0001,
+k 5/7/10 x m_T 0/0.01/0.05, in a scratch directory: 24 of 36 cases match
+(every m_T > 0). The 12 differing cases (all m_T = 0) differ only in 72 clades
+the build omits (no lineage_frequency row), all 72 flagged never_sampled; no
+other field differs. Real name swaps (root lineage differs from the build's
+under that name), over 8,822 names compared at m_T = 0: 0 with `sib_rank`, 10
+with it stripped from the same records (the 2.6.38 count). name_tie flags: 0.
+total_tx equalled sum(hosts) and no second root occurred in these four runs.
+
+- test_clades.py: made-up records with and without `sib_rank` (a same-day
+  tie resolved by rank; rank in row order; 40 random trees against a direct
+  rank-ordered walk), a second root, a root that is not the first row, the
+  floor with and without `total_tx`; clades.own_hash's re-key declared, the
+  memo key otherwise as at 3278f4d. 6,541 ok. test_step5.py declares the
+  re-key too (35 ok); test_outbreaks 54 ok, test_across_ci 15 ok.
+
+------------------------------------------------------------------------
+
+## Version 2.6.42 — 2026-12-05 — pietro gerletti
+
+Versions 2.6.34 to 2.6.41 live on the studio-compute branch (the studio's
+science moved from the page into figures_data_processing/), not here.
+
+### export_clade_explorer.py: `sib_rank` and `total_tx` in each runs/ record
+
+The packed record (runs/<scenario>__<seed>.json) kept only the lineages'
+Time_emergence row order and a whole-day `tem`. The clustering
+(cluster_lin_into_clades_with_meta, simplicity/clustering.py:476) takes a
+clade's children by (Time_emergence, name), so two siblings on the same day
+could be numbered in the other order by a reader of the record: on
+studio-compute, clades.py's names swapped (Clade_0.59 / Clade_0.60) against
+the clade build in 10 cases of a local rehearsal (CHANGELOG 2.6.38 there).
+
+- `sib_rank` (base64 Uint32, one per lineage): the lineage's rank under that
+  same key, `sib_order` reproducing the clustering's lambda on the same frame.
+  Sorting a clade's children by it gives the clustering's order exactly.
+- `total_tx` (int): cl.transmission_total on the individuals frame the export
+  already reads, the total the clade build's m_T floor is a share of
+  (compute.py: cl.transmission_floor). The record's `hosts` count only
+  lineages in the phylogeny, so their sum can fall short of it.
+- Both additive: a reader that does not know them ignores them. The record has
+  no format field. Older records lack both; clades.py (studio-compute) falls
+  back to row order and sum(hosts) for them.
+- A second parentless lineage (its parent missing from the phylogeny) gets
+  no clade in the clustering, which walks one tree from its root. The record
+  needs no new field for it: the root is the parentless lineage among
+  `starts`, which never hold another one. clades.py applies the rule
+  (studio-compute v2.6.43).
+- clustering.py, compute.py and prep/clade_preprocess.py untouched: no build
+  hash moves.
+
+### slurm_refresh_runs.sh (new): re-export runs/ of an existing run
+
+Re-exports only runs/ for a stamp whose raw output is still in Data/, into the
+store the repack packs (Data/figures/<name>_<stamp>/exploration/runs, via
+sweep.py --print-paths, as slurm_runs.sh and pack_cache.sh). On a login node it
+checks Data/impact_long_shedders_#S/04_Output and submits itself (sized as
+stage 2's runs job: 1 h, 16G, 4 cpu); it refuses when the raw output is gone
+and names scripts/restore_run.sh. The job reads the recorded seeds.exp (else
+50), exports into runs.refresh/ and swaps it in only if every seed exported.
+For #20261204-2136 (N3000) and BIG, before scripts/repack_run.sh:
+
+    bash figures_data_processing/slurm_refresh_runs.sh --stamp 20261204-2136
+    bash figures_data_processing/slurm_refresh_runs.sh --stamp <BIG stamp>
+
+Checked here with the job path run in a scratch tree (one seed per scenario of
+impact_long_shedders_#2): the old runs/ replaced, no runs.refresh/ left; a
+failing export leaves runs/ as it was; a missing run refuses; no sbatch, no
+submission. Its path resolution keeps only the last line of sweep.py
+--print-paths, which may be preceded by the reference genome's import banner.
+README.md, "The run export", documents it.
+
+### Figure 1 panel A: every day, not every second day
+
+fig1.py `_panel_a` kept every second day of each curve (`.iloc[::2]`), so the
+half-life read off panel A had 2-day resolution. The input frame
+(prep/fig1_preprocess_data.get_panel_a_data, exported unchanged by
+fig1_model.py) is daily (step 1, days 0 to 799), so dropping the stride makes
+the stored curves daily. fig1.py is in fig1's SOURCES hash: every built fig1/
+is now "stale: code". fig1/ is built only where the patient files are, never
+on the cluster nor packed; the studio rebuilds it when Figure 1 is opened, or:
+
+    python -I figures_data_processing/fig1.py build --stamp S [--exp-name NAME] --store Data/figures/<name>_<stamp>
+
+Checked on impact_long_shedders_#2, fig1 built into a scratch store: every
+panel A curve daily from day 0; test_fig1_mirrors_pipeline.py 49 ok, 0 failed
+(the A curves compared with what seaborn drew, now at every day);
+test_fig1_model.py 19 ok; tests/test_run_export.py all passed.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.41 — 2026-12-05 — pietro gerletti
 
 ### clades.py: `fields`, per-clade field selection
