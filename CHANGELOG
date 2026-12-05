@@ -5,6 +5,30 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.46 — 2026-12-05 — pietro gerletti
+
+### export_clade_explorer.py: each lineage's edge gains and losses, by identity
+
+The packed record (runs/<scenario>__<seed>.json) carried `nedge`, a COUNT of
+the mutations a lineage gains against its parent. Since v2.6.44 a clade's
+defining mutations are its root's set minus its parent clade root's, each
+credited to its last gain on the segment, and a count cannot apply that: a
+reader of the record (studio-compute's clades.py) disagreed with the build
+wherever a mutation is lost on a segment.
+
+- `egain_ptr` / `egain` and `eloss_ptr` / `eloss` (base64 Uint32, CSR: n+1
+  pointers, then ids): the mutations each lineage's edge gains and loses
+  against its parent, from the same lin2mut and parent as `nedge`, so the gains
+  are clustering.py's edge_muts. Ids are run-local integers, consistent within
+  one record, sorted within a lineage.
+- Additive: `nedge` stays, old readers ignore the new keys.
+- Size, measured on impact_long_shedders #2 seed_0000: HIV_high 639,423 ->
+  839,907 bytes (+31.4%; 12,515 lineages, 12,505 gains, 43 losses), control
+  102,677 -> 136,653 (+33.1%). Almost all of it is the two n+1 pointer arrays
+  and one gain per lineage.
+- No change to the clustering or the clade build; no re-precompute. The
+  record changes only when export_clade_explorer.py is rerun.
+
 ## Version 2.6.44 — 2026-12-05 — pietro gerletti
 
 ### One definition of a clade's defining mutations. Re-precompute required.
