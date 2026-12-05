@@ -1,0 +1,276 @@
+"""Clade designation for one simulation, from its packed record in runs/.
+
+Moved from the studio page (SIMPLICITY-suite tools/studio/web: rundata.js
+computeClades and cladeSeries, paint.js labelOf, tab_clustering.js
+clusteringStats). The page's outputs are pinned in
+test_reference_page/A1_A4_B1.json; test_clades.py holds this equal to them.
+The tree layout (buildTopology) and the colours stay in the page.
+
+The record's `starts[k]` are cluster_lin_into_clades_with_meta's own clade
+starts at m_T = 0. Rule B's support term is hereditary down the tree, so the
+starts kept at m_T are exactly those whose subtree carries >= m_T of the
+run's transmissions; a refused start folds into its parent clade.
+
+    run_clades     one run at (k, m_T): membership, clades, labels, series
+    clade_counts   every run of a scenario at (k, m_T): counts only
+
+Both memoised through explore._xmemo, keyed on the request, this module's
+code (own_hash) and the run files' content.
+"""
+import base64
+import hashlib
+import os
+
+import numpy as np
+
+import codehash as ch
+import explore
+import outbreaks
+import panels
+
+TAG, COUNTS_TAG = "run_clades", "clade_counts"
+UNIT = "share of all virus that day"
+RULES = ("frac", "vote", "root")
+ORIGIN_RULES = {
+    "frac": "Ratio: p, the long-born share of the clade's defining mutations "
+            "(nl / (nl + ns), 0 when none), drawn as long mixed into standard at "
+            "p rounded to a whole percent; the label is the majority vote's; "
+            "founder for the founding clade",
+    "vote": "Majority: long when nl > ns, standard when ns > nl, mixed when equal; "
+            "founder for the founding clade",
+    "root": "Root: the host type of the clade's root lineage (long or standard); "
+            "founder for the founding clade",
+}
+_DT = dict(parent="<i4", host="u1", nedge="u1", depth="<u2", tem="<u2", hosts="<u4",
+           times="<u2", f_start="<i4", f_len="<u2", f_vals="<u2")
+
+
+def _dec(s, dt):
+    return np.frombuffer(base64.b64decode(s), dtype=dt)
+
+
+def b64(a, dt):
+    return base64.b64encode(np.ascontiguousarray(a, dtype=dt).tobytes()).decode("ascii")
+
+
+def decode_run(o):
+    """rundata.js decodeRun, the arrays this module reads."""
+    D = {n: _dec(o[n], dt) for n, dt in _DT.items()}
+    D["n"] = int(o["n"])
+    D["starts"] = o["starts"]
+    return D
+
+
+def designate(D, k, mt):
+    """computeClades: (base, roots, pclade, stx, total, min_tx, n_base).
+    base[i] the root lineage of lineage i's clade; roots ascending."""
+    n, par = D["n"], D["parent"]
+    key = str(int(k))
+    if key not in D["starts"]:
+        raise ValueError(f"this simulation carries no clade starts at k={k} "
+                         f"(it has {', '.join(D['starts'])})")
+    starts = _dec(D["starts"][key], "<u4")
+    stx = D["hosts"].astype(np.float64)
+    total = float(stx.sum())
+    for i in range(n - 1, -1, -1):
+        if par[i] >= 0:
+            stx[par[i]] += stx[i]
+    min_tx = mt * total if mt > 0 else 0.0
+    start = np.zeros(n, bool)
+    for v in starts:
+        if min_tx <= 0 or par[v] < 0 or stx[v] >= min_tx:
+            start[v] = True
+    base = np.empty(n, np.int64)
+    for i in range(n):
+        p = par[i]
+        base[i] = i if (start[i] or p < 0) else base[p]
+    roots = np.flatnonzero(base == np.arange(n))
+    pclade = {int(r): (int(base[par[r]]) if par[r] >= 0 else -1) for r in roots}
+    return base, roots, pclade, stx, total, min_tx, len(starts)
+
+
+def clade_info(D, base, roots, pclade):
+    """Per clade root: computeClades' info."""
+    par, host, nedge = D["parent"], D["host"], D["nedge"]
+    size = np.bincount(base, minlength=D["n"])
+    hosts = np.bincount(base, weights=D["hosts"].astype(np.float64), minlength=D["n"])
+    out = {}
+    for r in roots:
+        r = int(r)
+        pr, nl, ns, v = pclade[r], 0, 0, r
+        while v >= 0 and v != pr:
+            if host[v]:
+                nl += int(nedge[v])
+            else:
+                ns += int(nedge[v])
+            v = int(par[v])
+        tot = nl + ns
+        vote = ("founder" if pr < 0 and tot == 0 else "long" if nl > ns
+                else "standard" if ns > nl else "mixed")
+        out[r] = dict(nl=nl, ns=ns, p=nl / tot if tot else 0, vote=vote,
+                      root="long" if host[r] else "standard", size=int(size[r]),
+                      hosts=int(hosts[r]), isRoot=pr < 0, ndef=tot)
+    return out
+
+
+def label_of(inf, rule):
+    """paint.js labelOf."""
+    if inf["isRoot"]:
+        return "founder"
+    return inf["root"] if rule == "root" else inf["vote"]
+
+
+def clade_names(D, base, roots, pclade):
+    """The clustering's names (cluster_lin_into_clades_with_meta): Clade_0 at the
+    root, then parent.<i>, i counting the parent's child clades in depth-first
+    order, children by emergence. The record's lineage order is emergence order,
+    so children are taken in index order. A root after the first gets None: the
+    clustering walks one tree."""
+    n, par = D["n"], D["parent"]
+    kids = [[] for _ in range(n)]
+    tops = []
+    for i in range(n):
+        (kids[par[i]] if par[i] >= 0 else tops).append(i)
+    names, cnt = {}, {}
+    for t, top in enumerate(tops):
+        stack = [top]
+        while stack:
+            v = stack.pop()
+            if base[v] == v:
+                pr = pclade[v]
+                if pr < 0:
+                    names[v] = "Clade_0" if t == 0 else None
+                elif names.get(pr) is None:
+                    names[v] = None
+                else:
+                    names[v] = f"{names[pr]}.{cnt.get(pr, 0)}"
+                    cnt[pr] = cnt.get(pr, 0) + 1
+            stack.extend(reversed(kids[v]))
+    return [names[int(r)] for r in roots]
+
+
+def clade_series(D, base, roots):
+    """cladeSeries over every clade, in clade-id order: each lineage's
+    trajectory / 65535 added in lineage order, the sum held in float32."""
+    nt = len(D["times"])
+    cid = np.full(D["n"], -1, np.int64)
+    cid[roots] = np.arange(len(roots))
+    F = np.zeros((len(roots), nt), np.float32)
+    fs, fl, fv = D["f_start"], D["f_len"], D["f_vals"]
+    k = 0
+    for i in np.flatnonzero(fl):
+        ln, c, t0 = int(fl[i]), cid[base[i]], int(fs[i])
+        F[c, t0:t0 + ln] = (F[c, t0:t0 + ln].astype(np.float64) + fv[k:k + ln] / 65535).astype(np.float32)
+        k += ln
+    return F
+
+
+def singletons(sizes):
+    """clusteringStats: clades of at most one lineage, and their share in %."""
+    s = int(sum(1 for x in sizes if x <= 1))
+    return s, 100 * s / max(len(sizes), 1)
+
+
+def _read(q):
+    k, mt = int(q.get("k", 7)), float(q.get("mt", 0.01))
+    if not 0.0 <= mt <= 1.0:
+        raise ValueError("m_T is a fraction of the simulation's own transmissions")
+    return k, mt
+
+
+def answer(obj, k, mt):
+    """run_clades' answer from one run_file object."""
+    D = decode_run(obj)
+    base, roots, pclade, stx, total, min_tx, n_base = designate(D, k, mt)
+    info = clade_info(D, base, roots, pclade)
+    names = clade_names(D, base, roots, pclade)
+    cid = {int(r): j for j, r in enumerate(roots)}
+    clades = []
+    for j, r in enumerate(roots):
+        r, f = int(r), info[int(r)]
+        clades.append(dict(id=j, root=r, name=names[j], parent=cid.get(pclade[r], -1),
+                           size=f["size"], hosts=f["hosts"], stx=int(stx[r]), nl=f["nl"],
+                           ns=f["ns"], ndef=f["ndef"], p=f["p"], vote=f["vote"],
+                           root_host=f["root"], is_root=f["isRoot"],
+                           group=outbreaks.group_of(f["nl"], f["ndef"]),
+                           labels={rl: label_of(f, rl) for rl in RULES}))
+    lc = np.array([cid[int(b)] for b in base], np.int32)
+    s, spct = singletons([c["size"] for c in clades])
+    times = D["times"]
+    return dict(kind="run_clades", scenario=obj.get("scenario"), seed_index=obj.get("seed_index"),
+                seed=obj.get("seed"), k=k, mt=mt,
+                floor=dict(mt=mt, total_tx=int(total), min_tx=min_tx),
+                n_lineages=D["n"], n_base=n_base, lineage_clade=b64(lc, "<i4"),
+                clades=clades, origin_rules=dict(ORIGIN_RULES),
+                n_clades=len(clades), singletons=s, singleton_pct=spct,
+                series=dict(unit=UNIT, times=[int(t) for t in times],
+                            same_days_as_run=bool(np.array_equal(times, _dec(obj["times"], "<u2"))),
+                            f=b64(clade_series(D, base, roots), "<f4")))
+
+
+def counts_of(obj, k, mt):
+    """clade_counts' row for one run: designation only, no series."""
+    D = decode_run(obj)
+    base, roots, _p, _s, _t, _m, n_base = designate(D, k, mt)
+    s, spct = singletons(np.bincount(base, minlength=D["n"])[roots])
+    return dict(seed_index=obj.get("seed_index"), seed=obj.get("seed"), n_lineages=D["n"],
+                n_base=n_base, n_clades=len(roots), singletons=s, singleton_pct=spct)
+
+
+OWN_DEPS = ("_dec", "b64", "decode_run", "designate", "clade_info", "label_of", "clade_names",
+            "clade_series", "singletons", "_read", "answer", "counts_of", "run_file", "run_index",
+            "group_of", "_file_id", "_run_path")
+
+
+def own_hash():
+    ns = dict(globals(), run_file=panels.run_file, run_index=panels.run_index,
+              group_of=outbreaks.group_of)
+    return ch.names_hash(ns, OWN_DEPS, extra=repr([UNIT, RULES, ORIGIN_RULES, _DT, panels.RUNS_DIR]))
+
+
+_IDS = {}
+
+
+def _file_id(f):
+    """A run file's content hash, cached in-process on (size, mtime): a
+    re-exported run re-keys, an unpacked copy of the same bytes does not."""
+    st = os.stat(f)
+    key = (os.path.realpath(f), st.st_size, st.st_mtime_ns)
+    if key not in _IDS:
+        with open(f, "rb") as fh:
+            _IDS[key] = hashlib.sha256(fh.read()).hexdigest()[:16]
+    return _IDS[key]
+
+
+def _run_path(store, scen, seed):
+    return os.path.join(store, panels.RUNS_DIR, f"{scen}__{seed}.json")
+
+
+def run_clades(store, q, memo=None):
+    """One simulation's clades at (k, mt); q: scenario, seed (index), k, mt.
+    `memo`: the store the memo is written under, `store` by default."""
+    k, mt = _read(q)
+    scen = q.get("scenario") or panels.SCEN_ORDER[0]
+    i = int(q.get("seed", 0))
+    runs = panels.run_index(store)["scenarios"].get(scen) or []
+    seed = runs[i]["seed"] if 0 <= i < len(runs) else None
+    fid = _file_id(_run_path(store, scen, seed)) if seed else None
+    return explore._xmemo(memo or store, TAG, [scen, i, seed, k, mt, fid, own_hash()], (),
+                          lambda: answer(panels.run_file(store, q), k, mt))
+
+
+def clade_counts(store, q, memo=None):
+    """Every run of one scenario at (k, mt), in /api/runs order: counts only,
+    one run in memory at a time."""
+    k, mt = _read(q)
+    scen = q.get("scenario") or panels.SCEN_ORDER[0]
+    runs = panels.run_index(store)["scenarios"].get(scen) or []
+    if not runs:
+        raise FileNotFoundError(f"no exported simulations for {scen}")
+    ids = [[r["seed"], _file_id(_run_path(store, scen, r["seed"]))] for r in runs]
+
+    def build():
+        rows = [counts_of(panels.run_file(store, dict(scenario=scen, seed=i)), k, mt)
+                for i in range(len(runs))]
+        return dict(kind="clade_counts", scenario=scen, k=k, mt=mt, runs=rows)
+    return explore._xmemo(memo or store, COUNTS_TAG, [scen, k, mt, ids, own_hash()], (), build)

@@ -5,6 +5,52 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.37 — 2026-12-05 — pietro gerletti
+
+### clades.py: the per-run clade designation moves from the page
+
+The studio page (SIMPLICITY-suite) designated each simulation's clades itself
+from the packed record /api/run serves (runs/<scenario>__<seed>.json). That
+science now lives in figures_data_processing/clades.py; the page will only
+draw. Moved, reproduced exactly:
+
+- rundata.js `computeClades` -> `designate`, `clade_info`: the record's
+  `starts[k]` (the clustering's own, no floor) kept when m_T = 0, at the tree
+  root, or when the subtree's transmissions stx >= m_T x total (inclusive;
+  total = the sum of the record's `hosts`); a refused start folds into its
+  parent clade. Per clade nl, ns, p, vote, root host, size, hosts, ndef.
+- rundata.js `cladeSeries` -> `clade_series`, summed in lineage order and held
+  in float32 as the page does; paint.js `labelOf` -> `label_of` under every
+  origin rule (frac, vote, root; the frac label is the vote's, its colour
+  stays in the page); tab_clustering.js `clusteringStats` -> `singletons`.
+- New: each clade's `name`, the clustering's (Clade_0, parent.<i>), rebuilt
+  from the record's tree so it compares with the clade build and
+  /api/run_daily; `group` (outbreaks.group_of); `origin_rules` in words.
+
+Two answers, memoised through explore._xmemo, keyed on the request,
+clades.own_hash() and the run file's content hash (a re-exported run re-keys):
+`run_clades(store, q)` (one run at k, m_T: lineage_clade Int32, clades,
+series Float32 clade x day) and `clade_counts(store, q)` (every run of a
+scenario in /api/runs order, counts only, one run in memory at a time). On 3
+real runs: 0.1-0.2 s cold, 40-110 KB at k = 7, m_T = 1%; 1.1-2.7 MB at
+k = 5, m_T = 0.
+
+- figures_data_processing/test_clades.py (new): A1, A2, A4 of
+  test_reference_page/A1_A4_B1.json, 126 run x k x m_T cases, every field and
+  every series bit-exact; base64 round trips; the memo; no existing key moved
+  since v2.6.36 (panels.scoped_hash, explore, outbreaks, compute.code_hash).
+- figures_data_processing/check_run_clades.py (new): run_clades against the
+  clade builds' own clades, run by run (names, size, nlong, ndef, ntx,
+  founding). Tested only on made-up stores; **it has not yet run on real clade
+  builds** (no local store has any). A local rehearsal on four
+  impact_long_shedders_#2 seeds, exporter and clade pass run in a temp store,
+  matched every case at m_T > 0 and found two differences at m_T = 0: the
+  build omits clades with no lineage_frequency row (compute.run_context
+  `seen`), and siblings tied in Time_emergence are numbered by name in the
+  clustering but by row order in the record, which swaps two clade names.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.36 — 2026-12-05 — pietro gerletti
 
 ### Figure 3's violin and intensity ratio, Figure 1's half50 and the m_T tab's size curve move from the page
