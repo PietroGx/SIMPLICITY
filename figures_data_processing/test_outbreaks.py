@@ -1,0 +1,429 @@
+"""outbreaks.py against the page it replaces: test_reference_page/ (the pinned
+set) holds the page's outputs on made-up explore_panel answers; every case must
+match, floats to 1e-9 relative. Then the grid against the same cases, the memo
+(a second call is read from disk, explore_panel asked once) and the existing
+memo keys (panels' scoped hashes and explore's, unchanged since BASE_COMMIT).
+Works in a throwaway directory, never on Data/.
+
+    python figures_data_processing/test_outbreaks.py [--full DIR] [--dir DIR]
+
+--full DIR: also the page's whole F x H x pick x gate grid, written by
+SIMPLICITY-suite `node tools/studio/checks/reference_outputs.js --out DIR`.
+"""
+import argparse, importlib.util, json, math, os, shutil, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path[:0] = [HERE, ROOT]
+import panels                                                     # noqa: E402
+import explore                                                    # noqa: E402
+import outbreaks as ob                                            # noqa: E402
+
+PINNED = os.path.join(HERE, "test_reference_page")
+BASE_COMMIT = "ab0d256"   # v2.6.34, before outbreaks.py
+GATES = {"off": (False, "trunc"), "start": (True, "start"), "trunc": (True, "trunc")}
+MEASURES = {"breakouts": "outbreaks", "cryptic": "cryptic"}
+ok = fail = 0
+bad = []
+
+
+def check(cond, what):
+    global ok, fail
+    ok, fail = ok + bool(cond), fail + (not cond)
+    print(f"  {'ok  ' if cond else 'FAIL'} {what}")
+
+
+def dec(x):
+    if isinstance(x, str) and x in ("NaN", "Infinity", "-Infinity"):
+        return float(x.replace("Infinity", "inf"))
+    if isinstance(x, list):
+        return [dec(v) for v in x]
+    if isinstance(x, dict):
+        return {k: dec(v) for k, v in x.items()}
+    return x
+
+
+def load(d, name):
+    with open(os.path.join(d, f"{name}.json")) as fh:
+        return dec(json.load(fh))
+
+
+def same(a, b):
+    """Page value a, ours b. NaN and None both mean "no value"."""
+    miss = lambda v: v is None or (isinstance(v, float) and math.isnan(v))
+    if miss(a) or miss(b):
+        return miss(a) and miss(b)
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
+    return a == b
+
+
+class Case:
+    def __init__(self, item, cid):
+        self.item, self.cid, self.miss = item, cid, []
+
+    def eq(self, field, page, ours):
+        if not same(page, ours):
+            self.miss.append(f"{self.item} {self.cid} {field}: page {page!r}, ours {ours!r}")
+
+    def done(self):
+        bad.extend(self.miss)
+        return not self.miss
+
+
+def cid(s):
+    return "|".join(f"{k}={s[k]}" for k in ("F", "H", "pick", "gate") if k in s)
+
+
+def run(inp, s):
+    burnin, gate = GATES[s["gate"]]
+    return ob.outbreaks_of(inp, s["F"], s["H"], s["pick"], burnin, gate)
+
+
+# ------------------------------------------------------------------ the items
+
+def a3(d):
+    j = load(d, "A3")
+    n = sum(ob.group_of(c["inputs"]["nl"], c["inputs"]["nd"]) == c["output"] for c in j["cases"])
+    return n, len(j["cases"])
+
+
+A7_MAP = dict(tem="tem", start="start", clamped="clamped", hidden="hidden", hEnd="h_end", launch="launch",
+              peak="peak", pre="pre", peakDay="peak_day", rise="rise", cry="cryptic")
+
+
+def a7(d):
+    j = load(d, "A7")
+    eps = {k: [[e["aDay"], e["top"], e["amp"], e["days"], e["pre"], e.get("bDay")] for e in v]
+           for k, v in j["inputs"]["eps"].items()}
+    n = 0
+    for c in j["cases"]:
+        s, i, o = c["settings"], c["inputs"], c["output"]
+        k = Case("A7", cid(s) + f"|eps={i['eps']}|tem={i['tem']}|gate={i['gate']}|tCross={i['tCross']}")
+        e = eps[i["eps"]]
+        k.eq("breakoutPick", o["breakoutPick"], ob.pick_episode(e, s["F"], s["pick"]))
+        b = ob.outbreak_of(e, i["tem"], s["F"], s["H"], s["pick"], i["gate"], i["tCross"])
+        if (o["breakoutOf"] is None) != (b is None):
+            k.eq("breakoutOf", o["breakoutOf"], b)
+        elif b is not None:
+            for pf, f in A7_MAP.items():
+                k.eq(pf, o["breakoutOf"].get(pf), b[f])
+        n += k.done()
+    g = 0
+    for c in j["sdGateDay"]:
+        i = c["inputs"]
+        k = Case("A7.sdGateDay", str(i))
+        k.eq("sdGateDay", c["output"], ob.gate_day(i["burnin"], i["sdGate"], i["phi"]))
+        g += k.done()
+    return n + g, len(j["cases"]) + len(j["sdGateDay"])
+
+
+A8_EV1 = dict(t="hidden", clamped="clamped", a="start", launch="launch", rise="rise", top="peak", cry="cryptic",
+              tCross="t_cross", ih="hidden_intra", bh="hidden_between", pk="peak_day", tp="time_to_peak")
+A8_ALL = dict(seed="seed", nl="nlong", nd="ndef", cls="group", tem="tem", name="name", tEm="t_emerge", tTx="t_tx1")
+
+
+def a8_case(c, inp, sc):
+    k = Case("A8", cid(c["settings"]))
+    o = c["output"]
+    for s, pg in o["p3Breakouts"].items():
+        ours = sc[s]
+        k.eq(f"{s}.nRuns", pg["nRuns"], ours["n_runs"])
+        k.eq(f"{s}.skipped", pg["skipped"], ours["skipped"])
+        recs = [(slot, r["seed"], cl) for slot, r in enumerate(ours["runs"]) for cl in r["clades"]]
+        k.eq(f"{s}.records", len(pg["cl"]), len(recs))
+        rows = {row[4]: row for r in inp[s]["runs"] for row in r["clades"]}
+        for p, (slot, seed, cl) in zip(pg["cl"], recs):
+            f = f"{s}.{p['name']}"
+            k.eq(f + ".slot", p["slot"], slot)
+            k.eq(f + ".seed", p["seed"], seed)
+            k.eq(f + ".ev", bool(p["ev"]), cl["outbreak"])
+            if bool(p["ev"]) != cl["outbreak"]:
+                continue
+            for pf, of in A8_ALL.items():
+                k.eq(f"{f}.{pf}", p[pf], seed if pf == "seed" else cl[of])
+            k.eq(f + ".t_cross(input)", rows[p["name"]][7], cl["t_cross"])
+            if p["ev"]:
+                for pf, of in A8_EV1.items():
+                    k.eq(f"{f}.{pf}", p.get(pf), cl[of])
+                k.eq(f + ".hEnd", p["hEnd"], cl["tem"] + cl["hidden"])
+                k.eq(f + ".t_censored", None, cl["t_censored"])
+            else:
+                k.eq(f + ".t", p["t"], cl["t_censored"])
+                k.eq(f + ".episode", None, cl["episode"])
+                k.eq(f + ".cryptic", None, cl["cryptic"])
+        picked = {n: rows[n][3][i] for n, i in o["picked"][s]}
+        for slot, seed, cl in recs:
+            if cl["outbreak"]:
+                k.eq(f"{s}.{cl['name']}.episode", picked.get(cl["name"]), cl["episode"])
+        names = {cl["name"] for _, _, cl in recs}
+        for n in o["dropped"][s]:
+            k.eq(f"{s}.{n}.dropped", True, n in rows and n not in names)
+    return k.done()
+
+
+def a9_case(c, sc):
+    k = Case("A9", cid(c["settings"]))
+    for s, pg in c["output"].items():
+        k.eq(f"{s}.brk", pg["brk"], [r["n_outbreaks"] for r in sc[s]["runs"]])
+        k.eq(f"{s}.cry", pg["cry"], [r["n_cryptic"] for r in sc[s]["runs"]])
+        k.eq(f"{s}.skipped", pg["skipped"], sc[s]["skipped"])
+    return k.done()
+
+
+def a11_case(c, sc, inp, vec=None):
+    """vec: per scenario (counts, cryptic, skipped) when checking a grid cell."""
+    k = Case("A11" if vec is None else "A11.grid", cid(c["settings"]))
+    for s, pg in c["output"].items():
+        if vec is None:
+            co, cr = [r["n_outbreaks"] for r in sc[s]["runs"]], [r["n_cryptic"] for r in sc[s]["runs"]]
+            k.eq(f"{s}.runs", pg["runs"], [r["seed"] for r in inp[s]["runs"]])
+            k.eq(f"{s}.nRuns", pg["nRuns"], sc[s]["n_runs"])
+            k.eq(f"{s}.skipped", pg["skipped"], sc[s]["skipped"])
+            summ = sc[s]["summary"]
+        else:
+            co, cr, sk, summ = vec[s]["counts"], vec[s]["cryptic"], vec[s]["skipped"], vec[s]["summary"]
+            k.eq(f"{s}.skipped", pg["skipped"], sk)
+            k.eq(f"{s}.nRuns", pg["nRuns"], len(co))
+        k.eq(f"{s}.per_run.breakouts", pg["per_run"]["breakouts"], co)
+        k.eq(f"{s}.per_run.cryptic", pg["per_run"]["cryptic"], cr)
+        for pm, om in MEASURES.items():
+            pmeas = pg["outbreaks" if pm == "breakouts" else "cryptic"]
+            for f in ("mean", "sd", "median", "n"):
+                k.eq(f"{s}.{om}.{f}", pmeas[f], summ[om][f])
+        k.eq(f"{s}.n_outbreaks", pg["n_outbreaks"], summ["outbreaks_total"])
+        k.eq(f"{s}.n_cryptic", pg["n_cryptic"], summ["cryptic_total"])
+        sh = summ["cryptic_share"]
+        k.eq(f"{s}.cryptic_share_pct", pg["cryptic_share_pct"], None if sh is None else 100 * sh)
+    return k.done()
+
+
+def a12_counts_case(c, tests_in):
+    k = Case("A12_counts", cid(c["settings"]))
+    for pm, om in MEASURES.items():
+        k.eq(f"{pm}.scenarios", list(c["metrics"][pm]), list(tests_in[om]))
+        k.eq(pm, c["metrics"][pm], tests_in[om])
+    return k.done()
+
+
+def a12_server_case(c, tests, item="A12_server"):
+    k = Case(item, cid(c["settings"]))
+    for pm, om in MEASURES.items():
+        pg, ours = c["output"][pm], tests[om]
+        if pg["kruskal"] is None or ours["kruskal"] is None:
+            k.eq(f"{pm}.kruskal", pg["kruskal"], ours["kruskal"])
+        else:
+            for f in ("H", "p", "groups"):
+                k.eq(f"{pm}.kruskal.{f}", pg["kruskal"][f], ours["kruskal"][f])
+        k.eq(f"{pm}.pairs", len(pg["pairs"]), len(ours["pairs"]))
+        for p, q in zip(pg["pairs"], ours["pairs"]):
+            for pf, of in (("a", "a"), ("b", "b"), ("U", "U"), ("p", "p"), ("p_holm", "p_holm_all")):
+                k.eq(f"{pm}.{p['a']}-{p['b']}.{pf}", p[pf], q[of])
+    return k.done()
+
+
+def a12_page_case(c, tests, item="A12_page"):
+    k = Case(item, cid(c["settings"]))
+    for pm, om in MEASURES.items():
+        pc = c["output"][pm]["pC"]
+        got = {(x["b"] if x["a"] == "control" else x["a"]): x["p_holm_control"]
+               for x in tests[om]["pairs"] if x["p_holm_control"] is not None}
+        k.eq(f"{pm}.pC.keys", sorted(pc), sorted(got))
+        for s in pc:
+            k.eq(f"{pm}.pC.{s}", pc[s], got.get(s))
+        k.eq(f"{pm}.non-control null", True,
+             all((x["a"] == "control") != (x["b"] == "control") or x["p_holm_control"] is None
+                 for x in tests[om]["pairs"]))
+    return k.done()
+
+
+def a12_page_made_up(j):
+    n = 0
+    for c in j["made_up"]:
+        k = Case("A12_page.made_up", c["name"])
+        h = ob.holm_control(c["inputs"])
+        got = {(x["b"] if x["a"] == "control" else x["a"]): v for x, v in zip(c["inputs"], h) if v is not None}
+        k.eq("pC", c["output"]["pC"], got)
+        n += k.done()
+    return n, len(j["made_up"])
+
+
+def vectors(sc):
+    kept = [s for s in sc if sc[s]["n_runs"]]
+    return {"outbreaks": {s: [r["n_outbreaks"] for r in sc[s]["runs"]] for s in kept},
+            "cryptic": {s: [r["n_cryptic"] for r in sc[s]["runs"]] for s in kept}}
+
+
+def run_set(d, label):
+    """Every item of the folder `d`, through the core and through grid_of."""
+    print(f"\n{label}: {d}")
+    inp = load(d, "explore_panel_input")["scenarios"]
+    t0 = time.time()
+    grids = {g: ob.grid_of(inp, *GATES[g]) for g in GATES}
+    print(f"  grid_of: 3 gates x {len(grids['off'])} cells in {time.time() - t0:.2f} s")
+    if label == "pinned":
+        for name, f in (("A3", a3), ("A7", a7)):
+            n, t = f(d)
+            check(n == t, f"{name}: {n}/{t}")
+    J = {n: load(d, n) for n in ("A8", "A9", "A11", "A12_counts", "A12_server", "A12_page")}
+    if label == "pinned":
+        n, t = a12_page_made_up(J["A12_page"])
+        check(n == t, f"A12_page made_up: {n}/{t}")
+    per = {}                       # settings -> all items matched
+    tally = {n: [0, 0] for n in ("A8", "A9", "A11", "A12_counts", "A12_server", "A12_page", "grid")}
+    cache = {}
+
+    def res(s):
+        key = cid(s)
+        if key not in cache:
+            cache[key] = run(inp, s)
+        return cache[key]
+
+    def note(name, s, good):
+        tally[name][0] += good
+        tally[name][1] += 1
+        per[cid(s)] = per.get(cid(s), True) and good
+
+    for c in J["A8"]["cases"]:
+        note("A8", c["settings"], a8_case(c, inp, res(c["settings"])[0]))
+    for c in J["A9"]["cases"]:
+        note("A9", c["settings"], a9_case(c, res(c["settings"])[0]))
+    for c in J["A11"]["cases"]:
+        s = c["settings"]
+        note("A11", s, a11_case(c, res(s)[0], inp))
+        cell = grids[s["gate"]][ob.cell_key(s["F"], s["H"], s["pick"], s["gate"])]
+        note("grid", s, a11_case(c, None, inp, cell["scenarios"]))
+    for c in J["A12_counts"]["cases"]:
+        note("A12_counts", c["settings"], a12_counts_case(c, vectors(res(c["settings"])[0])))
+    page = {cid(c["settings"]): c for c in J["A12_page"]["on_server_answer"]}
+    for c in J["A12_server"]["cases"]:
+        s = c["settings"]
+        cell = grids[s["gate"]][ob.cell_key(s["F"], s["H"], s["pick"], s["gate"])]
+        note("A12_server", s, a12_server_case(c, res(s)[1]))
+        note("grid", s, a12_server_case(c, cell["tests"], "A12_server.grid"))
+        note("A12_page", s, a12_page_case(page[cid(s)], res(s)[1]))
+        note("grid", s, a12_page_case(page[cid(s)], cell["tests"], "A12_page.grid"))
+    for name, (n, t) in tally.items():
+        check(n == t, f"{name}: {n}/{t}")
+    full = [k for k in per if k.count("|") == 3]
+    m = sum(per[k] for k in full)
+    check(m == len(full), f"settings matched on every item: {m}/{len(full)}")
+    return m, len(full)
+
+
+def a10(d):
+    j = load(d, "A10")
+    shape = all(set(c["output"]) == set(panels._boot(c["inputs"])) for c in j["cases"])
+    check(shape, "A10 (bands): page and _boot answers have the same fields {n, mean, lo, hi}")
+    s = ob.summarise([1, 2, 3, 4, 5], [0, 0, 1, 1, 2])["outbreaks"]
+    check(set(s) == {"mean", "sd", "median", "lo", "hi", "n"} and s["lo"] <= s["mean"] <= s["hi"],
+          f"summary carries _boot's band: {s}")
+    for c in j["cases"]:
+        b = panels._boot(c["inputs"])
+        print(f"    n={b['n']:3d}  page [{c['output']['lo']}, {c['output']['hi']}]  _boot [{b['lo']}, {b['hi']}]")
+
+
+def base_module(top, path, name):
+    src = subprocess.run(["git", "-C", ROOT, "show", f"{BASE_COMMIT}:{path}"], capture_output=True, text=True)
+    if src.returncode:
+        return None
+    f = os.path.join(top, f"{name}.py")
+    open(f, "w").write(src.stdout)
+    spec = importlib.util.spec_from_file_location(name, f)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def explore_keys(mod):
+    import codehash as ch
+    deps = ob._panel_deps()
+    return {"panel": ch.names_hash(vars(mod), deps), "meta": ch.names_hash(vars(mod), ("_run_meta_build", "_hosts_of"))}
+
+
+def memo_and_keys(top, inp):
+    print("\nmemo:")
+    store = os.path.join(top, "test_outbreaks_store")
+    before = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
+    calls = []
+    real = ob._panel
+    ob._panel = lambda s, q: calls.append(q) or inp
+    try:
+        q = dict(k="7", mt="0.01", burnin="1", gate="start", seeds="50", brkF="0.05", brkH="60", pick="first")
+        r1 = ob.outbreaks(store, q)
+        r2 = ob.outbreaks(store, q)
+        check(len(calls) == 1, f"outbreaks: second call read from disk, explore_panel asked {len(calls)}x")
+        check(json.loads(json.dumps(r1)) == r2, "same answer from disk")
+        files = sorted(os.listdir(os.path.join(store, "cache", "_explore")))
+        check(any(f.startswith("outbreaks_") for f in files), f"memo files {files}")
+        sc, tests = ob.outbreaks_of(inp, 0.05, 60, "first", True, "start")
+        check(json.loads(json.dumps(dict(scenarios=sc, tests=tests))) ==
+              {k: r2[k] for k in ("scenarios", "tests")}, "outbreaks() is the core on explore_panel's answer")
+        ob.outbreaks(store, dict(q, brkF="0.3"))
+        check(len(calls) == 2, "another F is another key")
+        rec = next(c for r in r2["scenarios"]["control"]["runs"] for c in r["clades"] if c["outbreak"])
+        print("    a record:", json.dumps(rec))
+        print("    a run:", json.dumps({k: v for k, v in r2["scenarios"]["control"]["runs"][0].items() if k != "clades"}))
+        print("    a summary:", json.dumps(r2["scenarios"]["control"]["summary"]))
+        print("    a pair:", json.dumps(r2["tests"]["cryptic"]["pairs"][0]))
+
+        n0 = len(calls)
+        t0 = time.time()
+        g1 = ob.outbreak_grid(store, q)
+        dt = time.time() - t0
+        check(len(calls) == n0 + 1, f"grid: explore_panel asked once for {len(g1['cells'])} cells, built in {dt:.2f} s")
+        t0 = time.time()
+        g2 = ob.outbreak_grid(store, dict(q, brkF="0.9"))
+        check(len(calls) == n0 + 1, f"grid: second call read from disk in {time.time() - t0:.2f} s, F ignored")
+        check(len(g2["cells"]) == 19 * 11 * 2 and g2["gate"] == "start" and "0.05|60|first|start" in g2["cells"],
+              f"grid: 418 cells, keys like {next(iter(g2['cells']))}")
+        print("    a cell:", json.dumps(g2["cells"]["0.05|60|first|start"]["scenarios"]["control"]))
+        g3 = ob.outbreak_grid(store, dict(q, burnin="0"))
+        check(g3["gate"] == "off" and next(iter(g3["cells"])).endswith("|off"), "burnin 0: gate \"off\"")
+    finally:
+        ob._panel = real
+
+    print("\nkeys:")
+    after = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
+    check(before == after, "panels' scoped hashes unchanged by using outbreaks")
+    bp = base_module(top, "figures_data_processing/panels.py", "test_panels_base")
+    be = base_module(top, "figures_data_processing/explore.py", "test_explore_base")
+    if bp is None or be is None:
+        check(False, f"git show {BASE_COMMIT} failed")
+        return
+    base = {t: bp.scoped_hash(t) for t in bp.MEMO_DEPS}
+    check(base == after, f"every panels.scoped_hash as at {BASE_COMMIT}: {sorted(after.items())}")
+    eb, en = explore_keys(be), explore_keys(explore)
+    check(eb == en, f"explore's panel and meta deps hashes as at {BASE_COMMIT}: {en}")
+    check({"_panel_build", "detect", "_cross"} <= set(ob._panel_deps()),
+          f"outbreaks keys on explore_panel's deps, read off its source: {ob._panel_deps()}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--full", default=None, help="the page's full grid folder")
+    ap.add_argument("--dir", default=None)
+    a = ap.parse_args()
+    top = tempfile.mkdtemp(prefix="test_outbreaks_", dir=a.dir)
+    try:
+        inp = load(PINNED, "explore_panel_input")["scenarios"]
+        run_set(PINNED, "pinned")
+        a10(PINNED)
+        memo_and_keys(top, inp)
+        if a.full:
+            m, n = run_set(a.full, "full")
+            print(f"\nfull grid: {m}/{n} settings matched")
+    finally:
+        shutil.rmtree(top)
+    for b in bad[:40]:
+        print("  MISMATCH", b)
+    if len(bad) > 40:
+        print(f"  ... {len(bad) - 40} more")
+    print(f"\n{ok} ok, {fail} failed")
+    sys.exit(1 if fail else 0)
+
+
+if __name__ == "__main__":
+    main()

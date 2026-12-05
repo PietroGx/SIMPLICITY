@@ -5,6 +5,61 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.35 — 2026-12-05 — pietro gerletti
+
+### outbreaks.py: Figure 5's outbreak rules, counts, bands and tests move from the page
+
+The studio page (SIMPLICITY-suite) computed Figure 5's outbreaks itself from the
+/api/explore_panel answer, and its server ran the tests. That science now lives
+here and the page will only draw. Moved, reproduced exactly:
+
+- episodes.js `breakoutPick`, `breakoutOf`, `sdGateDay` -> `pick_episode`,
+  `outbreak_of`, `gate_day`: the outbreak is the first (or, pick "largest", the
+  tallest, earlier on a tie) episode with top >= F; start = max(a_day, tem);
+  hidden ends at t_cross (or the start); cryptic when hidden >= H. Under the
+  "start" burn-in gate a clade whose picked outbreak starts on or before phi is
+  dropped (no record at all), the pick not redone; with the burn-in on a
+  simulation without phi is skipped.
+- tab_panel3.js `p3Breakouts`, `p3OutbreakOf`, `p3Class` -> `clade_record`,
+  `scenario_runs`, `group_of`: per-clade records with intra-host and
+  between-host hidden time and time to peak; t_censored for a clade without
+  an outbreak.
+- tab_sweep.js `swScenCounts`, `swMean`, `swSd`, `sdMedian` and the pooled
+  cryptic share -> `summarise` over per-run vectors (zeros included).
+- the suite server's `count_tests` (server.py:753-785) -> `count_tests`:
+  Kruskal-Wallis, two-sided Mann-Whitney per pair, and two Holm families:
+  `p_holm_all` over every pair (the server's p_holm) and `p_holm_control` over
+  only the pairs with control (the page's pC, which draws the stars).
+
+The bands change generator: the page's p3Boot (1,000 draws, Park-Miller seed
+12345, order statistics 24 and 974) is replaced by panels._boot (NBOOT 2000,
+default_rng(SEED 20261116), np.percentile; no interval below 3 simulations).
+The S7/S8 and Figure 5A bands shift slightly; the per-run counts are the same.
+
+- `outbreaks(store, q)`: one F/H/pick (`F`|`brkF`, `H`|`brkH`, `pick`) on
+  explore_panel's answer for the rest of q: per scenario n_runs, skipped, runs
+  with their clade records, summary; tests for outbreaks and cryptic.
+- `outbreak_grid(store, q)`: all 19 F x 11 H x 2 picks for q's burn-in and gate,
+  cells keyed "<F:g>|<H>|<pick>|<gate>", from one explore_panel answer; records
+  made once per (F, pick), identical vectors tested once. 1.5 s per gate on the
+  fixture.
+- Memo: explore._xmemo, tags "outbreaks" and "outbreak_grid" in
+  cache/_explore/. Its deps are explore_panel's own (read off explore_panel's
+  source, so they cannot drift) plus explore_panel, with compute's build hash
+  as extra, as explore_panel's key has; the parts add explore_panel's rules
+  and seeds and this module's names hash (`own_hash`: the core functions,
+  panels._boot, NBOOT, SEED, the F/H lists and scipy's version). explore.py
+  and panels.py are untouched: every panels.scoped_hash and explore's panel
+  and meta hashes are as at v2.6.34.
+- warm_explore.py warms each Figure 5 panel's outbreak grid after the panel.
+- figures_data_processing/test_reference_page/ (new): the page's outputs on
+  made-up inputs, from SIMPLICITY-suite tools/studio/checks/reference (suite
+  v0.4.27). test_outbreaks.py (new) matches A3, A7, A8, A9, A11, A12 on all of
+  it, the grid on every pinned case, the memo and the keys; `--full DIR` runs
+  the page's whole grid: 1254/1254 settings matched.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.34 — 2026-12-05 — pietro gerletti
 
 ### across_ci: S6's confidence band comes from panels._boot, not the page

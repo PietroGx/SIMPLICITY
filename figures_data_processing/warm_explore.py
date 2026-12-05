@@ -23,7 +23,8 @@ clustering sensitivity tab) measures Figure 5 at: 21 pairs, 21 times the work.
 After the runs, the Figure 5 panel is warmed under the default rules and under
 every saved set (detection_presets.json): at each pair, and at the set's own
 (k, m_T) once per server-side level of S3 (sa_levels.json: smoothing window,
-prominence, ceiling f); S3's other rules are applied in the browser.
+prominence, ceiling f); S3's other rules are applied in the browser. Each panel's
+outbreak grid (outbreaks.outbreak_grid: every F x H x pick) is warmed with it.
 
 --shard I/N takes every N-th job from I; figures_data_processing/slurm_explore.sh runs the
 shards as an array, then one --panel-only task for the panels, and
@@ -45,6 +46,7 @@ import panels                                                     # noqa: E402
 import sweep                                                      # noqa: E402
 import explore                                                    # noqa: E402
 import procpool                                                   # noqa: E402
+import outbreaks                                                  # noqa: E402
 
 FIG5_Q = dict(  # the detection tabs' defaults, which Figure 5 measures with
     k=None, mt=None, win="15", prom="0.1", lo="0.1", burnin="1",
@@ -175,6 +177,7 @@ def main():
             t1 = time.time()
             try:
                 explore.explore_panel(store, dict(q, seeds=str(a.seeds)))
+                outbreaks.outbreak_grid(store, dict(q, seeds=str(a.seeds)))
                 err = ""
             except Exception as exc:                             # noqa: BLE001
                 err = f"  FAILED {type(exc).__name__}: {exc}"
