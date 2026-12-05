@@ -55,7 +55,7 @@ Kown bugs:
    as TIMEOUT/OUT_OF_MEMORY/CANCELLED/etc.
 
 """
-import typing, os, json, time, pathlib, subprocess, platform
+import typing, os, json, re, time, pathlib, subprocess, platform
 import simplicity.dir_manager as dm
 import simplicity.jobs as jobs
 
@@ -254,11 +254,26 @@ def raise_on_stale_state(experiment_name, groups=None):
         f"  rm -rf {os.path.join(repeats_dir, '*', 'state')}")
 
 
+_PARSABLE_JOB_ID_RE = re.compile(r"(\d+)(?:;[\w.-]+)?")
+
+
+def parse_sbatch_job_id(stdout):
+    """The job id from `sbatch --parsable`: its last line, "<job>" or
+    "<job>;<cluster>". Anything else raises."""
+    lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    m = _PARSABLE_JOB_ID_RE.fullmatch(lines[-1]) if lines else None
+    if not m:
+        raise RuntimeError(f"sbatch --parsable replied {stdout!r}, not "
+                           f"'<job>' or '<job>;<cluster>'")
+    return m.group(1)
+
+
 def submit_simulations(experiment_name: str,
                        run_seeded_simulation: typing.Callable,
                        submission_id: str,
                        pairs: list):
-    """sbatch one held array for this submission's (group, index) pairs."""
+    """sbatch one held array for this submission's (group, index) pairs and
+    return its job id, by which the phase releases it."""
     # run_seeded_simulation to qualname
     fn_name = run_seeded_simulation.__name__
     run_seeded_simulation_module_qualname = run_seeded_simulation.__module__
@@ -312,10 +327,10 @@ def submit_simulations(experiment_name: str,
         # to create the job array on hold
         f"--array={batch_start}-{batch_end}",
         "--hold",
+        "--parsable",
         f"--time={max_runtime}",
         f"--mem={mem_request}",
         *dm.slurm_qos_args(),
-        # with a name (used later for lookup)
         f"--job-name={experiment_name}",
         f"--output={output_file}",  # Specify the output file path
         f"--error={error_file}",  # Specify the error file path
@@ -325,11 +340,22 @@ def submit_simulations(experiment_name: str,
         SUBMISSION_ENV: submission_id,
         "USER_RUN_SEEDED_SIMULATION": run_seeded_simulation_qualname
         # "PLOT_TRAJECTORY"           : str(plot_trajectory)
-    }), input=stdin)
+    }), input=stdin, stdout=subprocess.PIPE)
     assert slurm_process.returncode == 0, f"Slurm was called with the following arguments:\n{' '.join(args)}\n{env}\n=== stdin\n{stdin}\n=== /stdin"
-    
+    reply = slurm_process.stdout.decode(errors="replace")
+    try:
+        array_job_id = parse_sbatch_job_id(reply)
+    except RuntimeError as e:
+        raise RuntimeError(
+            f"{e}\nA held array named {experiment_name} may now be queued with "
+            f"no way to release it: find it with `squeue --name={experiment_name}` "
+            f"and scancel it. Nothing was recorded as submitted.") from None
+    # run_stage (run_impact_long_shedders_pipeline.py) reads this line
+    print(f"Submitted batch job {array_job_id}", flush=True)
+
     for group, index in pairs:
         jobs.set_state(experiment_name, group, index, jobs.SUBMITTED)
+    return array_job_id
 
 
 def poll_simulations_status(experiment_name, pairs):
@@ -511,7 +537,7 @@ def reconcile_terminated_tasks(experiment_name, pairs):
                       f"marking failed (task never signaled itself)")
 
 
-def reconcile_launch_failures(experiment_name, pairs):
+def reconcile_launch_failures(experiment_name, pairs, array_job_id):
     """
     Detect tasks Slurm auto-requeued into a held state after failing to launch
     them (e.g. squeue reason "(launch failed requeued held)") -- distinct from
@@ -538,7 +564,7 @@ def reconcile_launch_failures(experiment_name, pairs):
     try:
         squeue_process = subprocess.run([
             "squeue" + get_platform_executable_extension(),
-                "--name", experiment_name,
+                f"--jobs={array_job_id}",
                 "--Format=ArrayJobID,ArrayTaskID,Reason", "--noheader",
         ], stdout=subprocess.PIPE, timeout=SLURM_QUERY_TIMEOUT_S)
     except subprocess.TimeoutExpired:
@@ -555,6 +581,8 @@ def reconcile_launch_failures(experiment_name, pairs):
         if len(parts) < 3:
             continue
         job_id, task_id_str, reason = parts
+        if job_id != array_job_id:
+            continue
         if not any(marker in reason.lower() for marker in LAUNCH_FAILURE_REASON_MARKERS):
             continue
         # one row can cover several tasks -- see expand_array_task_ids
@@ -604,7 +632,7 @@ def reconcile_launch_failures(experiment_name, pairs):
              f"(attempt {retries + 1}/{LAUNCH_FAILURE_MAX_RETRIES})")
 
 
-def release_simulations(experiment_name, pairs, n: int):
+def release_simulations(experiment_name, pairs, n: int, array_job_id):
     # up to n repeats that were submitted but never released. Position in
     # `pairs` is the array task id, minus one.
     to_release = {}  # 1-based array task id -> (group, index)
@@ -627,31 +655,34 @@ def release_simulations(experiment_name, pairs, n: int):
         # actually clears this up.
         return
 
-    # slurm find array job id from job name
+    # by the id sbatch returned, never by name: every phase submits under the
+    # experiment's name, so a name lookup also finds older arrays
     try:
         slurm_process = subprocess.run([
             "squeue" + get_platform_executable_extension(),
-                "--Format=ArrayJobID", f"--name={experiment_name}" 
-        ], stdout=subprocess.PIPE, timeout=SLURM_QUERY_TIMEOUT_S)
+                f"--jobs={array_job_id}", "--Format=ArrayJobID", "--noheader",
+        ], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+           timeout=SLURM_QUERY_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         # unlike the reconcilers, this one is on the release path: returning
         # leaves the tasks held, and the next poll tries again.
         print(f"[release] squeue timed out after {SLURM_QUERY_TIMEOUT_S}s; "
               f"leaving these tasks held for the next pass")
         return
-    if slurm_process.returncode != 0:
+    stderr = (slurm_process.stderr or b"").decode(errors="replace").strip()
+    gone = "Invalid job id" in stderr
+    if slurm_process.returncode != 0 and not gone:
         # a transient controller error (e.g. "slurm_load_jobs error: Socket
         # timed out"): same as a timeout, the next poll tries again
-        print(f"[release] squeue exited {slurm_process.returncode}; "
+        print(f"[release] squeue exited {slurm_process.returncode} ({stderr}); "
               f"leaving these tasks held for the next pass")
         return
-    array_job_id_set = set(line.strip() for line in slurm_process.stdout.decode().splitlines(keepends=False)[1:])
-    if len(array_job_id_set) == 0:
-        raise Exception("no held task in the job array. Hint: check slurm log output for error occurring before the started state ")
-    assert len(array_job_id_set) == 1, f"Expect exactly one job array with name {experiment_name}. If several slurm array job share the name {experiment_name}. please clean slurm's queue before continuing.\nKnown bug if Slurm's hold a job in CG state.\nHint: better Slurm's squeue parsing in 'simplicity.runners.slurm' may resolve CG status case.\n" + slurm_process.stdout.decode()
-    SLURM_ARRAY_JOB_ID = next(iter(array_job_id_set))
+    if gone or not slurm_process.stdout.decode().strip():
+        raise Exception(f"no task of array {array_job_id} ({experiment_name}) is "
+                        f"queued. Hint: check slurm log output for error occurring "
+                        f"before the started state")
 
-    job_list = ",".join(f"{SLURM_ARRAY_JOB_ID}_{task_id}"
+    job_list = ",".join(f"{array_job_id}_{task_id}"
                         for task_id in to_release)
     print(job_list)
 
@@ -704,8 +735,8 @@ def run_seeded_simulations(experiment_name, run_seeded_simulation, groups=None):
                            f"{'' if groups is None else f' in {list(groups)}'}. "
                            f"Was jobs.write_repeats called?")
 
-    submit_simulations(experiment_name, run_seeded_simulation,
-                       submission_id, pairs)
+    array_job_id = submit_simulations(experiment_name, run_seeded_simulation,
+                                      submission_id, pairs)
     # "submitted" used to read as "N are running now", which it never was: the
     # whole array goes to Slurm at once, on hold, and release_simulations lets
     # them go a capped number at a time from the polling loop below.
@@ -731,7 +762,7 @@ def run_seeded_simulations(experiment_name, run_seeded_simulation, groups=None):
         # progress without repeating this on every release)
         n = min(status.left - status.pending, SIMPLICITY_MAX_PARALLEL_SEEDED_SIMULATIONS_SLURM - status.pending - status.running)
         if n:
-            release_simulations(experiment_name, pairs, n)
+            release_simulations(experiment_name, pairs, n, array_job_id)
 
         # periodically reconcile started-but-unresolved repeats against Slurm's
         # own accounting -- this is what unblocks a run stuck on a task Slurm
@@ -745,7 +776,7 @@ def run_seeded_simulations(experiment_name, run_seeded_simulation, groups=None):
         # after a launch failure -- these never reach STARTED at all, so
         # reconcile_terminated_tasks above never sees them.
         if (time.time() - last_launch_failure_reconcile) >= LAUNCH_FAILURE_RECONCILE_INTERVAL_S:
-            reconcile_launch_failures(experiment_name, pairs)
+            reconcile_launch_failures(experiment_name, pairs, array_job_id)
             last_launch_failure_reconcile = time.time()
 
         # once an hour, report the internal state of any repeat that's been

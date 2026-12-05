@@ -26,13 +26,17 @@ WHAT IT CHECKS
 The three replies simplicity/runners/slurm.py parses, and the exact shape each
 parser needs. This asserts SHAPE, not behaviour -- the logic is the fake's job:
 
-  squeue --Format=ArrayJobID --name=X                     slurm.py:~600
-      release_simulations drops line 0 as a header and requires exactly one
-      distinct ArrayJobID across the rest. If --Format ever stops emitting that
-      header, line 0 becomes a real job id and one task goes unreleased; if it
-      emits two headers, the set has two members and the assert fires.
+  sbatch --parsable                                       slurm.py submit_simulations
+      the phase releases by this id (v2.6.31), so parse_sbatch_job_id must
+      accept the reply: "<job>" or "<job>;<cluster>".
 
-  squeue --Format=ArrayJobID,ArrayTaskID,Reason --noheader   slurm.py:~510
+  squeue --jobs=J --Format=ArrayJobID --noheader
+                                                          slurm.py release_simulations
+      a non-empty reply means the array is still queued; empty (or "Invalid
+      job id") means it is gone and the phase raises.
+
+  squeue --jobs=J --Format=ArrayJobID,ArrayTaskID,Reason --noheader
+                                                          slurm.py reconcile_launch_failures
       reconcile_launch_failures does line.split(None, 2) and needs three
       whitespace-separated fields, the third being free text. A requeued-held
       task is only found by substring-matching that text. Field 2 is a task
@@ -116,38 +120,33 @@ def submit():
     if error:
         check('sbatch accepts a held array', False, error)
         return None
-    job_id = reply.strip().split(';')[0]
-    check('sbatch accepts a held array', bool(job_id), f'job {job_id}')
+    import simplicity.runners.slurm as slurm
+    try:
+        job_id = slurm.parse_sbatch_job_id(reply)
+    except RuntimeError as e:
+        check('sbatch --parsable reply parses', False, str(e))
+        return None
+    check('sbatch accepts a held array', True, f'job {job_id} from {reply.strip()!r}')
     return job_id
 
 
 def check_release_listing(job_id):
-    """squeue --Format=ArrayJobID --name=X -- the header assumption."""
+    """squeue --jobs=J --noheader: non-empty while queued."""
     print('\nsqueue, release path  (slurm.py release_simulations)')
-    reply, error = run(['squeue', '--Format=ArrayJobID', f'--name={JOB_NAME}'])
+    reply, error = run(['squeue', f'--jobs={job_id}', '--Format=ArrayJobID',
+                        '--noheader'])
     if error:
-        check('squeue --Format replies', False, error)
+        check('squeue --jobs replies', False, error)
         return
-    lines = reply.splitlines()
-    check('squeue --Format replies', True, f'{len(lines)} line(s)')
-    if not lines:
-        check('there is a header line to drop', False, 'empty reply')
-        return
-    header = lines[0].strip()
-    check('line 0 is a header, not a job id',
-          not header.isdigit(), f'line 0 = {header!r}')
-    # exactly what the real code does with the rest
-    ids = {line.strip() for line in lines[1:]}
-    check('exactly one distinct ArrayJobID in the rest', len(ids) == 1,
-          f'{sorted(ids)}')
-    check('and it is the job we submitted', ids == {job_id},
+    ids = {line.strip() for line in reply.splitlines() if line.strip()}
+    check('the held array is listed, no header', ids == {job_id},
           f'{sorted(ids)} vs {job_id}')
 
 
-def check_reason_listing():
+def check_reason_listing(job_id):
     """squeue --Format=...,Reason --noheader -- three fields, free-text third."""
     print('\nsqueue, launch-failure path  (slurm.py reconcile_launch_failures)')
-    reply, error = run(['squeue', '--name', JOB_NAME,
+    reply, error = run(['squeue', f'--jobs={job_id}',
                         '--Format=ArrayJobID,ArrayTaskID,Reason',
                         '--noheader'])
     if error:
@@ -231,7 +230,7 @@ def main():
     try:
         time.sleep(3)           # let the controller register the array
         check_release_listing(job_id)
-        check_reason_listing()
+        check_reason_listing(job_id)
 
         print('\nreleasing one task, so sacct has a terminal state to keep')
         _, error = run(['scontrol', 'release', f'{job_id}_1'])

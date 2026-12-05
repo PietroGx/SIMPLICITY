@@ -45,6 +45,13 @@ $FAKESLURM_PLAN, a json object keyed by array task id (1-based):
                   while sacct still reports COMPLETED -- the #910 case
     launch_fail   refuse to start it, with the reason Slurm uses, until it has
                   been released $FAKESLURM_LAUNCH_FAILS times (default 2)
+
+Other arrays under the same name (an earlier phase's task still COMPLETING, a
+leftover held array) go in the state file's "others" before the run:
+{job_id: {"name": ..., "tasks": {task: {"state", "held", "reason",
+"releases"}}}}. squeue lists them, scontrol release only counts releases on
+them, nothing ever runs them. $FAKESLURM_CLUSTER makes sbatch --parsable answer
+"<job>;<cluster>".
 '''
 import json
 import os
@@ -71,7 +78,7 @@ def _load():
             return json.load(handle)
     except (OSError, ValueError):
         return {"job_id": JOB_ID, "name": None, "script": None, "env": {},
-                "tasks": {}}
+                "tasks": {}, "others": {}}
 
 
 def _save(state):
@@ -125,7 +132,9 @@ def sbatch(args):
         for task in range(int(low), int(high or low) + 1)}
     _save(state)
     # --parsable: the job id alone, which is what check_slurm_interface reads
-    print(JOB_ID if "--parsable" in args else f"Submitted batch job {JOB_ID}")
+    cluster = os.environ.get("FAKESLURM_CLUSTER")
+    parsable = f"{JOB_ID};{cluster}" if cluster else JOB_ID
+    print(parsable if "--parsable" in args else f"Submitted batch job {JOB_ID}")
     return 0
 
 
@@ -144,15 +153,34 @@ def _collapse(tasks):
     return ",".join(parts)
 
 
+def _arrays(state):
+    """(job_id, name, tasks) for this run's array and every other one."""
+    yield state["job_id"], state.get("name"), state.get("tasks", {})
+    for job_id, other in state.get("others", {}).items():
+        yield job_id, other.get("name"), other["tasks"]
+
+
 def squeue(args):
     state = _load()
     fmt = _arg(args, "--Format", "") or ""
     wanted = _arg(args, "--name")
-    if wanted and state.get("name") not in (None, wanted):
-        return 0
-    queued = [task for task, info in sorted(state["tasks"].items(),
+    jobs = _arg(args, "--jobs") or _arg(args, "-j")
+    jobs = set(jobs.split(",")) if jobs else None
+    if "--noheader" not in args and "ArrayTaskID" not in fmt:
+        print("ARRAY_JOB_ID")
+    for job_id, name, tasks in _arrays(state):
+        if (wanted and name != wanted) or (jobs is not None and job_id not in jobs):
+            continue
+        _squeue_array(job_id, tasks, fmt, _arg(args, "--states"))
+    return 0
+
+
+def _squeue_array(job_id, all_tasks, fmt, states=None):
+    state = {"job_id": job_id, "tasks": all_tasks}
+    shown = states.split(",") if states else ("PENDING", "RUNNING", "COMPLETING")
+    queued = [task for task, info in sorted(all_tasks.items(),
                                             key=lambda kv: int(kv[0]))
-              if info["state"] in ("PENDING", "RUNNING")]
+              if info["state"] in shown]
     if "ArrayTaskID" in fmt:
         # launch-failure detection: job id, task id(s), free-text reason.
         #
@@ -169,13 +197,9 @@ def squeue(args):
         for (_state, reason), tasks in by_reason.items():
             print(f'{state["job_id"]} {_collapse(sorted(tasks))} {reason}')
         return 0
-    # release path: the real code drops line 0 as a header and expects exactly
-    # one distinct ArrayJobID across the rest
-    if "--noheader" not in args:
-        print("ARRAY_JOB_ID")
+    # release path: one ArrayJobID per queued task (header printed by squeue)
     for _ in queued:
         print(state["job_id"])
-    return 0
 
 
 # ------------------------------------------------------------------ scontrol
@@ -270,18 +294,20 @@ def scontrol(args):
     if not args or args[0] != "release":
         return 0
     state = _load()
+    ours = []
     for item in args[1].split(","):
-        _, _, task = item.partition("_")
-        if task in state["tasks"]:
+        job_id, _, task = item.partition("_")
+        if job_id == state["job_id"] and task in state["tasks"]:
             state["tasks"][task]["releases"] += 1
+            ours.append(task)
+        elif task in state.get("others", {}).get(job_id, {}).get("tasks", {}):
+            state["others"][job_id]["tasks"][task]["releases"] += 1
     _save(state)
     # run them one at a time, re-reading nothing: synchronous by design, so the
     # caller's next poll already sees the outcome
-    for item in args[1].split(","):
-        _, _, task = item.partition("_")
-        if task in state["tasks"]:
-            _run_task(state, task)
-            _save(state)
+    for task in ours:
+        _run_task(state, task)
+        _save(state)
     return 0
 
 

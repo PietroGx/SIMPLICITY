@@ -65,6 +65,15 @@ it invalidates output produced before it.
     (figures_data_processing/), the stage-1 pack job `simp_pkg` and
     `Data/logs/packaging/pack_<id>.*` (scripts/package_simplicity_data.sh).
     Outside v2.6.30's approved files; needs the owner's go-ahead.
+- [x] **A phase's release found its array by job name and died when another
+  array of that name was queued.** Resolved v2.6.31: released by the id
+  `sbatch --parsable` returned (CHANGELOG 2.6.31). Killed Test_R_switch
+  #20261204-2135 at cal_2.
+  - [ ] On Curta, run `python tests/check_slurm_interface.py` once: the
+    `--parsable` reply parses, `squeue --jobs=<id> --noheader` lists the held
+    array, and after `scancel <id>` it replies empty or "Invalid job id"
+    (either raises; a cancelled array still listed would be retried every
+    pass instead).
 - [ ] **First production run with the stage 2 check (v2.6.30).**
   `check_#S` runs after every stage-2 job and appends
   `===== stage 2 summary #S: PASS|FAIL =====` to the pipeline log.
@@ -89,10 +98,12 @@ it invalidates output produced before it.
 
 - [ ] **The launcher's console on the cluster** (v2.6.23): the first run under
   `scripts/launchers/run_pipeline_and_grid.sh F` is the first time the progress
-  lines meet real Slurm output. Check that each array submission shows its job
-  id (`run_stage` pairs sbatch's `Submitted batch job N` with
-  simplicity/runners/slurm.py's `queued N repeats` line) and that nothing
-  between the milestones is missing from the console that should be there.
+  lines meet real Slurm output. Check that nothing between the milestones is
+  missing from the console that should be there.
+  - [x] each array submission shows its job id. Resolved v2.6.31:
+    simplicity/runners/slurm.py prints `Submitted batch job <id>` itself from
+    the parsed `--parsable` reply, so `run_stage`'s pairing no longer depends
+    on what Curta's sbatch prints.
 
 - [ ] **Figure 1's model frames: compare the cluster's export of #2 with the
   local one** (v2.6.17, proposal check step 3), before any simulation output of

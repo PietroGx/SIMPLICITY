@@ -96,8 +96,9 @@ def submit_args():
 def test_simulation_array():
     print('-- simulation arrays (simplicity/runners/slurm.py) --')
     # the argument list as it was before v2.6.20, spelt out
+    # v2.6.31 added --parsable, for the job id the phase releases by
     before = ['sbatch' + slurm.get_platform_executable_extension(), '--array=1-2', '--hold',
-              '--time=05:00:00', '--mem=1G', '--job-name=test_slurm_qos_#1',
+              '--parsable', '--time=05:00:00', '--mem=1G', '--job-name=test_slurm_qos_#1',
               '--output=/logs/test_slurm_qos_#1-%A_%a.out',
               '--error=/logs/test_slurm_qos_#1-%A_%a.err']
     with env(SIMPLICITY_SLURM_QOS='', SBATCH_QOS=None,
@@ -106,7 +107,7 @@ def test_simulation_array():
         with env(SIMPLICITY_SLURM_QOS='standard'):
             got = submit_args()
             check('SIMPLICITY_SLURM_QOS=standard: --qos=standard',
-                  got, before[:5] + ['--qos=standard'] + before[5:])
+                  got, before[:6] + ['--qos=standard'] + before[6:])
         with env(SBATCH_QOS='standard'):
             check('SBATCH_QOS alone: --qos=standard', '--qos=standard' in submit_args(), True)
 

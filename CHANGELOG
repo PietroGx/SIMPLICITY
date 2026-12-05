@@ -5,6 +5,62 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.31 — 2026-12-05 — pietro gerletti
+
+### Slurm runner: a phase releases its array by the job id sbatch returned, not by name
+
+Test_R_switch #20261204-2135 died at cal_2: `release_simulations` found the
+array by `squeue --Format=ArrayJobID --name=<experiment>`, got 26959177
+(cal_2's array) and 26958715 (a held leftover of a resume, which v2.6.30
+already prevents), and `assert len(array_job_id_set) == 1` fired. Every phase
+submits under the experiment's name, so a task of the previous phase still
+COMPLETING (CG) does the same; that case was still open.
+
+- simplicity/runners/slurm.py: `submit_simulations` runs `sbatch --parsable`,
+  parses the reply with `parse_sbatch_job_id` (last non-empty line, exactly
+  `<job>` or `<job>;<cluster>`) and returns the id; `run_seeded_simulations`
+  keeps it for the whole polling loop and passes it to `release_simulations`
+  and `reconcile_launch_failures`. An unparseable reply raises at submission,
+  naming the experiment so the held array can be found and scancelled; there
+  is no fallback to the name lookup, because a name lookup is what picks the
+  wrong array.
+- `release_simulations` now asks `squeue --jobs=<id> --Format=ArrayJobID
+  --noheader` and releases `<id>_<task>`. The assertion and its "Known bug"
+  text are gone. Unchanged: a timeout or non-zero exit is retried on the next
+  pass (v2.6.29); an empty reply raises "no task of array <id> is queued", as
+  the empty name lookup did. New: squeue's "Invalid job id" (an id the
+  controller has purged) raises the same instead of being retried forever.
+- `reconcile_launch_failures` asks `squeue --jobs=<id>` instead of `--name` and
+  skips any row of another job id, so a leftover array's "launch failed
+  requeued held" rows can no longer be re-released against this phase's
+  repeats (it did, under a name lookup: tests/test_slurm_release_same_name.py
+  with the reconcile reverted to `--name` released the leftover's task 2
+  twice).
+- "tasks submitted (job J)" (BACKLOG, the launcher's console): sbatch's own
+  "Submitted batch job N" used to reach run_stage only because sbatch
+  inherited the stage's stdout, so the job number depended on what Curta's
+  sbatch prints. `submit_simulations` now captures the reply and prints
+  `Submitted batch job <id>` itself, the line run_stage's
+  `_SBATCH_JOB_ID_RE` reads (scripts/experiments_pipeline/
+  run_impact_long_shedders_pipeline.py:115, unchanged).
+
+Tests: tests/test_slurm_release_same_name.py drives the real polling loop
+while another array of the same name is in squeue (a COMPLETING task; a held
+leftover; a launch-failed held leftover with one of ours failing to launch
+too; and sbatch answering `<job>;<cluster>`): every repeat runs once and the
+other array is never released. On v2.6.30 every case dies on the
+AssertionError. tests/fakeslurm/_fakeslurm.py gained other arrays (`others`
+in its state file), `--jobs`/`--states` filters, job-id routing in `scontrol
+release` (it used to ignore the job id), and `$FAKESLURM_CLUSTER`.
+tests/test_slurm_qos.py expects `--parsable` after `--hold`.
+tests/check_slurm_interface.py now probes the commands the runner issues
+(`--parsable` through `parse_sbatch_job_id`, `squeue --jobs`).
+
+Unverified on Curta: whether `squeue --jobs=<id>` lists a cancelled array
+(BACKLOG). Build hash unchanged (no file under figures_data_processing/ or
+simplicity/clustering.py changed). Nothing in the simulation changes; runs
+need no recalibration.
+
 ## Version 2.6.30 — 2026-12-05 — pietro gerletti
 
 ### Smoke names carry test; production runs get the stage 2 verdict; a resume submits only the unfinished repeats
