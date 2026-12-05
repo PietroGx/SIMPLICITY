@@ -105,7 +105,7 @@ def main():
     m = re.search(r"global clock cohort: (\d+) of", log)
     ck(m and int(m.group(1)) == d["D"]["data"]["n"], f"D: patient sequences printed {m and m.group(1)}, stored {d['D']['data']['n']}")
 
-    # A: the curves seaborn drew, every second day as stored
+    # A: the curves seaborn drew, every day as stored
     for c in d["A"]["curves"]:
         col = plots.SCEN_COLORS[c["cohort"]].lower()
         ln = [l for l in aA.lines if to_hex(l.get_color()).lower() == col]

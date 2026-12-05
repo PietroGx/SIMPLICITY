@@ -6,9 +6,18 @@ The browser must be able to reproduce the pipeline's clustering EXACTLY, so
 what gets shipped is the clustering's own decisions, not an approximation:
 
   parent / host / nedge / depth / tem   one row per lineage
+  sib_rank                              each lineage's rank under the key the
+                                        clustering orders siblings by,
+                                        (Time_emergence, name)
+                                        (clustering.py:476); `tem` is whole
+                                        days and cannot break same-day ties
   starts[ct]                            the nodes that START a clade at that
                                         shared-mutation threshold, taken from
                                         cluster_lin_into_clades_with_meta
+  total_tx                              the run's transmission events,
+                                        cl.transmission_total: the m_T floor's
+                                        total in the clade build, which can
+                                        exceed the sum of `hosts`
   ninf                                  infected hosts at each kept sample,
                                         from simulation_trajectory.csv
 
@@ -56,6 +65,14 @@ def sample_index(n):
     return np.unique(np.linspace(0, n - 1, min(N_TIMES, n)).astype(int))
 
 
+def sib_order(ph):
+    """Row positions of ph sorted by the clustering's sibling key,
+    cluster_lin_into_clades_with_meta's (lin2time.get(c, inf), str(c))."""
+    lin2time = dict(zip(ph["Lineage_name"], ph["Time_emergence"]))
+    key = [(lin2time.get(c, float("inf")), str(c)) for c in ph["Lineage_name"]]
+    return sorted(range(len(key)), key=key.__getitem__)
+
+
 def infected_at(traj, t):
     """Infected hosts at each time in t: the trajectory's `infected` column at
     its last row on or before t."""
@@ -100,6 +117,8 @@ def _export_seed(job):
     host = np.array([1 if str(h).strip().lower().startswith("long") else 0
                      for h in ph["Host_type"]], np.uint8)
     tem = np.clip(ph["Time_emergence"].to_numpy(float), 0, 65535).astype(np.uint16)
+    sib_rank = np.empty(n, np.uint32)
+    sib_rank[sib_order(ph)] = np.arange(n, dtype=np.uint32)
 
     # ---- clade boundaries, from the pipeline's own clustering -------------
     starts = {}
@@ -118,6 +137,7 @@ def _export_seed(job):
         ind = om.read_individuals_data(ssod)
         per = cl.transmitted_lineages(ind).value_counts()
         hosts = np.array([int(per.get(m, 0)) for m in names], np.uint32)
+        total_tx = cl.transmission_total(ind)      # the build's m_T floor total, not sum(hosts)
     except Exception as exc:
         return tag, 0, f"individuals_data failed: {exc}", None
 
@@ -161,7 +181,8 @@ def _export_seed(job):
         "scenario": scenario, "seed": seed, "n": int(n),
         "thresholds": THRESHOLDS,
         "parent": _b64(par), "host": _b64(host), "nedge": _b64(nedge),
-        "depth": _b64(depth), "tem": _b64(tem), "hosts": _b64(hosts),
+        "depth": _b64(depth), "tem": _b64(tem), "sib_rank": _b64(sib_rank), "hosts": _b64(hosts),
+        "total_tx": int(total_tx),
         "starts": starts,
         "times": _b64(times),
         "f_start": _b64(f_start), "f_len": _b64(f_len),
