@@ -5,6 +5,32 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.49 — 2026-12-06 — pietro gerletti
+
+### outbreaks.py: pooled_medians leaves the grid; dropped clades keep their episode_list
+
+Follow-up asked by SIMPLICITY-suite to v2.6.48.
+
+- outbreak_grid cells no longer carry summary.pooled_medians: the page reads
+  it only from outbreaks(), where it stays. The grid is byte-identical to
+  v2.6.47's again (2,491,590 bytes for the start gate, 3,047,166 off, on
+  outbreak_ref_full; v2.6.48 had 3,127,093 and 3,686,541).
+- Each `dropped` entry (a clade removed by the start gate) gains
+  episode_list, the same shape as a record's, with picked null, so the page
+  keeps its candidate dots.
+- Checked against f817ba1 (v2.6.48) on outbreak_ref_full: outbreaks_of is
+  identical on all 114 F x pick x gate settings once the dropped entries'
+  episode_list is removed; grid_of on all 3 gates equals v2.6.48's with
+  pooled_medians removed, and equals v2.6.47's. outbreaks() at the defaults
+  (start gate, 4 dropped entries): 39,907 -> 40,434 bytes.
+- Keys: outbreaks.own_hash re-keys deliberately, a95ce25224ed -> 2adbf5a01de7;
+  nothing else re-keys. test_episodes_means.py's pin moves to it.
+- Tests: test_outbreaks.py checks every dropped entry's episode_list against
+  its row, that no grid cell has pooled_medians, and a made-up dropped clade
+  with three episodes (one below F). `--full` 1254/1254.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.48 — 2026-12-06 — pietro gerletti
 
 ### outbreaks.py: pooled scenario medians, per-episode "reaches F", the Holm family named

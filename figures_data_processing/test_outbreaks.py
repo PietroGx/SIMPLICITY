@@ -291,11 +291,11 @@ def pooled_case(c, sc, item="pooled_medians"):
     return k.done()
 
 
-def pooled_grid_case(key, cell, sc):
-    """A grid cell's pooled_medians are outbreaks_of's at its F, pick and gate (H does not enter)."""
-    k = Case("pooled_medians.grid", key)
+def pooled_grid_case(key, cell):
+    """v2.6.49: grid cells carry no pooled_medians (outbreaks() only)."""
+    k = Case("no pooled_medians.grid", key)
     for s, d in cell["scenarios"].items():
-        k.eq(s, sc[s]["summary"]["pooled_medians"], d["summary"]["pooled_medians"])
+        k.eq(s, False, "pooled_medians" in d["summary"])
     return k.done()
 
 
@@ -321,6 +321,12 @@ def episode_case(c, sc, inp):
                         k.eq(f + ".picked first", el["reaches_f"].index(True), i)
                 else:
                     k.eq(f + ".picked", None, el["picked"])
+            for dr in r["dropped"]:
+                srt = sorted(rows[dr["name"]][3], key=lambda e: e[0])
+                k.eq(f"{s}.{dr['name']}.dropped.episode_list",
+                     dict(start=[e[0] for e in srt], peak_day=[e[5] if len(e) > 5 else None for e in srt],
+                          top=[e[1] for e in srt], reaches_f=[e[1] >= F for e in srt], picked=None),
+                     dr["episode_list"])
     return k.done()
 
 
@@ -419,12 +425,11 @@ def run_set(d, label):
     for g, cells in grids.items():
         for key, cell in cells.items():
             nnote("by_group.grid", by_group_case(dict(settings=dict(cell=key)), cell["scenarios"], "by_group.grid"))
-            F, _, pick, _ = key.split("|")
-            nnote("pooled_medians.grid", pooled_grid_case(key, cell, res(dict(F=float(F), H=0, pick=pick, gate=g))[0]))
+            nnote("pooled_medians.grid", pooled_grid_case(key, cell))
     for name, (n, t) in tally.items():
         check(n == t, f"{name}: {n}/{t}")
     for name, (n, t) in new.items():
-        check(n == t and t, f"{'v2.6.48' if name.startswith(('pooled', 'episode')) else 'v2.6.39'} {name}: {n}/{t}")
+        check(n == t and t, f"{'v2.6.48/49' if name.startswith(('pooled', 'episode')) else 'v2.6.39'} {name}: {n}/{t}")
     full = [k for k in per if k.count("|") == 3]
     m = sum(per[k] for k in full)
     check(m == len(full), f"settings matched on every item: {m}/{len(full)}")
@@ -462,7 +467,8 @@ def made_up():
           "seed_index is the position in the panel's runs, the skipped run counted")
     check(r["gate_day"] == 120 and [d["name"] for d in r["dropped"]] == ["test_dropped"] and r["dropped"][0] == dict(
         name="test_dropped", nlong=2, ndef=3, group="mostly_long", tem=50, a_day=80, start=80,
-        reason="start_on_or_before_gate") and "test_dropped" not in cl, f"dropped: {r['dropped']}")
+        reason="start_on_or_before_gate", episode_list=dict(start=[80], peak_day=[90], top=[0.3], reaches_f=[True],
+                                                            picked=None)) and "test_dropped" not in cl, f"dropped: {r['dropped']}")
     check(r["n_outbreaks"] == 2 and r["n_cryptic"] == 1, "dropped clade in no count: 2 outbreaks, 1 cryptic")
     check(cl["test_early"]["h_end"] == 260 and cl["test_late"]["h_end"] == 430 and cl["test_noeps"]["h_end"] is None,
           "h_end = tem + hidden, null without an outbreak")
@@ -521,8 +527,14 @@ def made_up_2648():
     check(all(out[s]["summary"]["pooled_medians"] == {f: dict(median=None, n=0) for f in ob.MEDIANS}
               for s in ("SOT", "HIV_low")), "pooled_medians: null, n 0, without outbreaks and without runs")
     g = ob.grid_of(sc, False, "trunc")
-    check(all(g[ob.cell_key(0.05, H, "first", "off")]["scenarios"]["control"]["summary"]["pooled_medians"] == pm
-              for H in ob.BRK_H), "grid: the same pooled_medians in every H cell")
+    check(not any("pooled_medians" in d["summary"] for c in g.values() for d in c["scenarios"].values()),
+          "grid: no pooled_medians (v2.6.49, outbreaks() only)")
+    dr = [[1, 2, 50, [E(40, 0.01, 5, 45), E(80, 0.3, 5, 90), E(120, 0.5, 5, 130)], "test_dropped_eps", 50, 60, 70]]
+    d = ob.outbreaks_of({"control": dict(runs=[dict(seed="test_s4", phi=100, end=900, clades=dr)])},
+                        0.2, 60, "first", True, "start")[0]["control"]["runs"][0]["dropped"]
+    check(len(d) == 1 and d[0]["a_day"] == 80 and d[0]["episode_list"] == dict(
+        start=[40, 80, 120], peak_day=[45, 90, 130], top=[0.01, 0.3, 0.5], reaches_f=[False, True, True],
+        picked=None), f"dropped clade keeps its episode_list, picked null: {d}")
     eps = [E(100, 0.01, 5, 110), E(200, 0.3, 5, 220), [300, 0.5, 0.25, 5, 0.001]]
     row = [0, 2, 50, eps, "test_eps", 50, 60, 70]
     rec = lambda F, pick, e=eps: ob.clade_record(row[:3] + [e] + row[4:], 900, F, 60, pick, None)
