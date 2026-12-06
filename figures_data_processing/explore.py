@@ -35,7 +35,6 @@ import functools
 import hashlib
 import json
 import os
-import socket
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, median_filter
@@ -254,13 +253,7 @@ def _xmemo(store, tag, parts, deps, build):
         except Exception:                                        # noqa: BLE001
             pass
     out = build()
-    tmp = f"{f}.{socket.gethostname()}.{os.getpid()}.tmp"
-    try:
-        with open(tmp, "w") as fh:
-            json.dump(out, fh)
-        os.replace(tmp, f)
-    except Exception:                                            # noqa: BLE001
-        pass
+    panels.write_memo(f, out)
     return out
 
 

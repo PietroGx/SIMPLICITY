@@ -137,6 +137,7 @@ STORE = None
 def _one(job):
     kind, q = job
     t0 = time.time()
+    n0 = len(panels.WRITE_FAILS)
     try:
         if kind in ("p1", "p1c", "p1h", "p2", "p3"):
             panels.panel(STORE, q)
@@ -144,9 +145,16 @@ def _one(job):
             panels.across(STORE, q)
         elif kind == "daily":
             panels.run_daily(STORE, q)
-        return kind, q, time.time() - t0, None
+        return kind, q, time.time() - t0, _unsaved(n0)
     except Exception as exc:
         return kind, q, time.time() - t0, f"{type(exc).__name__}: {exc}"
+
+
+def _unsaved(n0):
+    """None, or the memo writes that failed since WRITE_FAILS held n0: computed
+    but not saved is a failure, or a full disk passes as a finished warm."""
+    new = panels.WRITE_FAILS[n0:]
+    return f"{len(new)} memo write(s) failed: {new[0]}" if new else None
 
 
 def _init(store, stamp, exp_name):
