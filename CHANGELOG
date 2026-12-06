@@ -5,6 +5,51 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.48 — 2026-12-06 — pietro gerletti
+
+### outbreaks.py: pooled scenario medians, per-episode "reaches F", the Holm family named
+
+Asked by SIMPLICITY-suite, which draws Figure 5 and the outbreak tabs from
+these answers. Strictly additive: with the two new fields removed, outbreaks_of
+equals v2.6.47's on all 114 F x pick x gate settings of the reference data, and
+grid_of on all 3 gates.
+
+- summary.pooled_medians (outbreaks() and every grid cell): per field of
+  run_medians (hidden, hidden_intra, hidden_between, time_to_peak, rise,
+  launch) {median, n}, over every outbreak of every kept run of the scenario
+  pooled, not the median of the runs' medians; the same non-null values and
+  inclusion rules as run_medians; median null when n is 0. In the grid it does
+  not depend on H: one per (F, pick), the same in every H cell. With the
+  scenario/seed filter it pools the returned runs.
+- Clade records: episode_list {start, peak_day, top, reaches_f, picked}:
+  parallel arrays over the clade's episodes in time order (start the episode's
+  a_day, not clamped to tem; peak_day its b_day or null; top its peak
+  frequency; reaches_f top >= F, the outbreak rule's comparison) and picked,
+  the outbreak's index in them (null without an outbreak). Dropped clades have
+  no record, so no list.
+- Holm: Figure 5's stars use p_holm_all (Holm over ALL scenario pairs, the
+  owner's decision); p_holm_control is the control-only family (the page's
+  pC). Said in the module, count_tests, holm_control and outbreak_grid
+  docstrings, rules.stars ("p_holm_all") and rules.holm, and notes.holm. This
+  corrects v2.6.35's wording that p_holm_control draws the stars.
+- notes gain pooled_medians, episode_list and holm.
+- Size on the reference data (outbreak_ref_full, 82 episodes): outbreaks()
+  32,937 -> 39,929 bytes (start gate), 39,347 -> 47,658 (off); the grid,
+  one gate, 2,491,590 -> 3,127,093.
+- Keys: outbreaks.own_hash re-keys deliberately, a1ef8b8be405 -> a95ce25224ed.
+  Every panels.scoped_hash, explore's hashes, clades.own_hash and
+  compute.code_hash unchanged. test_episodes_means.py's pin allows the
+  v2.6.48 hash; test_clades.py and test_step5.py only check that it differs
+  from older commits, unchanged.
+- Tests: test_outbreaks.py checks pooled_medians on every pinned case and,
+  against outbreaks_of, on every grid cell; episode_list on every record; and
+  made-up cases (pooled medians by hand over 2 runs, differing from the median
+  of run medians; null with n 0; episodes below and above F, top == F, pick
+  largest, a picked episode not the first, out-of-order input, no episodes).
+  `--full` 1254/1254.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.47 — 2026-12-05 — pietro gerletti
 
 ### clades.py: the clustering's defining mutations, from the record's edge arrays

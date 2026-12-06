@@ -12,7 +12,11 @@ The pure core works on explore_panel's `scenarios` dict:
     clade_record    one clade's record, or None when the "start" gate drops it
     scenario_runs   per kept run: seed, n_outbreaks, n_cryptic, clade records
     summarise       per-run vectors -> mean, sd, median, lo, hi, n
-    count_tests     Kruskal-Wallis, pairwise Mann-Whitney, both Holm families
+    pooled_medians  the scenario's medians over all its runs' outbreaks
+    count_tests     Kruskal-Wallis, pairwise Mann-Whitney, both Holm families:
+                    Figure 5's stars use p_holm_all (Holm over ALL scenario
+                    pairs, the owner's decision); p_holm_control is the
+                    control-only family (the page's pC)
 `outbreaks` and `outbreak_grid` wrap it with explore.explore_panel, memoised
 on disk through explore._xmemo (see `_key_parts`).
 """
@@ -36,6 +40,8 @@ GROUPS = ("founding", "standard", "mostly_std", "mostly_long", "only_long")
 GROUP_RULE = "ndef <= 0 founding; nlong <= 0 standard; nlong >= ndef only_long; 2*nlong > ndef mostly_long; else mostly_std"
 MEDIANS = ("hidden", "hidden_intra", "hidden_between", "time_to_peak", "rise", "launch")
 ALPHA = 0.05                                          # tab_sweep.js swVerdict
+HOLM = ("Figure 5's stars use p_holm_all: Holm over ALL scenario pairs (the owner's decision); "
+        "p_holm_control is the control-only family (the page's pC)")
 NOTES = dict(
     would_be="a clade without an outbreak: the episode the same pick takes among all its episodes with F "
              "ignored, [a_day, top, amp, days, pre, b_day]; top against F shows how close it came",
@@ -44,7 +50,14 @@ NOTES = dict(
     by_group="per group, the mean over kept runs of each run's outbreaks (cryptic outbreaks) in clades of "
              "that group, zeros included; the groups' means sum to the scenario's",
     seed_index="the run's position in explore_panel's runs (explore._seed_names order), skipped runs included",
-    verdict="per pair: null without p_holm_all, ns when p_holm_all >= alpha, else hi/lo/eq by mean(a) vs mean(b)")
+    verdict="per pair: null without p_holm_all, ns when p_holm_all >= alpha, else hi/lo/eq by mean(a) vs mean(b)",
+    holm=HOLM,
+    pooled_medians="summary.pooled_medians: per field of medians, {median, n} over every outbreak of every kept "
+                   "run of the scenario pooled (not a median of run medians), the same non-null values as "
+                   "medians; median null when n is 0",
+    episode_list="per clade record, its episodes in time order as parallel arrays: start (a_day, not clamped to "
+                 "tem), peak_day (b_day, null if none), top (peak frequency), reaches_f (top >= F, the outbreak "
+                 "rule's comparison); picked is the outbreak's index in them, null without an outbreak")
 
 
 def _num(v):
@@ -101,6 +114,14 @@ _NO = dict.fromkeys(("episode", "start", "clamped", "peak", "rise", "launch", "p
                      "h_end", "hidden_intra", "hidden_between", "time_to_peak", "cryptic"))
 
 
+def episode_list(eps, F, i):
+    eps = eps or []
+    o = sorted(range(len(eps)), key=lambda k: eps[k][0])
+    pd = lambda e: e[5] if len(e) > 5 and _num(e[5]) else None
+    return dict(start=[eps[k][0] for k in o], peak_day=[pd(eps[k]) for k in o], top=[eps[k][1] for k in o],
+                reaches_f=[eps[k][1] >= F for k in o], picked=None if i is None else o.index(i))
+
+
 def clade_record(row, end, F, H, pick, gate):
     nlong, ndef, tem, eps, name, t_em, t_tx, t_cross = row
     rec = dict(name=name, nlong=nlong, ndef=ndef, group=group_of(nlong, ndef), tem=tem,
@@ -112,7 +133,7 @@ def clade_record(row, end, F, H, pick, gate):
     if b is None:
         return dict(rec, outbreak=False, **_NO,
                     t_censored=max(0, end - tem) if _num(end) and _num(tem) else None,
-                    would_be=would_be(eps, pick))
+                    would_be=would_be(eps, pick), episode_list=episode_list(eps, F, None))
     pk = b["peak_day"]
     return dict(rec, outbreak=True, episode=eps[b["i"]], start=b["start"], clamped=b["clamped"],
                 peak=b["peak"], rise=b["rise"], launch=b["launch"], peak_day=pk, hidden=b["hidden"],
@@ -121,7 +142,7 @@ def clade_record(row, end, F, H, pick, gate):
                               if _num(t_em) and _num(t_tx) else None),
                 hidden_between=max(0, t_cross - t_tx) if _num(t_tx) and _num(t_cross) else None,
                 time_to_peak=pk - t_tx if _num(t_tx) and _num(pk) else None,
-                cryptic=b["cryptic"], t_censored=None, would_be=None)
+                cryptic=b["cryptic"], t_censored=None, would_be=None, episode_list=episode_list(eps, F, b["i"]))
 
 
 def dropped_record(row, F, pick):
@@ -138,6 +159,15 @@ def _median(v):
 
 def run_medians(cl):
     return {f: _median([c[f] for c in cl if c["outbreak"] and _num(c[f])]) for f in MEDIANS}
+
+
+def pooled_medians(runs):
+    cl = [c for r in runs for c in r["clades"] if c["outbreak"]]
+    out = {}
+    for f in MEDIANS:
+        v = [c[f] for c in cl if _num(c[f])]
+        out[f] = dict(median=_median(v), n=len(v))
+    return out
 
 
 def scenario_runs(sc, F, H, pick, burnin, gate, seed=None):
@@ -196,7 +226,8 @@ def _holm(pairs, idx):
 
 def holm_control(pairs):
     """The page's pC: Holm over the pairs with exactly one side "control" and a
-    numeric p, sorted stably by p. One value per pair, None for the others."""
+    numeric p, sorted stably by p. One value per pair, None for the others.
+    The control-only family: Figure 5's stars use p_holm_all, not this."""
     idx = [k for k, x in enumerate(pairs)
            if (x["a"] == "control") != (x["b"] == "control") and _num(x.get("p"))]
     h = _holm(pairs, idx)
@@ -216,9 +247,10 @@ def verdict(p, ma, mb):
 
 def count_tests(groups):
     """The suite server's count_tests on {scenario: per-run vector}, plus the
-    control-only Holm family: p_holm_all is its p_holm, p_holm_control the
-    page's pC; diff, mean(a) - mean(b) as the summaries give them, and the
-    page's verdict on p_holm_all."""
+    control-only Holm family: p_holm_all is its p_holm (Holm over ALL scenario
+    pairs; Figure 5's stars use it, the owner's decision), p_holm_control the
+    control-only family (the page's pC); diff, mean(a) - mean(b) as the
+    summaries give them, and the page's verdict on p_holm_all."""
     names = [n for n, v in groups.items() if isinstance(v, list) and len(v) >= 2]
     vals = {n: [float(x) for x in groups[n]] for n in names}
     out = dict(kruskal=None, pairs=[])
@@ -262,6 +294,7 @@ def outbreaks_of(scenarios, F, H, pick, burnin, gate, scenario=None, seed=None):
         summ = summarise([r["n_outbreaks"] for r in runs], [r["n_cryptic"] for r in runs])
         summ["by_group"] = by_group([[(c["group"], c["cryptic"]) for c in r["clades"] if c["outbreak"]]
                                      for r in runs])
+        summ["pooled_medians"] = pooled_medians(runs)
         sc_out[s] = dict(n_runs=len(runs), skipped=skipped, runs=runs, summary=summ)
     if scenario is not None:
         return sc_out, None
@@ -281,7 +314,7 @@ def cell_key(F, H, pick, gate):
 def grid_of(scenarios, burnin, gate):
     """Every F x H x pick cell, keyed by cell_key. Records are made once per
     (F, pick): H only moves which outbreaks are cryptic. Identical vectors are
-    tested once."""
+    tested once. pooled_medians do not depend on H: one per (F, pick)."""
     g, cells, memo = gate_name(burnin, gate), {}, {}
 
     def tests(vs):
@@ -292,9 +325,10 @@ def grid_of(scenarios, burnin, gate):
 
     for F in BRK_F:
         for pick in PICKS:
-            per, skipped = {}, {}
+            per, skipped, pm = {}, {}, {}
             for s in _order(scenarios):
                 runs, skipped[s] = scenario_runs(scenarios[s], F, 0, pick, burnin, gate)
+                pm[s] = pooled_medians(runs)
                 per[s] = [[(c["hidden"], c["group"]) for c in r["clades"] if c["outbreak"]] for r in runs]
             for H in BRK_H:
                 sc_out, vo, vc = {}, {}, {}
@@ -302,6 +336,7 @@ def grid_of(scenarios, burnin, gate):
                     co, cr = [len(h) for h in rs], [sum(x >= H for x, _ in h) for h in rs]
                     summ = summarise(co, cr)
                     summ["by_group"] = by_group([[(g, x >= H) for x, g in h] for h in rs])
+                    summ["pooled_medians"] = pm[s]
                     sc_out[s] = dict(counts=co, cryptic=cr, skipped=skipped[s], summary=summ)
                     if rs:
                         vo[s], vc[s] = co, cr
@@ -313,7 +348,7 @@ def grid_of(scenarios, burnin, gate):
 # ------------------------------------------------------------------ store entry points
 
 OWN_DEPS = ("_num", "pick_episode", "would_be", "gate_day", "outbreak_of", "group_of", "clade_record",
-            "dropped_record", "_median", "run_medians", "scenario_runs", "_stats", "summarise", "by_group",
+            "dropped_record", "_median", "run_medians", "episode_list", "pooled_medians", "scenario_runs", "_stats", "summarise", "by_group",
             "_holm", "holm_control", "verdict", "count_tests", "_order", "outbreaks_of", "gate_name",
             "cell_key", "grid_of", "_boot")
 
@@ -332,7 +367,7 @@ def own_hash():
     ns = dict(globals(), _boot=panels._boot)
     return ch.names_hash(ns, OWN_DEPS, extra=repr([BRK_F, BRK_H, PICKS, panels.NBOOT, panels.SEED,
                                                    panels.SCEN_ORDER, scipy.__version__, GROUPS,
-                                                   GROUP_RULE, MEDIANS, ALPHA, NOTES]))
+                                                   GROUP_RULE, MEDIANS, ALPHA, NOTES, HOLM]))
 
 
 def read_rules(q, grid=False):
@@ -374,7 +409,7 @@ def _panel(store, q):
 
 
 def _rules_out(r):
-    return dict(r, group_rule=GROUP_RULE, alpha=ALPHA)
+    return dict(r, group_rule=GROUP_RULE, alpha=ALPHA, stars="p_holm_all", holm=HOLM)
 
 
 def outbreaks(store, q):
@@ -396,7 +431,9 @@ def outbreak_grid(store, q):
     from one explore_panel answer. cells["<F>|<H>|<pick>|<gate>"], F as
     f"{F:g}" (0.05 -> "0.05", 0 -> "0"), H an int, gate "off" | "start" |
     "trunc" ("off" when burnin is off): {scenarios: {sc: {counts, cryptic,
-    skipped, summary}}, tests}. No clade records."""
+    skipped, summary}}, tests}; summary carries pooled_medians. No clade
+    records. tests: Figure 5's stars use p_holm_all (Holm over ALL scenario
+    pairs, the owner's decision); p_holm_control is the control-only family."""
     r = read_rules(q, grid=True)
 
     def build():

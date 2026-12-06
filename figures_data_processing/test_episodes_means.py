@@ -3,8 +3,8 @@ emergence_rise_days are {mean, n} over simulations, a simulation without an
 emergence episode is skipped for the rise time, bands is false, and _boot is
 never called. _load_builds is stubbed with made-up builds. Then the keys: only
 "episodes" re-keys; every other panels.scoped_hash, explore's hashes,
-outbreaks.own_hash and clades.own_hash are as at BASE_COMMIT. Works in a
-throwaway directory, never on Data/.
+outbreaks.own_hash and clades.own_hash are as at BASE_COMMIT or at their
+deliberate re-keys. Works in a throwaway directory, never on Data/.
 
     python figures_data_processing/test_episodes_means.py [--dir DIR]
 """
@@ -119,7 +119,9 @@ def keys(top):
     ek = lambda m: {"panel": ch.names_hash(vars(m), ob._panel_deps()),
                     "meta": ch.names_hash(vars(m), ("_run_meta_build", "_hosts_of"))}
     check(ek(be) == ek(explore), f"explore's panel and meta hashes as at {BASE_COMMIT}: {ek(explore)}")
-    check(bo.own_hash() == ob.own_hash(), f"outbreaks.own_hash as at {BASE_COMMIT}: {ob.own_hash()}")
+    # v2.6.48 (pooled_medians, episode_list, the Holm notes) re-keyed outbreaks deliberately
+    check(bo.own_hash() == ob.own_hash() or ob.own_hash() == "a95ce25224ed",
+          f"outbreaks.own_hash as at {BASE_COMMIT} or v2.6.48: {ob.own_hash()}")
     # v2.6.43 (sib_rank, second root, total_tx) and v2.6.47 (egain/eloss) re-keyed clades deliberately
     check(bc.own_hash() == clades.own_hash() or clades.own_hash() == "0174c1acd211",
           f"clades.own_hash as at {BASE_COMMIT} or v2.6.47: {clades.own_hash()}")

@@ -279,6 +279,51 @@ def by_group_case(c, sc, item="by_group"):
     return k.done()
 
 
+def pooled_case(c, sc, item="pooled_medians"):
+    """summary.pooled_medians: np.median over every outbreak record of every kept run, n the values."""
+    k = Case(item, cid(c["settings"]))
+    for s, d in sc.items():
+        pm = d["summary"]["pooled_medians"]
+        k.eq(f"{s}.fields", list(ob.MEDIANS), list(pm))
+        for f in ob.MEDIANS:
+            v = [cl[f] for r in d["runs"] for cl in r["clades"] if cl["outbreak"] and ob._num(cl[f])]
+            k.eq(f"{s}.{f}", dict(median=float(np.median(v)) if v else None, n=len(v)), pm[f])
+    return k.done()
+
+
+def pooled_grid_case(key, cell, sc):
+    """A grid cell's pooled_medians are outbreaks_of's at its F, pick and gate (H does not enter)."""
+    k = Case("pooled_medians.grid", key)
+    for s, d in cell["scenarios"].items():
+        k.eq(s, sc[s]["summary"]["pooled_medians"], d["summary"]["pooled_medians"])
+    return k.done()
+
+
+def episode_case(c, sc, inp):
+    """Every record's episode_list: its row's episodes in time order, reaches_f = top >= F, picked = episode."""
+    k = Case("episode_list", cid(c["settings"]))
+    F = c["settings"]["F"]
+    for s, d in sc.items():
+        rows = {row[4]: row for r in inp[s]["runs"] for row in r["clades"]}
+        for r in d["runs"]:
+            for cl in r["clades"]:
+                el, eps, f = cl["episode_list"], rows[cl["name"]][3], f"{s}.{cl['name']}"
+                srt = sorted(eps, key=lambda e: e[0])
+                k.eq(f + ".start", [e[0] for e in srt], el["start"])
+                k.eq(f + ".top", [e[1] for e in srt], el["top"])
+                k.eq(f + ".peak_day", [e[5] if len(e) > 5 else None for e in srt], el["peak_day"])
+                k.eq(f + ".reaches_f", [e[1] >= F for e in srt], el["reaches_f"])
+                if cl["outbreak"]:
+                    i = el["picked"]
+                    k.eq(f + ".picked", cl["episode"][:2] + cl["episode"][5:6],
+                         [el["start"][i], el["top"][i], el["peak_day"][i]])
+                    if c["settings"]["pick"] == "first":
+                        k.eq(f + ".picked first", el["reaches_f"].index(True), i)
+                else:
+                    k.eq(f + ".picked", None, el["picked"])
+    return k.done()
+
+
 def a12_page_case(c, tests, item="A12_page"):
     k = Case(item, cid(c["settings"]))
     for pm, om in MEASURES.items():
@@ -328,7 +373,8 @@ def run_set(d, label):
         check(n == t, f"A12_page made_up: {n}/{t}")
     per = {}                       # settings -> all items matched
     tally = {n: [0, 0] for n in ("A8", "A9", "A11", "A12_counts", "A12_server", "A12_page", "grid")}
-    new = {n: [0, 0] for n in ("by_group", "by_group.grid", "verdict", "verdict.grid")}
+    new = {n: [0, 0] for n in ("by_group", "by_group.grid", "verdict", "verdict.grid", "pooled_medians",
+                               "pooled_medians.grid", "episode_list")}
 
     def nnote(name, good):
         new[name][0] += good
@@ -368,13 +414,17 @@ def run_set(d, label):
         nnote("verdict", verdict_case(c, res(s)[0], res(s)[1]))
         nnote("verdict.grid", verdict_case(c, cell["scenarios"], cell["tests"], "verdict.grid"))
         nnote("by_group", by_group_case(c, res(s)[0]))
+        nnote("pooled_medians", pooled_case(c, res(s)[0]))
+        nnote("episode_list", episode_case(c, res(s)[0], inp))
     for g, cells in grids.items():
         for key, cell in cells.items():
             nnote("by_group.grid", by_group_case(dict(settings=dict(cell=key)), cell["scenarios"], "by_group.grid"))
+            F, _, pick, _ = key.split("|")
+            nnote("pooled_medians.grid", pooled_grid_case(key, cell, res(dict(F=float(F), H=0, pick=pick, gate=g))[0]))
     for name, (n, t) in tally.items():
         check(n == t, f"{name}: {n}/{t}")
     for name, (n, t) in new.items():
-        check(n == t and t, f"v2.6.39 {name}: {n}/{t}")
+        check(n == t and t, f"{'v2.6.48' if name.startswith(('pooled', 'episode')) else 'v2.6.39'} {name}: {n}/{t}")
     full = [k for k in per if k.count("|") == 3]
     m = sum(per[k] for k in full)
     check(m == len(full), f"settings matched on every item: {m}/{len(full)}")
@@ -446,6 +496,49 @@ def made_up():
     check(v == {("control", "SOT"): (-9.0, "lo"), ("control", "HIV_low"): (0.0, "ns"), ("SOT", "HIV_low"): (9.0, "hi")},
           f"diff and verdict: {v}")
     check(ob.verdict(0.01, None, 1) == "eq" and ob.verdict(None, 1, 2) is None, "verdict: missing mean eq, missing p null")
+
+
+def made_up_2648():
+    """v2.6.48's fields on inputs made up by hand."""
+    print("\nv2.6.48 made-up cases:")
+    E = lambda a, top, rise, b: [a, top, top / 2, rise, 0.001, b]
+    r1 = [[0, 2, 100, [E(150, 0.2, 10, 160)], "test_a", 100, 120, 130],
+          [0, 2, 100, [E(150, 0.3, 20, 170)], "test_b", 100, 110, 200],
+          [0, 2, 100, [E(150, 0.01, 5, 155)], "test_c", 100, 110, 200]]
+    r2 = [[1, 2, 0, [E(10, 0.4, 40, 50)], "test_d", 0, None, None]]
+    sc = {"control": dict(runs=[dict(seed="test_s1", phi=None, end=900, clades=r1),
+                                dict(seed="test_s2", phi=None, end=900, clades=r2)]),
+          "SOT": dict(runs=[dict(seed="test_s3", phi=None, end=900, clades=r1[2:])]),
+          "HIV_low": dict(runs=[])}
+    out = ob.outbreaks_of(sc, 0.05, 60, "first", False, "trunc")[0]
+    pm = out["control"]["summary"]["pooled_medians"]
+    want = dict(hidden=(30, 3), hidden_intra=(15, 2), hidden_between=(50, 2), time_to_peak=(50, 2),
+                rise=(20, 3), launch=(0.15, 3))
+    check(all(math.isclose(pm[f]["median"], m) and pm[f]["n"] == n for f, (m, n) in want.items()),
+          f"pooled_medians, hand-computed over 3 outbreaks in 2 runs: {pm}")
+    rm = [r["medians"]["hidden"] for r in out["control"]["runs"]]
+    check(rm == [65, 10] and pm["hidden"]["median"] == 30, "pooled hidden 30, not the median of run medians 37.5")
+    check(all(out[s]["summary"]["pooled_medians"] == {f: dict(median=None, n=0) for f in ob.MEDIANS}
+              for s in ("SOT", "HIV_low")), "pooled_medians: null, n 0, without outbreaks and without runs")
+    g = ob.grid_of(sc, False, "trunc")
+    check(all(g[ob.cell_key(0.05, H, "first", "off")]["scenarios"]["control"]["summary"]["pooled_medians"] == pm
+              for H in ob.BRK_H), "grid: the same pooled_medians in every H cell")
+    eps = [E(100, 0.01, 5, 110), E(200, 0.3, 5, 220), [300, 0.5, 0.25, 5, 0.001]]
+    row = [0, 2, 50, eps, "test_eps", 50, 60, 70]
+    rec = lambda F, pick, e=eps: ob.clade_record(row[:3] + [e] + row[4:], 900, F, 60, pick, None)
+    el = rec(0.2, "first")["episode_list"]
+    check(el == dict(start=[100, 200, 300], peak_day=[110, 220, None], top=[0.01, 0.3, 0.5],
+                     reaches_f=[False, True, True], picked=1), f"episode_list, pick first: {el}")
+    check(rec(0.2, "largest")["episode_list"]["picked"] == 2 and rec(0.3, "first")["episode_list"]["reaches_f"]
+          == [False, True, True], "pick largest picks 2; reaches_f at top == F is true (the rule's >=)")
+    el = rec(0.6, "first")["episode_list"]
+    check(el["picked"] is None and el["reaches_f"] == [False] * 3 and rec(0.6, "first")["outbreak"] is False,
+          "no episode reaches F: picked null")
+    el = rec(0.2, "first", [eps[2], eps[0], eps[1]])
+    check(el["episode_list"]["start"] == [100, 200, 300] and el["episode_list"]["picked"] == 2
+          and el["episode"] == eps[2], "episodes listed out of time order: sorted, picked follows the episode")
+    check(rec(0.2, "first", [])["episode_list"] == dict(start=[], peak_day=[], top=[], reaches_f=[], picked=None),
+          "no episodes: empty arrays")
 
 
 def panel_order():
@@ -540,6 +633,9 @@ def memo_and_keys(top, inp):
         check(g3["gate"] == "off" and next(iter(g3["cells"])).endswith("|off"), "burnin 0: gate \"off\"")
         check(r2["rules"]["group_rule"] == ob.GROUP_RULE == g2["rules"]["group_rule"] and
               r2["rules"]["alpha"] == 0.05 == g2["rules"]["alpha"], "rules echo group_rule and alpha")
+        check(r2["rules"]["stars"] == g2["rules"]["stars"] == "p_holm_all" and "ALL scenario pairs" in
+              r2["rules"]["holm"] and r2["notes"]["holm"] == ob.HOLM and {"pooled_medians", "episode_list"}
+              <= set(r2["notes"]), "rules and notes: stars on p_holm_all, the Holm families, the v2.6.48 fields")
         check(r2["tests"] is not None and "tests" not in r2["notes"] and "would_be" in r2["notes"],
               f"unfiltered: tests, notes {sorted(r2['notes'])}")
         n0 = len(calls)
@@ -602,6 +698,7 @@ def main():
         run_set(PINNED, "pinned")
         a10(PINNED)
         made_up()
+        made_up_2648()
         panel_order()
         filtered(inp)
         memo_and_keys(top, inp)
