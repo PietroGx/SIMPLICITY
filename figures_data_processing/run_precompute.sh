@@ -47,6 +47,17 @@
 #     bash figures_data_processing/run_precompute.sh --dry-run        # print the sbatch chain
 #     STAMP=3 bash figures_data_processing/run_precompute.sh         # another experiment
 #     bash figures_data_processing/run_precompute.sh --slurm-qos standard
+#     bash figures_data_processing/run_precompute.sh --explore-time 06:00:00 --panel-time 12:00:00
+#
+# --explore-time T (default $EXPLORE_TIME, else 04:00:00) is the time limit of
+# each of the ten explore tasks (slurm_explore.sh), which cluster every run at
+# every (k, m_T): on BIG (#20261204-2137, N=10000, T=1825, 50 seeds) they took
+# 42-104 min. --panel-time T (default $PANEL_TIME, else 06:00:00) is the
+# explore_panel job's, which reads those memos back on 4 processes and then
+# measures the Figure 5 panels one after another: about 30 s a panel on BIG
+# with the memos on disk, 131 panels. A run whose memos are missing is
+# clustered again (about 20 s a run on BIG); a memo that cannot be written
+# (disk full) fails the task instead of passing silently.
 #
 # --slurm-qos Q (default $SIMPLICITY_SLURM_QOS, else $SBATCH_QOS) passes --qos=Q
 # to every sbatch here and in pack_cache.sh; none set passes none. Curta's
@@ -105,6 +116,8 @@ EXP_NAME="${EXP_NAME:-}"
 SEEDS="${SEEDS:-50}"
 STORE="${STORE:-$ROOT/Data/figures}"
 WARM_SHARDS="${WARM_SHARDS:-32}"
+EXPLORE_TIME="${EXPLORE_TIME:-04:00:00}"
+PANEL_TIME="${PANEL_TIME:-06:00:00}"
 PACK=1
 DRY_RUN=0
 SIMPLICITY_SLURM_QOS="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"
@@ -122,6 +135,8 @@ while [ $# -gt 0 ]; do
         --exp-name)   EXP_NAME="$2"; shift ;;
         --seeds)      SEEDS="$2"; shift ;;
         --warm-shards) WARM_SHARDS="$2"; shift ;;
+        --explore-time) EXPLORE_TIME="$2"; shift ;;
+        --panel-time) PANEL_TIME="$2"; shift ;;
         --no-fig1)    ;;   # Figure 1 left this chain in v2.5.27; fig1_model/ joined it in v2.6.17
         --no-pack)    PACK=0 ;;
         --dry-run)    DRY_RUN=1; YES=1 ;;
@@ -133,6 +148,11 @@ done
 case "$WARM_SHARDS" in
     ''|*[!0-9]*) echo "--warm-shards wants a whole number, got '$WARM_SHARDS'" >&2; exit 2 ;;
 esac
+for t in "$EXPLORE_TIME" "$PANEL_TIME"; do
+    case "$t" in
+        ''|*[!0-9:-]*) echo "--explore-time/--panel-time want a Slurm time (e.g. 04:00:00), got '$t'" >&2; exit 2 ;;
+    esac
+done
 
 export SIMPLICITY_SLURM_QOS
 QOS=(); [ -n "$SIMPLICITY_SLURM_QOS" ] && QOS=(--qos="$SIMPLICITY_SLURM_QOS")
@@ -457,10 +477,10 @@ JOBS+=("$TXJ")
 # the Sweep tab's and Figure 5's live detection: daily records and anchors
 # per run at every (k, m_T) of the grid (S2), then the Figure 5 panels at each
 # pair and at S3's levels; needs only the run output (warm_explore.py)
-EXJ=$(sub explore --export=ALL,PAIRS=all figures_data_processing/slurm_explore.sh)
-EXPJ=$(sub explore_panel --dependency="afterany:$EXJ" --array=0-0 --time=06:00:00 \
+EXJ=$(sub explore --time="$EXPLORE_TIME" --export=ALL,PAIRS=all figures_data_processing/slurm_explore.sh)
+EXPJ=$(sub explore_panel --dependency="afterany:$EXJ" --array=0-0 --time="$PANEL_TIME" \
        --export=ALL,PAIRS=all,PANEL_ONLY=1 figures_data_processing/slurm_explore.sh)
-echo "  explore    $EXJ / $EXPJ   (detection inputs at every (k, m_T), then the Figure 5 panels)"
+echo "  explore    $EXJ / $EXPJ   (detection inputs at every (k, m_T), $EXPLORE_TIME a task; then the Figure 5 panels, $PANEL_TIME)"
 JOBS+=("$EXPJ")
 RUNSJ=$(sub runs figures_data_processing/slurm_runs.sh)
 echo "  runs       $RUNSJ   (per-seed export for Figure 2 and the Clustering tab)"

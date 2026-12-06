@@ -28,7 +28,10 @@ outbreak grid (outbreaks.outbreak_grid: every F x H x pick) is warmed with it.
 
 --shard I/N takes every N-th job from I; figures_data_processing/slurm_explore.sh runs the
 shards as an array, then one --panel-only task for the panels, and
-run_precompute.sh submits both with the grid.
+run_precompute.sh submits both with the grid. That task first reads every run
+back on --procs (seconds a run when the shards saved it), so a run a shard lost
+is computed in parallel rather than serially inside a panel. A memo that cannot
+be written (disk full) is a failed run, and the script exits 1.
 """
 import json
 import argparse
@@ -119,13 +122,22 @@ def panels_to_warm(pairs, k0, mt0, sets=None):
     return out
 
 
+def _unsaved(n0):
+    """None, or the memo writes that failed since WRITE_FAILS held n0: computed
+    but not saved is a failure, or a full disk passes as a finished warm and
+    the panel job re-clusters every lost run (BIG #20261204-2137)."""
+    new = panels.WRITE_FAILS[n0:]
+    return f"{len(new)} memo write(s) failed: {new[0]}" if new else None
+
+
 def _one(job):
     store, stamp, name, scen, seed, k, mt = job
     panels.EXP_NUM, panels.EXP_NAME = stamp, name
-    t0 = time.time()
+    t0, n0 = time.time(), len(panels.WRITE_FAILS)
     try:
         explore.pool(store, scen, seed, k, mt)
-        return scen, seed, round(time.time() - t0, 1), None
+        explore._POOL.clear(), explore._META.clear()      # the memos on disk are the product
+        return scen, seed, round(time.time() - t0, 1), _unsaved(n0)
     except Exception as exc:                                     # noqa: BLE001
         return scen, seed, round(time.time() - t0, 1), f"{type(exc).__name__}: {exc}"
 
@@ -145,7 +157,9 @@ def main():
     ap.add_argument("--no-panel", action="store_true",
                     help="skip warming the Figure 5 panels")
     ap.add_argument("--panel-only", action="store_true",
-                    help="only the Figure 5 panels; the runs were warmed by the shards")
+                    help="the Figure 5 panels, after the shards warmed the runs: their memos "
+                         "are read back on --procs first, so a run a shard lost is computed "
+                         "in parallel, not serially inside a panel")
     a = ap.parse_args()
     from _scenarios import resolve_stamp
     a.stamp = resolve_stamp(a.stamp, a.exp_name)
@@ -155,7 +169,7 @@ def main():
     si, sn = (int(x) for x in a.shard.split("/"))
 
     pairs = grid_pairs() if a.pairs == "all" else [(a.k, a.mt)]
-    jobs = [] if a.panel_only else [
+    jobs = [] if a.panel_only and sn > 1 else [
         (store, a.stamp, a.exp_name, sc, seed, k, mt)
         for k, mt in pairs for sc in compute.SCEN_ORDER
         for seed in explore._seed_names(sc, store)[:a.seeds]][si::sn]
@@ -174,19 +188,25 @@ def main():
     if not a.no_panel and sn == 1 and not bad:
         qs = panels_to_warm(pairs, a.k, a.mt)
         for i, q in enumerate(qs, 1):
-            t1 = time.time()
+            t1, n0 = time.time(), len(panels.WRITE_FAILS)
             try:
                 explore.explore_panel(store, dict(q, seeds=str(a.seeds)))
                 outbreaks.outbreak_grid(store, dict(q, seeds=str(a.seeds)))
-                err = ""
+                err = _unsaved(n0)
+                if err:
+                    bad.append(f"panel k={q['k']} m_T={q['mt']}: {err}")
+                    err = f"  FAILED {err}"
+                else:
+                    err = ""
             except Exception as exc:                             # noqa: BLE001
                 err = f"  FAILED {type(exc).__name__}: {exc}"
                 bad.append(f"panel k={q['k']} m_T={q['mt']}: {exc}")
             print(f"[warm_explore] Figure 5 panel {i}/{len(qs)} k={q['k']} m_T={q['mt']} "
                   f"win={q['win']} prom={q['prom']} N={q.get('nmin', 'default')}: "
                   f"{time.time() - t1:.1f} s{err}", flush=True)
-    print(f"[warm_explore] {len(jobs) - len(bad)}/{len(jobs)} runs in "
-          f"{time.time() - t0:.0f} s{'; FAILED: ' + '; '.join(bad[:5]) if bad else ''}",
+    unsaved = sum("memo write" in b for b in bad)
+    print(f"[warm_explore] {len(jobs) - len(bad)}/{len(jobs)} runs in {time.time() - t0:.0f} s, "
+          f"{unsaved} with memo writes failed{'; FAILED: ' + '; '.join(bad[:5]) if bad else ''}",
           flush=True)
     return 1 if bad else 0
 

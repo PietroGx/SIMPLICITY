@@ -12,7 +12,7 @@ Two rules hold everywhere in this file.
    HIV_low against HIV_high holds duration and moves prevalence -- so a
    statistic that averages across them destroys the experiment.
 """
-import hashlib, json, os, socket
+import hashlib, json, os, socket, sys
 
 import numpy as np
 
@@ -69,7 +69,7 @@ MEMO_DEPS = {
 #   the request parsers     clean_params and read_mf produce the `parts` that
 #                           are ALREADY in the key, so a change to them shows
 #                           up as a different key by itself.
-MEMO_INFRA = ("_memo", "_panel_cache_path", "scoped_hash", "_deps",
+MEMO_INFRA = ("_memo", "write_memo", "_panel_cache_path", "scoped_hash", "_deps",
               "code_hash", "clean_params", "read_mf", "tx_stamp", "_served")
 
 # Module constants no function's source carries. NBOOT and SEED decide every
@@ -199,15 +199,31 @@ def _memo(store, tag, parts, build):
             pass
     out = build()
     out["cached"] = False
-    # per writer: warm shards on different nodes can build the same key
+    write_memo(f, out)
+    return _served(tag, out, False)
+
+
+WRITE_FAILS = []    # memo writes that failed in this process; the warm scripts fail on any
+
+
+def write_memo(f, out):
+    """Write a memo atomically, per writer (warm shards on different nodes can
+    build the same key). A failed write (disk full, quota) still serves the
+    answer, but is warned on stderr and counted in WRITE_FAILS."""
     tmp = f"{f}.{socket.gethostname()}.{os.getpid()}.tmp"
     try:
         with open(tmp, "w") as fh:
             json.dump(out, fh)
         os.replace(tmp, f)
-    except Exception:
-        pass
-    return _served(tag, out, False)
+        return True
+    except Exception as exc:                                     # noqa: BLE001
+        WRITE_FAILS.append(f"{f}: {type(exc).__name__}: {exc}")
+        print(f"[memo] NOT SAVED {f}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return False
 
 
 def clean_params(q):

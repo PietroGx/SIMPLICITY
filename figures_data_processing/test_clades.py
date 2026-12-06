@@ -662,7 +662,11 @@ def keys(top):
                "figures_data_processing/slurm_refresh_runs.sh", "figures_data_processing/fig1.py",
                "figures_data_processing/test_fig1_mirrors_pipeline.py",
                # v2.6.44, merged from r-switch: one definition of defining mutations (re-keys every build)
-               "simplicity/clustering.py", "tests/test_clustering_defining.py"}
+               "simplicity/clustering.py", "tests/test_clustering_defining.py",
+               # v2.6.50, merged from r-switch: loud memo writes, explore time limits (no key changes)
+               "figures_data_processing/explore.py", "figures_data_processing/warm_explore.py",
+               "figures_data_processing/warm_panels.py", "figures_data_processing/test_memo_unsaved.py",
+               "figures_data_processing/run_precompute.sh", "figures_data_processing/slurm_explore.sh"}
     check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
     bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
     be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")

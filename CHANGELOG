@@ -5,6 +5,40 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.50 — 2026-12-06 — pietro gerletti
+
+### A memo that cannot be written fails the warm; explore time limits are options
+
+BIG (#20261204-2137) stage 2: `explore_panel` hit its 6 h limit after 7 of
+131 Figure 5 panels, with panel times 31, 24, 1132, 2272, 5231 s at k=5,
+m_T 0.001..0.05. Cause: the disk quota was full from about 02:00 until the
+next afternoon, and `panels._memo` / `explore._xmemo` swallowed every failed
+write. The explore shards passed without saving most runs. The panel job then
+re-clustered each lost run serially inside the panel, about 21 s a run on BIG.
+The panel code itself does not grow with m_T. Measured on impact_long_shedders
+#2, k=5, 50 runs, memos warm: 1.6, 0.7, 0.6, 0.6, 0.5 s at m_T 0.001, 0.005,
+0.01, 0.02, 0.05 (1809 down to 537 clades).
+
+- `panels.write_memo`: one atomic writer for both memo kinds. A failure is
+  printed on stderr (`[memo] NOT SAVED <file>: <error>`), its .tmp is removed,
+  and it is counted in `panels.WRITE_FAILS`. The answer is still served.
+- warm_explore.py and warm_panels.py count a run or panel whose memo was not
+  written as FAILED, so the task exits 1. The last line of warm_explore.py
+  gives the count.
+- `--panel-only` (the explore_panel job) first reads every run back on
+  `--procs`. That takes seconds a run when the shards saved it, and a run a
+  shard lost is computed in parallel there, not serially inside a panel. The
+  shards' workers no longer hold their pools in memory.
+- run_precompute.sh: `--explore-time T` (default 04:00:00; was the script's
+  02:00:00, and BIG's tasks took 42-104 min) and `--panel-time T` (default
+  06:00:00, which was hard-coded), also through EXPLORE_TIME / PANEL_TIME.
+  slurm_explore.sh's own default is now 04:00:00.
+- The answers and memo keys are unchanged: at all five m_T above, v2.6.46 and
+  this version wrote the same panel memo file names and byte-identical panels.
+  No re-precompute.
+- BIG estimate, memos warm: about 31 s a panel on Curta (reading 250 runs'
+  memos), so 131 panels take at most about 70 min, plus a few minutes of
+  read-back. That is well under 6 h, so the panels are not split into an array.
 ## Version 2.6.49 — 2026-12-06 — pietro gerletti
 
 ### outbreaks.py: pooled_medians leaves the grid; dropped clades keep their episode_list
