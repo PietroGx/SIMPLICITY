@@ -6,8 +6,8 @@
                                      [--only tx,runs] [--skip check] [--dry-run]
 
 --slurm hands the chain to run_precompute.sh: its login-node checks, then the
-grid array, tx, runs, fig1_model, explore, warm and, with --pack, the pack job,
-linked by afterany. Anything after `--` goes to it unchanged (--limit, --resubmit, ...).
+grid array, tx, runs, fig1_model, explore (after tx and runs), warm and, with
+--pack, the pack job, linked by afterany. Anything after `--` goes to it unchanged (--limit, --resubmit, ...).
 --slurm-qos (default $SIMPLICITY_SLURM_QOS, else $SBATCH_QOS, else none) is passed as --qos to every sbatch.
 
 --local runs the same scripts here, one after another, each on --procs cores:

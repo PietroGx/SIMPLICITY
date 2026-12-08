@@ -12,7 +12,7 @@
 # slurm_runs.sh -- the per-seed export runs/ (figures_data_processing/export_clade_explorer.py):
 # the phylogeny and sparse lineage frequencies Figure 2, the Clustering tab
 # and the episode grid draw. Reads only the run output, so run_precompute.sh
-# starts it alongside the grid; the pack job waits for it.
+# starts it alongside the grid; explore, warm and the pack job wait for it.
 #
 #     STAMP=2 sbatch figures_data_processing/slurm_runs.sh
 # ============================================================================

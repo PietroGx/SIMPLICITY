@@ -5,6 +5,56 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.51 — 2026-12-08 — pietro gerletti
+
+### explore waits for tx and runs; the exporters write atomically
+
+A re-precompute (`run_precompute.sh --stamp S --yes --no-pack`) of two runs
+that already had a figure store: all 20 explore array tasks (slurm_explore.sh)
+failed after 9-17 s with `json.decoder.JSONDecodeError: Expecting value: line 1
+column 1` in `explore._store_seeds` (explore.py:360), reading
+`<store>/runs/index.json`, `tx/tx_<scenario>.json` or `tx/index.json`. Cause:
+run_precompute.sh submitted explore with no dependency, alongside slurm_tx.sh
+and slurm_runs.sh, which rewrite exactly those files with a plain
+`open(path, "w")` (export_transmissions.py, export_clade_explorer.py); explore
+read them truncated. On a fresh run the files do not exist until tx and runs
+end, so explore mostly lists 04_Output instead; the same race was open there,
+with a shorter window. Also: 9 of 64
+fig2_warm shards ended OUT_OF_MEMORY at 8G.
+
+- run_precompute.sh: tx and runs are submitted first and explore gets
+  `--dependency=afterany:<tx>:<runs>`; explore_panel stays afterany on explore.
+  warm is afterany on the grid, tx, runs and explore_panel (runs is new: panels
+  read runs/), pack on warm, tx, runs and fig1_model (or, with
+  `--warm-shards 0`, on everything). The printed job lines keep the form
+  scripts/launchers/stage2_check.sh parses; --dry-run shows the dependency.
+- prep/atomic_json.py: `dump_atomic(obj, path, **json_kw)` writes a temp file
+  beside `path` (`<path>.<host>.<pid>.tmp`) and `os.replace`s it, removing the
+  temp file and re-raising on failure. export_transmissions.py (tx_<scenario>.json,
+  index.json) and export_clade_explorer.py (every runs/<scenario>__<seed>.json,
+  index.json) write only through it. compute.py's clades_<scenario>.json and
+  index.json are still plain writes: compute.py is in the build hash, and
+  nothing reads a build while its array task writes it.
+- slurm_warm.sh: --mem=16G (was 8G).
+- Output unchanged: on impact_long_shedders #2, 1 seed per scenario, both
+  exporters before and after this change wrote byte-identical tx/ and runs/.
+  export_transmissions.py's digest moved 7c53170704c8 -> 4ebaa9a16b19 (the
+  write calls and imports), so `codehash.ALIASES["tx"]` maps it back to
+  7c53170704c8 on that proof: existing tx/ stays current and the p1h/p2 memo
+  keys do not move. No re-precompute for this change.
+- figures_data_processing/test_precompute_order.py: run_precompute.sh
+  --dry-run (only its python checks stubbed) has explore afterany on tx and
+  runs, warm and pack on what they read, job ids alone before "(" on the job
+  lines; a failed `dump_atomic` keeps the old target and leaves no temp file,
+  where `open(..., "w")` leaves a partial one; `explore._store_seeds` reading
+  while another process rewrites the three files: 0 errors in 114 reads through
+  `dump_atomic`, 321 in 351 through `open(..., "w")`. 19/19.
+  test_codehash_notes.py expects the one tx alias and sets its test aliases on
+  the raw digests. 25/25.
+- scripts/launchers/run_pipeline_and_grid.sh submits no explore, tx or runs job
+  itself: stage 2 is prepare.py --slurm, which runs run_precompute.sh, so a
+  fresh run (Test_R_switch) gets this ordering too.
+
 ## Version 2.6.50 — 2026-12-06 — pietro gerletti
 
 ### A memo that cannot be written fails the warm; explore time limits are options

@@ -19,7 +19,7 @@ This is the one read of the phylogeny.
 No windowed twins: with per-day counts the burn-in cut is a sum range, which
 makes it exact and lets a panel show any window.
 """
-import argparse, base64, json, os, sys
+import argparse, base64, os, sys
 from multiprocessing import Pool
 
 import numpy as np
@@ -34,6 +34,7 @@ import simplicity.output_manager as om
 import burnin as pre
 from simplicity.phenotype.distance import hamming_iw
 from _scenarios import EXP_NAME, resolve_scenarios, one_sod, scenario_meta, setup_dir, consensus_of, es
+from atomic_json import dump_atomic
 
 SCEN_ORDER = ["control", "SOT", "HIV_low", "HIV_high", "edge_case"]
 CELLS = ["ll", "ls", "sl", "ss"]          # transmitter -> recipient, l=long s=standard
@@ -205,15 +206,14 @@ def main():
         print(f"[tx] onset_meta unavailable, meta gets no onset: {exc}")
     for sc in per_scen:
         per_scen[sc].sort(key=lambda r: r["seed"])
-        with open(os.path.join(a.out, f"tx_{sc}.json"), "w") as fh:
-            json.dump({"scenario": sc, "cells": CELLS, "runs": per_scen[sc]}, fh)
+        dump_atomic({"scenario": sc, "cells": CELLS, "runs": per_scen[sc]},
+                    os.path.join(a.out, f"tx_{sc}.json"))
 
     idx = {"scenarios": [s for s in SCEN_ORDER if s in per_scen], "cells": CELLS,
            "code": code_hash(),
            "counts": {s: len(v) for s, v in per_scen.items()}, "meta": meta,
            "failed": [{"scenario": s, "seed": d, "why": w} for s, d, w in failed]}
-    with open(os.path.join(a.out, "index.json"), "w") as fh:
-        json.dump(idx, fh, indent=1)
+    dump_atomic(idx, os.path.join(a.out, "index.json"), indent=1)
 
     print(f"\n[tx] wrote {sum(len(v) for v in per_scen.values())} simulations to {a.out}")
     for s in idx["scenarios"]:

@@ -12,7 +12,7 @@
 # slurm_tx.sh -- the transmission table panel 2 reads, written into the
 # experiment's store as tx/ (figures_data_processing/export_transmissions.py). It reads only the
 # run output, not the grid, so run_precompute.sh starts it alongside the grid;
-# the warm array and the pack job wait for it, and the archive carries tx/.
+# explore, the warm array and the pack job wait for it, and the archive carries tx/.
 #
 #     STAMP=2 sbatch figures_data_processing/slurm_tx.sh
 # ============================================================================
