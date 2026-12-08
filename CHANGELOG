@@ -5,6 +5,20 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.52 — 2026-12-08 — pietro gerletti
+
+### BACKLOG: N3000 and BIG re-precomputed and repacked
+
+BACKLOG.md only (committed in 78dfdca without a version; this entry and the
+bump belong to it). On Curta, v2.6.51: #20261204-2136 (N3000) and
+#20261204-2137 (BIG) have 168/168 clade builds at d40a75078a63, and their
+explore, panel and warm jobs all completed (86/86). Both were repacked with
+`scripts/repack_run.sh --delete-data`: export summary PASS, run exports of
+4.7G and 9.0G from about 68G and 110G of Data/. The runs/ refresh item and
+the re-precompute item are closed.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.51 — 2026-12-08 — pietro gerletti
 
 ### explore waits for tx and runs; the exporters write atomically

@@ -11,7 +11,7 @@ it invalidates output produced before it.
 
 ## Blockers (before next production rerun)
 
-- [ ] **runs/ of #20261204-2136 (N3000) and BIG predate `sib_rank` and
+- [x] (2026-12-08: runs/ re-exported by the v2.6.51 re-precompute, then repacked) **runs/ of #20261204-2136 (N3000) and BIG predate `sib_rank` and
   `total_tx` (v2.6.42).** Without them the studio's clade names can swap
   same-day siblings against the clade build, and the m_T floor's total is
   sum(hosts), not the build's. Before scripts/repack_run.sh, while Data/
@@ -21,11 +21,11 @@ it invalidates output produced before it.
   where the patient files are: `python -I figures_data_processing/fig1.py build
   --stamp S --store Data/figures/<name>_<stamp>` (or open Figure 1 in the
   studio). No recalibration required.
-- [ ] **Re-precompute every clade build: one definition of defining mutations
+- [x] (2026-12-08: N3000 and BIG, 168/168 builds each, explore/panel/warm COMPLETED, repacked with --delete-data, export PASS) **Re-precompute every clade build: one definition of defining mutations
   (v2.6.44).** clustering.py changed, so compute.code_hash orphans every build.
   Rerun figures_data_processing/run_precompute.sh on the HPC for N3000 and BIG
   (Test_R_switch does it itself). No recalibration required.
-  - [ ] The first attempt (2026-12-08) lost every explore task to the tx/runs
+  - [x] The first attempt (2026-12-08) lost every explore task to the tx/runs
     race and 9 of 64 warm shards to OUT_OF_MEMORY (both fixed in v2.6.51). Pull
     v2.6.51 on the HPC and rerun run_precompute.sh for those runs; finished
     builds are skipped.
