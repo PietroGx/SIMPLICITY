@@ -5,6 +5,54 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.53 — 2026-12-08 — pietro gerletti
+
+### warm_explore warms run_clades and the default outbreaks
+
+Two answers the studio's pages ask for were warmed nowhere, so each was
+computed on first request: `/api/run_clades` for every run at the operating
+point (the Clustering tab) and `/api/outbreaks` at the detection pages'
+default query, with no scenario (S9), per scenario (overview) and per run
+(detection tabs). Computing on first request with saved memos stays as the
+local fallback; this moves the work onto the HPC warm.
+
+- warm_explore.py: each per-run job at the operating point (`--k`, `--mt`;
+  with `--pairs all` the grid pair equal to it) also calls
+  `clades.run_clades` for that run, its seed index looked up in runs/index.json
+  (`run_clades_query`; a run runs/ does not hold is skipped). It runs in the
+  sharded array of slurm_explore.sh. One memo serves series=0 and the full answer.
+- warm_explore.py: in the panel phase, right after the default explore_panel
+  (FIG5_Q at the operating point), `outbreaks.outbreaks` for every query of
+  `outbreak_queries`: no scenario, each scenario in SCEN_ORDER, each run of
+  that panel's answer (seed index < --seeds). 1 + 5 + 250 = 256 answers.
+  Memo writes that fail are counted by `_unsaved` as before, so the job still
+  exits 1 on any unsaved memo. A job tuple without the 8th field (warm
+  run_clades) still works.
+- Memo keys: none moved. outbreaks.own_hash 2adbf5a01de7, clades.own_hash
+  0174c1acd211, compute.code_hash d40a75078a63, at the merge base and after this
+  change; no file that feeds a key or a build hash was edited. Output: memos
+  only, no change to any answer's shape.
+- Key equality: `outbreaks._key_parts(outbreaks.read_rules(q))` is equal for the
+  warm's 256 queries and the page's (k=7, mt=0.01, burnin=1, mf=0, ... brkF=0.05,
+  brkH=60, sdPick=first, seeds not sent). run_clades' memo parts are equal for
+  the warm's request and the page's, with and without series=0. Against
+  #20261204-2136's store (read only): the warm's run_clades keys name 250/250
+  memo files already there; none of the 256 outbreaks files exists yet (the one
+  outbreaks memo there is gate=trunc, dip=any, not the pages' defaults).
+- Cost, measured locally on #20261204-2136 (N3000) with memos written to a
+  scratch store: run_clades 0.06 s a run cold (max 0.19 s over 20 runs), so
+  about 15 s per 250 runs across the array; the 256 outbreaks answers 14 s in
+  the panel task, 10 MB of memos, 178 MB peak RSS. BIG's panel is larger;
+  not measured.
+- figures_data_processing/test_warm_answers.py (new): the key equality above,
+  `_one` warms run_clades only at the operating point and fails a run whose
+  memo is not saved, and `main` with every compute function stubbed: 15 runs
+  pooled, 15 run_clades, 21 outbreaks requests keyed as the page's right after
+  the default panel, exit 1 when 5 outbreaks memos are not saved. 16/16.
+  test_clades.py allows the new test file.
+- README.md (figures_data_processing): the explore row and the warm paragraph
+  name the two answers.
+
 ## Version 2.6.52 — 2026-12-08 — pietro gerletti
 
 ### BACKLOG: N3000 and BIG re-precomputed and repacked

@@ -91,7 +91,10 @@ anchors and long-born definer counts in `cache/_explore/` -- by
 cluster by `slurm_explore.sh`, which `run_precompute.sh` submits after tx and
 runs (it reads their index files), also when the launcher calls it for a
 stamped experiment. After that a new
-rule set costs one detection pass over every run, cached on disk per rule set.
+rule set costs one detection pass over every run, cached on disk per rule set. At the
+operating point the warm also stores each run's `/api/run_clades` answer and,
+after the default Figure 5 panel, its `/api/outbreaks` answers as the pages ask
+at their defaults (every scenario, each one, each run).
 
 ## Rebuilding
 
@@ -142,7 +145,7 @@ packs both unless `--no-compress`; see "The run export" below.
 | tx | `export_transmissions.py` | `slurm_tx.sh` (30 min, 8G, 4 cpu) | -- |
 | runs | `export_clade_explorer.py` | `slurm_runs.sh` (1 h, 16G, 4 cpu) | -- |
 | fig1_model | `fig1_model.py export` | `slurm_fig1_model.sh` (1 h, 8G, 1 cpu) | -- |
-| explore | `warm_explore.py` at the operating point, its Figure 5 panel and S3's levels | `slurm_explore.sh` at every (k, m_T) of the grid (4 h, 16G, 4 cpu), then one task for the Figure 5 panels at each pair and at S4's levels (6 h) | tx, runs |
+| explore | `warm_explore.py` at the operating point (with each run's `run_clades`), its Figure 5 panel and S3's levels, and the default panel's `outbreaks` per scenario and per run | `slurm_explore.sh` at every (k, m_T) of the grid (4 h, 16G, 4 cpu), then one task for the Figure 5 panels at each pair and at S4's levels (6 h) | tx, runs |
 | grid | `compute.py` at the operating point; `--all-builds`: `sweep.py` | `slurm_precompute.sh`, one (k, m_T) group of 8 builds a task, 21 tasks (3 h, 16G, 4 cpu) | -- |
 | warm | `warm_panels.py` | `slurm_warm.sh`, 32 shards by a hash of each job (1 h, 16G, 4 cpu) | grid, tx, runs, explore |
 | pack | `pack_cache.sh --here` (`--partial` unless `--all-builds`) | `pack_cache.sh` (3 h, 16G, 8 cpu) | everything, afterany |

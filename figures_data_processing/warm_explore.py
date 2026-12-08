@@ -10,7 +10,9 @@ Per run this fills two disk caches, both keyed on the code that writes them:
     meta    both hidden-time anchors and each clade's long-born definer count
             (explore.run_meta, <store>/cache/_explore/)
 
-about 4 s a run cold, 2 of them each. Then the Figure 5 panel at Figure 5's
+about 4 s a run cold, 2 of them each. At the operating point each run's
+clades (clades.run_clades, the Clustering tab's /api/run_clades) are warmed
+too. Then the Figure 5 panel at Figure 5's
 own rules is warmed, so the tab opens on a cached answer. Detection itself is
 not precomputed: it costs milliseconds and its rules are what you explore.
 
@@ -25,6 +27,8 @@ every saved set (detection_presets.json): at each pair, and at the set's own
 (k, m_T) once per server-side level of S3 (sa_levels.json: smoothing window,
 prominence, ceiling f); S3's other rules are applied in the browser. Each panel's
 outbreak grid (outbreaks.outbreak_grid: every F x H x pick) is warmed with it.
+After the default panel, its outbreaks (outbreaks.outbreaks) as the detection
+pages ask at their defaults: every scenario, each one, each run.
 
 --shard I/N takes every N-th job from I; figures_data_processing/slurm_explore.sh runs the
 shards as an array, then one --panel-only task for the panels, and
@@ -50,6 +54,7 @@ import sweep                                                      # noqa: E402
 import explore                                                    # noqa: E402
 import procpool                                                   # noqa: E402
 import outbreaks                                                  # noqa: E402
+import clades                                                     # noqa: E402
 
 FIG5_Q = dict(  # the detection tabs' defaults, which Figure 5 measures with
     k=None, mt=None, win="15", prom="0.1", lo="0.1", burnin="1",
@@ -130,13 +135,36 @@ def _unsaved(n0):
     return f"{len(new)} memo write(s) failed: {new[0]}" if new else None
 
 
+def run_clades_query(store, scen, seed, k, mt):
+    """The /api/run_clades request for run `seed` (a name) at (k, mt): its
+    index in /api/runs order. None when runs/ does not hold it."""
+    try:
+        names = [r["seed"] for r in panels.run_index(store)["scenarios"].get(scen) or []]
+    except FileNotFoundError:
+        return None
+    return dict(scenario=scen, seed=str(names.index(seed)), k=str(k), mt=str(mt)) if seed in names else None
+
+
+def outbreak_queries(base, scenarios, seeds):
+    """The /api/outbreaks requests the detection pages make at the rules of
+    `base`: every scenario (S9), each one (overview), each run (detection
+    tabs). `scenarios`: explore_panel's answer for `base`."""
+    sc = [s for s in panels.SCEN_ORDER if s in scenarios]
+    q = dict(base, seeds=str(seeds))
+    return [q] + [dict(q, scenario=s) for s in sc] + \
+        [dict(q, scenario=s, seed=str(i)) for s in sc for i in range(min(len(scenarios[s].get("runs", [])), seeds))]
+
+
 def _one(job):
-    store, stamp, name, scen, seed, k, mt = job
+    store, stamp, name, scen, seed, k, mt, *op = job
     panels.EXP_NUM, panels.EXP_NAME = stamp, name
     t0, n0 = time.time(), len(panels.WRITE_FAILS)
     try:
         explore.pool(store, scen, seed, k, mt)
         explore._POOL.clear(), explore._META.clear()      # the memos on disk are the product
+        q = run_clades_query(store, scen, seed, k, mt) if op and op[0] else None
+        if q:
+            clades.run_clades(store, q)
         return scen, seed, round(time.time() - t0, 1), _unsaved(n0)
     except Exception as exc:                                     # noqa: BLE001
         return scen, seed, round(time.time() - t0, 1), f"{type(exc).__name__}: {exc}"
@@ -170,7 +198,7 @@ def main():
 
     pairs = grid_pairs() if a.pairs == "all" else [(a.k, a.mt)]
     jobs = [] if a.panel_only and sn > 1 else [
-        (store, a.stamp, a.exp_name, sc, seed, k, mt)
+        (store, a.stamp, a.exp_name, sc, seed, k, mt, (k, mt) == (a.k, a.mt))
         for k, mt in pairs for sc in compute.SCEN_ORDER
         for seed in explore._seed_names(sc, store)[:a.seeds]][si::sn]
     print(f"[warm_explore] {a.exp_name} #{a.stamp}  {len(pairs)} (k, m_T) pair(s)  "
@@ -187,11 +215,18 @@ def main():
                   f"   elapsed {time.time() - t0:.0f} s", flush=True)
     if not a.no_panel and sn == 1 and not bad:
         qs = panels_to_warm(pairs, a.k, a.mt)
+        base = dict(FIG5_Q, k=str(a.k), mt=str(a.mt))
         for i, q in enumerate(qs, 1):
             t1, n0 = time.time(), len(panels.WRITE_FAILS)
             try:
-                explore.explore_panel(store, dict(q, seeds=str(a.seeds)))
+                ans = explore.explore_panel(store, dict(q, seeds=str(a.seeds)))
                 outbreaks.outbreak_grid(store, dict(q, seeds=str(a.seeds)))
+                if explore.read_params(q) == explore.read_params(base):
+                    oq, t2 = outbreak_queries(base, ans["scenarios"], a.seeds), time.time()
+                    for x in oq:
+                        outbreaks.outbreaks(store, x)
+                    print(f"[warm_explore] outbreaks at the default rules: {len(oq)} answers "
+                          f"in {time.time() - t2:.1f} s", flush=True)
                 err = _unsaved(n0)
                 if err:
                     bad.append(f"panel k={q['k']} m_T={q['mt']}: {err}")

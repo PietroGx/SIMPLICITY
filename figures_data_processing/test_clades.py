@@ -672,7 +672,9 @@ def keys(top):
                "figures_data_processing/prep/atomic_json.py", "figures_data_processing/prepare.py",
                "figures_data_processing/slurm_tx.sh", "figures_data_processing/slurm_runs.sh",
                "figures_data_processing/slurm_warm.sh", "figures_data_processing/test_codehash_notes.py",
-               "figures_data_processing/test_precompute_order.py"}
+               "figures_data_processing/test_precompute_order.py",
+               # v2.6.53: warm_explore warms run_clades and the default outbreaks (no key changes)
+               "figures_data_processing/test_warm_answers.py"}
     check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
     bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
     be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")

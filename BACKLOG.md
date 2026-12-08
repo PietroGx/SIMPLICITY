@@ -152,6 +152,14 @@ it invalidates output produced before it.
 
 ## To do
 
+- [ ] **Warm the v2.6.53 answers into stores warmed before it** (N3000
+  #20261204-2136, BIG #20261204-2137): until a v2.6.53 warm runs on a store,
+  its `run_clades` and default `outbreaks` answers are computed and saved on
+  first request. One `PANEL_ONLY=1 --array=0-0` task of
+  figures_data_processing/slurm_explore.sh does both (it reads every run back,
+  run_clades included, then the panels); it needs the store's runs/ and tx/,
+  no clade build.
+
 - [ ] **The launcher's console on the cluster** (v2.6.23): the first run under
   `scripts/launchers/run_pipeline_and_grid.sh F` is the first time the progress
   lines meet real Slurm output. Check that nothing between the milestones is
