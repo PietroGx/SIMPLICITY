@@ -18,9 +18,8 @@
 #     STAMP=2 sbatch figures_data_processing/slurm_explore.sh
 #     STAMP=2 sbatch --dependency=afterany:<id> --array=0-0 figures_data_processing/slurm_explore.sh
 #
-# run_precompute.sh submits both alongside the grid; for a stamped experiment,
-# whose grid is not built yet, scripts/launchers/run_pipeline_and_grid.sh does.
-# Needs only the run output, not a clade build.
+# run_precompute.sh submits both alongside the grid, after tx and runs: the
+# shards read tx/ and runs/index.json (explore._store_seeds). Needs no clade build.
 # ============================================================================
 set -eo pipefail
 

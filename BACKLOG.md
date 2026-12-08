@@ -25,6 +25,10 @@ it invalidates output produced before it.
   (v2.6.44).** clustering.py changed, so compute.code_hash orphans every build.
   Rerun figures_data_processing/run_precompute.sh on the HPC for N3000 and BIG
   (Test_R_switch does it itself). No recalibration required.
+  - [ ] The first attempt (2026-12-08) lost every explore task to the tx/runs
+    race and 9 of 64 warm shards to OUT_OF_MEMORY (both fixed in v2.6.51). Pull
+    v2.6.51 on the HPC and rerun run_precompute.sh for those runs; finished
+    builds are skipped.
   - [x] (done by the supervisor with the owner's approval, 2026-12-05) GLOSSARY.md "defining mutations" / "`n_defining`": now the root's
     mutations minus the parent root's, each at its last gain; `n_defining` is
     no longer "events", it equals the root's divergence from the parent root

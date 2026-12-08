@@ -666,7 +666,13 @@ def keys(top):
                # v2.6.50, merged from r-switch: loud memo writes, explore time limits (no key changes)
                "figures_data_processing/explore.py", "figures_data_processing/warm_explore.py",
                "figures_data_processing/warm_panels.py", "figures_data_processing/test_memo_unsaved.py",
-               "figures_data_processing/run_precompute.sh", "figures_data_processing/slurm_explore.sh"}
+               "figures_data_processing/run_precompute.sh", "figures_data_processing/slurm_explore.sh",
+               # v2.6.51, merged from r-switch: explore after tx and runs, atomic exporter writes (tx alias, no key changes)
+               "figures_data_processing/codehash.py", "figures_data_processing/export_transmissions.py",
+               "figures_data_processing/prep/atomic_json.py", "figures_data_processing/prepare.py",
+               "figures_data_processing/slurm_tx.sh", "figures_data_processing/slurm_runs.sh",
+               "figures_data_processing/slurm_warm.sh", "figures_data_processing/test_codehash_notes.py",
+               "figures_data_processing/test_precompute_order.py"}
     check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
     bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
     be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")

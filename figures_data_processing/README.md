@@ -88,8 +88,9 @@ The only slow step is clustering, which depends on k and m_T alone. Per run it
 is cached on disk -- the daily record in `cache/_panels/`, the hidden-time
 anchors and long-born definer counts in `cache/_explore/` -- by
 `warm_explore.py` (about 6 min for 250 runs on 3 local cores), and on the
-cluster by `slurm_explore.sh`, which `run_precompute.sh` submits with the grid
-and the launcher submits on its own for a stamped experiment. After that a new
+cluster by `slurm_explore.sh`, which `run_precompute.sh` submits after tx and
+runs (it reads their index files), also when the launcher calls it for a
+stamped experiment. After that a new
 rule set costs one detection pass over every run, cached on disk per rule set.
 
 ## Rebuilding
@@ -141,9 +142,9 @@ packs both unless `--no-compress`; see "The run export" below.
 | tx | `export_transmissions.py` | `slurm_tx.sh` (30 min, 8G, 4 cpu) | -- |
 | runs | `export_clade_explorer.py` | `slurm_runs.sh` (1 h, 16G, 4 cpu) | -- |
 | fig1_model | `fig1_model.py export` | `slurm_fig1_model.sh` (1 h, 8G, 1 cpu) | -- |
-| explore | `warm_explore.py` at the operating point, its Figure 5 panel and S3's levels | `slurm_explore.sh` at every (k, m_T) of the grid (2 h, 16G, 4 cpu), then one task for the Figure 5 panels at each pair and at S4's levels (6 h) | -- |
+| explore | `warm_explore.py` at the operating point, its Figure 5 panel and S3's levels | `slurm_explore.sh` at every (k, m_T) of the grid (4 h, 16G, 4 cpu), then one task for the Figure 5 panels at each pair and at S4's levels (6 h) | tx, runs |
 | grid | `compute.py` at the operating point; `--all-builds`: `sweep.py` | `slurm_precompute.sh`, one (k, m_T) group of 8 builds a task, 21 tasks (3 h, 16G, 4 cpu) | -- |
-| warm | `warm_panels.py` | `slurm_warm.sh`, 32 shards by a hash of each job (1 h, 8G, 4 cpu) | grid, tx, explore |
+| warm | `warm_panels.py` | `slurm_warm.sh`, 32 shards by a hash of each job (1 h, 16G, 4 cpu) | grid, tx, runs, explore |
 | pack | `pack_cache.sh --here` (`--partial` unless `--all-builds`) | `pack_cache.sh` (3 h, 16G, 8 cpu) | everything, afterany |
 
 `--slurm` is `run_precompute.sh` with `--no-pack` unless `--pack`; calling it

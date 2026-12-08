@@ -39,7 +39,6 @@ stacked area plot, nothing numerical.
 """
 import os
 import sys
-import json
 import base64
 import argparse
 from multiprocessing import Pool
@@ -55,6 +54,7 @@ import simplicity.output_manager as om
 import simplicity.clustering as cl
 import burnin as pre
 from _scenarios import EXP_NAME, resolve_scenarios, one_sod, scenario_meta
+from atomic_json import dump_atomic
 
 SCEN_ORDER = ["control", "SOT", "HIV_low", "HIV_high", "edge_case"]
 THRESHOLDS = [0, 3, 5, 7, 10, 15, 20]
@@ -209,8 +209,7 @@ def _export_seed(job):
         "order_ok": bad == 0,
     }
     path = os.path.join(outdir, f"{tag}.json")
-    with open(path, "w") as f:
-        json.dump(obj, f, separators=(",", ":"))
+    dump_atomic(obj, path, separators=(",", ":"))
     return tag, os.path.getsize(path), None, dict(
         phi=None if phi is None else round(phi, 2), end=round(end, 2))
 
@@ -248,14 +247,13 @@ if __name__ == "__main__":
                 print(f"[export]   {i}/{len(jobs)}  {total/1e6:.1f} MB", flush=True)
 
     meta = scenario_meta(a.exp_name, a.stamp)
-    with open(os.path.join(a.out, "index.json"), "w") as f:
-        json.dump({"exp_name": a.exp_name, "stamp": a.stamp,
-                   "thresholds": THRESHOLDS, "n_times": N_TIMES,
-                   "scenarios": {s: {"ratio": meta.get(s, {}).get("ratio", 0.0),
-                                     "duration": meta.get(s, {}).get("duration")}
-                                 for s in SCEN_ORDER if s in present},
-                   "seeds": sorted(index, key=lambda r: (r["scenario"], r["seed"]))},
-                  f, separators=(",", ":"))
+    dump_atomic({"exp_name": a.exp_name, "stamp": a.stamp,
+                 "thresholds": THRESHOLDS, "n_times": N_TIMES,
+                 "scenarios": {s: {"ratio": meta.get(s, {}).get("ratio", 0.0),
+                                   "duration": meta.get(s, {}).get("duration")}
+                               for s in SCEN_ORDER if s in present},
+                 "seeds": sorted(index, key=lambda r: (r["scenario"], r["seed"]))},
+                os.path.join(a.out, "index.json"), separators=(",", ":"))
     print(f"[export] total {total/1e6:.1f} MB in {len(index)} files")
     for t, e in failed[:10]:
         print(f"[export][warn] {t}: {e}")

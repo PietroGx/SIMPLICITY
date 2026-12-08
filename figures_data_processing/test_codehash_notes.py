@@ -75,19 +75,23 @@ def alias_cases():
     hashed = {os.path.realpath(p) for p in [compute.__file__, compute.cl.__file__, compute.cp.__file__,
                                             et.__file__] + fig1.SOURCES}
     check(os.path.realpath(ch.__file__) not in hashed, "codehash.py is in no hashed file list")
-    check(all(not v for v in ch.ALIASES.values()), f"tables start empty: {ch.ALIASES}")
+    check(ch.ALIASES == {"build": {}, "tx": {"4ebaa9a16b19": "7c53170704c8"}},
+          f"only the recorded entries (tx: v2.6.51 atomic writes): {ch.ALIASES}")
     build, tx = compute.code_hash(), et.code_hash()
     check(tx == panels.tx_code_hash(), f"exporter and panels agree on the tx stamp ({tx})")
+    raw_b = ch.files_hash([os.path.abspath(compute.__file__), compute.cl.__file__, compute.cp.__file__])
+    raw_t = ch.files_hash([os.path.abspath(et.__file__)])
+    check(tx == ch.ALIASES["tx"].get(raw_t, raw_t), f"tx stamp is the published value of {raw_t}")
     saved = {k: dict(v) for k, v in ch.ALIASES.items()}
     try:
-        ch.ALIASES["build"][build] = "test_build_0"
-        ch.ALIASES["tx"][tx] = "test_tx_0"
+        ch.ALIASES["build"][raw_b] = "test_build_0"
+        ch.ALIASES["tx"][raw_t] = "test_tx_0"
         check(compute.code_hash() == "test_build_0", f"build {build} -> its alias")
         check(compute.params_key(compute.DEFAULTS).endswith("__test_build_0"), "a build directory carries the alias")
         check(et.code_hash() == "test_tx_0" and panels.tx_code_hash() == "test_tx_0", f"tx {tx} -> its alias")
         ch.ALIASES["build"] = {"000000000000": "test_build_1"}
         ch.ALIASES["tx"] = {"000000000000": "test_tx_1"}
-        check(compute.code_hash() == build and et.code_hash() == tx, "absent from the table: passes through")
+        check(compute.code_hash() == raw_b and et.code_hash() == raw_t, "absent from the table: passes through")
     finally:
         ch.ALIASES.clear()
         ch.ALIASES.update(saved)

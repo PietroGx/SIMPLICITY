@@ -48,7 +48,7 @@ def _strip_docstrings(tree):
 # (export_transmissions.code_hash, panels.tx_code_hash). Add an entry only for
 # a change shown byte-identical on a fixture, the proof recorded in CHANGELOG.
 # No hash reads this file, so an entry moves nothing else.
-ALIASES = {"build": {}, "tx": {}}
+ALIASES = {"build": {}, "tx": {"4ebaa9a16b19": "7c53170704c8"}}   # v2.6.51 atomic writes
 
 
 def published(kind, h):

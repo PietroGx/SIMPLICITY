@@ -3,7 +3,7 @@
 # run_precompute.sh -- one command for the whole clade-build grid: check, ask,
 # submit, pack.
 #
-# Runs on the LOGIN node. It submits six jobs and returns:
+# Runs on the LOGIN node. It submits eight jobs and returns:
 #
 #   1. the array, one task per (k, m_T) group of builds: each run is clustered
 #      once and the group's 8 builds written from it (figures_data_processing/slurm_precompute.sh)
@@ -14,8 +14,11 @@
 #      (figures_data_processing/slurm_fig1_model.sh). Figure 1 itself (fig1/) is not built
 #      here: it reads patient data that is not on the cluster, and the studio
 #      builds it locally from fig1_model/ when its tab is opened
+#   2d. explore (slurm_explore.sh, ten tasks), afterany on 2 and 2b: it reads
+#      tx/ and runs/index.json, which those two rewrite; then explore_panel,
+#      afterany on it
 #   3. the warm array, WARM_SHARDS tasks (default 32, --warm-shards N) that
-#      memoise every panel answer, afterany on 1 and 2
+#      memoise every panel answer, afterany on 1, 2, 2b and explore_panel
 #      (figures_data_processing/slurm_warm.sh)
 #   4. a pack job, afterany on 3, 2b and 2c (--no-pack: none), which archives the experiment into
 #      Data_Export/<name>_#<stamp>/figures/, the run export's figures folder
@@ -473,29 +476,30 @@ done
 
 TXJ=$(sub tx figures_data_processing/slurm_tx.sh)
 echo "  tx         $TXJ   (transmission table, alongside the grid)"
-JOBS+=("$TXJ")
+RUNSJ=$(sub runs figures_data_processing/slurm_runs.sh)
+echo "  runs       $RUNSJ   (per-seed export for Figure 2 and the Clustering tab, alongside the grid)"
 # the Sweep tab's and Figure 5's live detection: daily records and anchors
 # per run at every (k, m_T) of the grid (S2), then the Figure 5 panels at each
-# pair and at S3's levels; needs only the run output (warm_explore.py)
-EXJ=$(sub explore --time="$EXPLORE_TIME" --export=ALL,PAIRS=all figures_data_processing/slurm_explore.sh)
+# pair and at S3's levels (warm_explore.py). After tx and runs: it reads their
+# index files, which they rewrite (v2.6.51)
+EXJ=$(sub explore --dependency="afterany:$TXJ:$RUNSJ" --time="$EXPLORE_TIME" \
+      --export=ALL,PAIRS=all figures_data_processing/slurm_explore.sh)
 EXPJ=$(sub explore_panel --dependency="afterany:$EXJ" --array=0-0 --time="$PANEL_TIME" \
        --export=ALL,PAIRS=all,PANEL_ONLY=1 figures_data_processing/slurm_explore.sh)
-echo "  explore    $EXJ / $EXPJ   (detection inputs at every (k, m_T), $EXPLORE_TIME a task; then the Figure 5 panels, $PANEL_TIME)"
-JOBS+=("$EXPJ")
-RUNSJ=$(sub runs figures_data_processing/slurm_runs.sh)
-echo "  runs       $RUNSJ   (per-seed export for Figure 2 and the Clustering tab)"
+echo "  explore    $EXJ / $EXPJ   (afterany on tx and runs: detection inputs at every (k, m_T), $EXPLORE_TIME a task; then the Figure 5 panels, $PANEL_TIME)"
+JOBS+=("$TXJ" "$RUNSJ" "$EXPJ")
 DEP="afterany:$(IFS=:; echo "${JOBS[*]}")"
 WARMJ=""
 if [ "$WARM_SHARDS" -gt 0 ]; then
     WARMJ=$(sub warm --dependency="$DEP" --array="0-$(( WARM_SHARDS - 1 ))" \
             figures_data_processing/slurm_warm.sh)
-    echo "  warm       $WARMJ   ($WARM_SHARDS shards, afterany on the grid and tx)"
-    DEP="afterany:$WARMJ:$TXJ"
+    echo "  warm       $WARMJ   ($WARM_SHARDS shards, afterany on the grid, tx, runs and explore)"
+    DEP="afterany:$WARMJ:$TXJ:$RUNSJ"
     JOBS+=("$WARMJ")
 fi
 F1J=$(sub fig1_model figures_data_processing/slurm_fig1_model.sh)
 echo "  fig1_model $F1J   (Figure 1's model frames, alongside the grid)"
-DEP="$DEP:$RUNSJ:$F1J"; JOBS+=("$RUNSJ" "$F1J")
+DEP="$DEP:$F1J"; JOBS+=("$F1J")
 PACKJ=""
 if [ "$PACK" -eq 1 ]; then
     PACKJ=$(sub pack --dependency="$DEP" figures_data_processing/pack_cache.sh)
