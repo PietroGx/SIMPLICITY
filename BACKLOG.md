@@ -11,6 +11,23 @@ it invalidates output produced before it.
 
 ## Blockers (before next production rerun)
 
+- [ ] **UNCONFIRMED: cal_2's global clock is mostly not NSR x t (Test_R_switch
+  #20261208-1819).** Mean OSR 0.000597 at NSR 4.8e-6 (about 125x NSR), power
+  exponent 0.40, target 0.0013 crossed at NSR 1.22e-4, where NSR alone would
+  give about a tenth of it. Diagnostic: tests/global_clock_floor.py (Curta:
+  tests/global_clock_floor.sh, CHANGELOG 2.7.1). The smoke run (300 people,
+  365 d) shows OSR 0 at NSR 0, mutation events equal to NSR x L x slot-years,
+  and OSR about NSR when fitness is held constant: the hypothesis is
+  between-host selection in `fitness_from_distance`
+  (simplicity/phenotype/update.py:37), not a sampling artefact. If the full
+  run confirms it, the owner decides whether that selection strength is
+  intended. Either way `NSR` (fitted on a selected global clock) and
+  `NSR_long` (fitted on the intra-host clock, where slots are not selected)
+  are not the same kind of rate, so their ratio is not a mutation-rate ratio.
+  Recalibration required only if the model changes.
+  - [ ] Run tests/global_clock_floor.sh on Curta; read
+    Data/test_global_clock_floor_report_1/test_global_clock_floor_summary.csv.
+
 - [x] (2026-12-08: runs/ re-exported by the v2.6.51 re-precompute, then repacked) **runs/ of #20261204-2136 (N3000) and BIG predate `sib_rank` and
   `total_tx` (v2.6.42).** Without them the studio's clade names can swap
   same-day siblings against the clade build, and the m_T floor's total is
