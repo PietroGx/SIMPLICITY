@@ -323,7 +323,8 @@ NOTES = dict(
 UNSEEN_NOTE = ("set only for a record with in_daily (exported from v2.6.54): a clade none of whose "
                "lineages has a row in lineage_frequency is dropped, as the clade build "
                "(compute.run_context `seen`) drops it; n_unseen_dropped counts them. Its lineages "
-               "carry lineage_clade -1; names are the clustering's, computed before the drop; a "
+               "carry lineage_clade -1 and n_unseen_lineages counts them (n_no_clade counts only those "
+               "under a second root, so every -1 is n_no_clade + n_unseen_lineages); names are the clustering's, computed before the drop; a "
                "clade whose parent clade is dropped keeps is_root false and gets parent -1, as the "
                "build keeps it non-founding")
 
@@ -345,6 +346,7 @@ def answer(obj, k, mt):
     drop = unseen(D, base, roots)
     F = clade_series(D, base, roots)
     if drop is not None:
+        n_unseen_lin = int(np.isin(base, roots[drop]).sum())
         keep = ~drop
         names, ties, zero, F = [x for x, y in zip(names, keep) if y], [x for x, y in zip(ties, keep) if y], zero[keep], F[keep]
         roots = roots[keep]
@@ -375,7 +377,7 @@ def answer(obj, k, mt):
                             same_days_as_run=bool(np.array_equal(times, _dec(obj["times"], "<u2"))),
                             f=b64(F, "<f4")))
     if drop is not None:
-        a["n_unseen_dropped"] = int(drop.sum())
+        a["n_unseen_dropped"], a["n_unseen_lineages"] = int(drop.sum()), n_unseen_lin
         a["notes"]["unseen"] = UNSEEN_NOTE
     return a
 
@@ -386,13 +388,14 @@ def counts_of(obj, k, mt):
     base, roots, _p, _s, _t, _m, n_base = designate(D, k, mt)
     drop = unseen(D, base, roots)
     if drop is not None:
+        n_unseen_lin = int(np.isin(base, roots[drop]).sum())
         roots = roots[~drop]
     s, spct = singletons(np.bincount(base[base >= 0], minlength=D["n"])[roots])
     row = dict(seed_index=obj.get("seed_index"), seed=obj.get("seed"), n_lineages=D["n"],
                n_base=n_base, n_clades=len(roots), singletons=s, singleton_pct=spct,
                n_never_sampled=int(never_sampled(D, base, roots).sum()))
     if drop is not None:
-        row["n_unseen_dropped"] = int(drop.sum())
+        row["n_unseen_dropped"], row["n_unseen_lineages"] = int(drop.sum()), n_unseen_lin
     return row
 
 

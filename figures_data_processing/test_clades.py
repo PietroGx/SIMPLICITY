@@ -420,7 +420,7 @@ def daily(top):
     os.makedirs(rd)
     KM = [(3, 0.0), (5, 0.0), (3, 0.02), (5, 0.05), (3, 0.1)]   # k among the exporter's THRESHOLDS
     rng, recs, index = random.Random(5), [], []
-    eq_ctx = eq_old = sup = drops = n_rec = 0
+    eq_ctx = eq_old = sup = drops = n_rec = neg = 0
     try:
         for t in range(30):
             sim.update(daily_sim(rng))
@@ -446,6 +446,8 @@ def daily(top):
                 sup += gone <= {c["name"] for c in b["clades"] if c["never_sampled"]} \
                     and len(gone) == a["n_unseen_dropped"] == clades.counts_of(o, k, mt)["n_unseen_dropped"]
                 drops += a["n_unseen_dropped"]
+                neg += int((dec(a["lineage_clade"], "<i4") < 0).sum()) == a["n_no_clade"] + a["n_unseen_lineages"] \
+                    and a["n_unseen_lineages"] == clades.counts_of(o, k, mt)["n_unseen_lineages"]
                 per[(k, mt)] = compute._one(("SOT", seed, dict(compute.DEFAULTS, k=k, mt=mt, window="post"),
                                              [(15.0, 0.1)]))[2][(15.0, 0.1)]
             recs.append(per)
@@ -456,6 +458,7 @@ def daily(top):
               f"{drops} unseen clades dropped over the cases")
         check(drops > 0, "the made-up simulations do hold unseen clades, so the test can fail")
         check(eq_old == n, f"without in_daily: answer and counts byte-identical to {STATE_COMMIT}'s ({eq_old}/{n})")
+        check(neg == n, f"every lineage_clade -1 is n_no_clade + n_unseen_lineages, and counts_of agrees ({neg}/{n})")
         check(sup == n, f"the dropped clades are exactly n_unseen_dropped, in both answers, and each is flagged "
               f"never_sampled without the field ({sup}/{n})")
         json.dump(dict(thresholds=ece.THRESHOLDS, n_times=ece.N_TIMES, seeds=index),
@@ -496,10 +499,13 @@ def daily(top):
           "lineage 1 has no daily row: Clade_0.0 dropped; its child Clade_0.0.0 keeps its name, is_root false, "
           "parent -1; ids renumbered")
     check(dec(a["lineage_clade"], "<i4").tolist() == [0, -1, 1, 2, 1, 2] and a["n_no_clade"] == 0
-          and a["n_unseen_dropped"] == 1 and a["n_clades"] == 3 and np.array_equal(F, G[[0, 2, 3]]),
+          and a["n_unseen_dropped"] == 1 and a["n_unseen_lineages"] == 1 and a["n_clades"] == 3 and np.array_equal(F, G[[0, 2, 3]]),
           "the dropped clade's lineage gets lineage_clade -1 (n_no_clade still counts second roots only); "
           "series rows are the kept clades'")
-    check("unseen" in a["notes"] and "n_unseen_dropped" not in b and "unseen" not in b["notes"]
+    check(clades.counts_of(run, 5, 0.0)["n_unseen_lineages"] == 1
+          and "n_unseen_lineages" not in clades.counts_of({x: v for x, v in run.items() if x != "in_daily"}, 5, 0.0),
+          "clade_counts' row carries n_unseen_lineages with in_daily only")
+    check("unseen" in a["notes"] and "n_unseen_dropped" not in b and "n_unseen_lineages" not in b and "unseen" not in b["notes"]
           and set(b["notes"]) == set(clades.NOTES), "notes.unseen and n_unseen_dropped only with in_daily")
 
 
@@ -819,7 +825,9 @@ def keys(top):
                # v2.6.53: warm_explore warms run_clades and the default outbreaks (no key changes)
                "figures_data_processing/test_warm_answers.py",
                # v2.6.54: in_daily, run_clades drops unseen clades as the build does (run_clades/clade_counts re-key only)
-               "figures_data_processing/README.md"}
+               "figures_data_processing/README.md",
+               # v2.7.1: the global-clock diagnostic, standalone under tests/ (on no key)
+               "tests/global_clock_floor.py", "tests/global_clock_floor.sh"}
     check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
     bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
     be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")

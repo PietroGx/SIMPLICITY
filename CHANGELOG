@@ -5,6 +5,27 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.2 — 2026-12-09 — pietro gerletti
+
+### run_clades and clade_counts: n_unseen_lineages
+
+For the suite's page, which could show dropped clades but not how many
+lineages they leave without a clade.
+
+- figures_data_processing/clades.py: with in_daily (records exported from
+  v2.6.54), run_clades and clade_counts' rows (so scenario_clades' too) carry
+  `n_unseen_lineages`, the lineages of the clades dropped as unseen, beside
+  `n_unseen_dropped` (clades). `n_no_clade` is unchanged (lineages under a
+  second root), so every lineage_clade -1 is n_no_clade + n_unseen_lineages;
+  notes.unseen says so. Records without in_daily (every store today) answer
+  as before. run_clades and clade_counts re-key (own_hash); 2136, 2137 and
+  20261208-1819 re-warmed locally, as is 20261208-1819's default
+  outbreak_grid, which had never been computed.
+- figures_data_processing/test_clades.py: the -1 split checked on the 30
+  made-up runs (150/150 cases) and on the small case; the drift check
+  allows v2.7.1's tests/global_clock_floor.{py,sh}, which it had failed on
+  since v2.7.1. 6560 ok, 0 failed.
+
 ## Version 2.7.1 — 2026-12-09 — pietro gerletti
 
 ### tests/global_clock_floor.py: where cal_2's global clock comes from
