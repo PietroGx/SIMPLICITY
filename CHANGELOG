@@ -5,6 +5,66 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.1 — 2026-12-09 — pietro gerletti
+
+### tests/global_clock_floor.py: where cal_2's global clock comes from
+
+UNCONFIRMED at production scale. Test_R_switch #20261208-1819's cal_2 measured
+mean OSR 0.000597 at NSR 4.8e-6 (about 125x NSR) and a power fit with exponent
+0.40, crossing the 0.0013 target at NSR 1.22e-4. This adds a diagnostic for
+it; nothing outside tests/ changed.
+
+- tests/global_clock_floor.py (new): cal_2's own builder
+  (`build_cal2_settings`, Test_R_switch.json, consensus distribution) at NSR
+  0, 4.8e-6, 1.9e-5, 1.2e-4 and 1.2e-3, in two groups on the same seeds:
+  `test_global_clock_floor_pipeline` (cal_2 exactly) and
+  `test_global_clock_floor_neutral` (the same, with
+  `phenotype.update.fitness_from_distance` held at 1.0 in the simulation
+  process, so every host transmits with equal weight; a counterfactual).
+  Per seed it reads the OSR through `impact_long_shedders_cal_2._std_seed_osr_row`
+  and `nsr_range_finder.ungated_osr`, then the same points with an
+  intercept, one point per diagnosed host (slot-weighted, and over distinct
+  genomes), the slope before the R switch, mean distance against NSR x t,
+  and mutation events in phylogenetic_data against NSR x L x slot-years from
+  the copies histories. `--smoke`: 300 people, 365 d, 2 seeds, all in one
+  process. Full mode: experiment `test_global_clock_floor_#1`, 100 simulations.
+- tests/global_clock_floor.sh (new): the Curta wrapper. Its setup job builds
+  the experiment, submits one array task per simulation (4G, 6 h; cal_2's
+  max_runtime comes from the default 05:00:00 wall, as in the pipeline) and
+  the report after it. Output: Data/test_global_clock_floor_report_1/.
+
+### Measured (smoke only: 300 people, 365 d, 2 seeds; not the answer)
+
+    arm       NSR      OSR(cal_2 path)  OSR/NSR  events/expected  mean subs per row
+    pipeline  0        0                -        -                0
+    pipeline  4.8e-6   7.09e-4          148      1.19             1.60
+    pipeline  1.9e-5   9.00e-4          47       1.06             1.90
+    pipeline  1.2e-4   1.28e-3          10.7     1.11             2.88
+    pipeline  1.2e-3   3.38e-3          2.8      0.97             7.79
+    neutral   4.8e-6   5.94e-6          1.24     1.19             0.013
+    neutral   1.9e-5   5.16e-6          0.27     1.17             0.014
+    neutral   1.2e-4   1.46e-4          1.22     1.12             0.33
+    neutral   1.2e-3   1.33e-3          1.11     0.97             3.23
+
+Reading (a hypothesis until the full run): at NSR 0 the OSR is exactly 0, and
+mutation events match NSR x L x slot-years in both arms, so no substitution
+comes from anywhere but NSR. Holding fitness constant brings OSR to about NSR.
+At 4.8e-6 both arms made 6 mutation events in the whole run, yet 80% of the
+pipeline's sequenced rows carry a mutation (1.3% in the neutral arm): the few
+mutations that arise reach most hosts. The intercept, one point per host,
+slot weighting and the min_seq/min_len gate (no seed gated) none of them
+closes the gap: the intercept moves the slope by up to 27% (1.9e-5), the
+per-host forms by under 1%. The neutral arm at 1.9e-5 (0.27x) rests on about
+24 mutations in two seeds. Before the R switch the low-NSR slope is 0. That points at
+between-host selection in `fitness_from_distance`
+(simplicity/phenotype/update.py:37): fitness is infected_fraction x distance
+from the consensus + non_infected_fraction / active_lineages_n, so as the
+epidemic grows a host carrying any non-consensus genome outweighs one that
+carries none by orders of magnitude. The global clock is then set by how
+often a new variant sweeps, not by NSR x t, which is sublinear in NSR.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.53 — 2026-12-08 — pietro gerletti
 
 ### warm_explore warms run_clades and the default outbreaks
