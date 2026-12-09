@@ -1,0 +1,114 @@
+{
+  "schema": 2,
+  "description": "Fast burn-in: R 2.0 until 5000 cumulative infections, then 1.04; long shedders from the R switch in SOT, HIV_low, HIV_high and edge_case",
+  "population": {
+    "population_size": 10000,
+    "infected_individuals_at_start": 10,
+    "R": 2.0,
+    "IH_virus_emergence_rate": 0.1,
+    "final_time": 1095,
+    "R_after_switch": 1.04,
+    "R_switch_threshold": 5000
+  },
+  "scenarios": [
+    {
+      "name": "control",
+      "inf_duration_long": null,
+      "long_shedders_ratio": 0.0,
+      "R_long": null,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": false
+    },
+    {
+      "name": "SOT",
+      "inf_duration_long": 63.0,
+      "long_shedders_ratio": 0.01,
+      "R_long": 1.04,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": true
+    },
+    {
+      "name": "HIV_low",
+      "inf_duration_long": 109.0,
+      "long_shedders_ratio": 0.01,
+      "R_long": 1.04,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": true
+    },
+    {
+      "name": "HIV_high",
+      "inf_duration_long": 109.0,
+      "long_shedders_ratio": 0.12,
+      "R_long": 1.04,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": true
+    },
+    {
+      "name": "edge_case",
+      "inf_duration_long": 365.0,
+      "long_shedders_ratio": 0.001,
+      "R_long": 1.04,
+      "susceptibility_long": 1.0,
+      "long_shedder_onset": 0.0,
+      "R_long_after_switch": null,
+      "R_long_switch_threshold": null,
+      "long_shedder_onset_at_switch": true
+    }
+  ],
+  "cal_1": {
+    "R": 1.0,
+    "final_time": 365,
+    "min_cycles": 3,
+    "nsr_long": {
+      "min": 0.0002,
+      "max": 0.02,
+      "steps": 10
+    },
+    "infected_individuals_at_start": 100,
+    "nsr_long_groups": {}
+  },
+  "cal_2": {
+    "nsr_std": {
+      "min": 4.8e-05,
+      "max": 0.00048,
+      "steps": 10
+    }
+  },
+  "targets": {
+    "osr_std": 0.0013,
+    "osr_long": 0.00205
+  },
+  "seeds": {
+    "cal": 30,
+    "exp": 50
+  },
+  "consensus": "distribution",
+  "slurm": {
+    "mem": "8G",
+    "mem_cal2": "8G",
+    "time": null,
+    "qos": "standard",
+    "orchestrator_cpus": 4,
+    "orchestrator_mem": "8G",
+    "orchestrator_time": "6-00:00:00"
+  },
+  "auto_calibration": {
+    "enabled": true,
+    "max_loops": 3,
+    "steps": 6,
+    "seeds": 10,
+    "wide_orders": 2.0
+  }
+}

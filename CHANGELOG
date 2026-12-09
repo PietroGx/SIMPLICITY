@@ -5,6 +5,19 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.3 — 2026-12-09 — pietro gerletti
+
+### New settings file: impact_long_shedders_burn_in_N10000_T1095.json
+
+- scripts/experiments_settings/impact_long_shedders_burn_in_N10000_T1095.json:
+  N 10000, 1095 days, R 2.0 until 5000 cumulative infections
+  (R_switch_threshold), then R_after_switch 1.04, with long shedders from the
+  R switch in SOT, HIV_low, HIV_high and edge_case. slurm.mem and mem_cal2 8G
+  (BIG's simulations peaked at 2.13G with about a quarter of the infections
+  per simulation), orchestrator_time 6 days, auto_calibration.wide_orders 2.0.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.2 — 2026-12-09 — pietro gerletti
 
 ### run_clades and clade_counts: n_unseen_lineages
