@@ -5,6 +5,30 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.0 — 2026-12-09 — pietro gerletti
+
+### r-switch and studio-compute on main
+
+Minor version for the merge of both branches into main (main 1284d36 v2.6.18
+fast-forwarded to r-switch 5fbb554, then studio-compute 70bf5e9). No code
+change in this commit.
+
+- r-switch (v2.6.19-v2.6.52): R switch and long-shedder onset at the switch,
+  the HPC precompute and pack layout (Data_Export/<run>/), explore ordered
+  after tx and runs with atomic exporter writes. Passed end to end on Curta
+  as Test_R_switch #20261208-1819.
+- studio-compute (v2.6.36-v2.6.54): the studio page's science moved into
+  figures_data_processing/ (clades.py, outbreaks.py, panels.across_ci, the
+  v2.6.36 small items); warm_explore warms run_clades and the default
+  outbreaks; in_daily.
+- Check (b) on production builds #20261204-2136 and #20261204-2137: every
+  m_T > 0 case matches the clade builds (4500 of 4500 per store); the m_T = 0
+  differences are the never-sampled clades that v2.6.54 resolves for future
+  exports.
+- Build hash unchanged (d40a75078a63). No recalibration required.
+
+------------------------------------------------------------------------
+
 ## Version 2.6.54 — 2026-12-09 — pietro gerletti
 
 ### in_daily: run_clades drops the clades the clade build drops
