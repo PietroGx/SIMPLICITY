@@ -5,6 +5,18 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.5 — 2026-12-09 — pietro gerletti
+
+### impact_long_shedders_burn_in_N10000_T1095.json: orchestrator_mem 16G
+
+Run #20261209-1947's orchestrator job was OOM-killed at 8G while cal_1 read
+its 180 auto-calibration simulations' intra-host clock with 4 workers (the
+~1.6 GB per worker budget was measured at N 3000). slurm.orchestrator_mem
+8G -> 16G; the resume also passes --cal-workers 2 and --slurm-mem 12G (one
+edge_case cal_1 seed at NSR_long 0.02 ran out of 8G).
+
+------------------------------------------------------------------------
+
 ## Version 2.7.4 — 2026-12-09 — pietro gerletti
 
 ### code_version.json: settings_file and settings_sha256

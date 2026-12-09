@@ -101,7 +101,7 @@
     "time": null,
     "qos": "standard",
     "orchestrator_cpus": 4,
-    "orchestrator_mem": "8G",
+    "orchestrator_mem": "16G",
     "orchestrator_time": "6-00:00:00"
   },
   "auto_calibration": {
