@@ -47,6 +47,7 @@ for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 import re
 import sys
 import json
+import hashlib
 import time
 import zipfile
 from collections import deque
@@ -372,10 +373,11 @@ def record_settings(s, stamp, consensus):
 CODE_VERSION_FILENAME = "code_version.json"
 
 
-def record_code_version(stamp, consensus, slurm=None):
-    """Append this launch's commit, branch, dirty flag and `slurm` resources
-    to the run's setup_data/, one record per invocation: a --skip-cal1 or
-    --resume relaunch on other code or memory shows up as a second record.
+def record_code_version(stamp, consensus, slurm=None, settings=None):
+    """Append this launch's commit, branch, dirty flag, `slurm` resources and
+    `settings` file (path from the repo root, sha256 of its bytes) to the
+    run's setup_data/, one record per invocation: a --skip-cal1 or --resume
+    relaunch on other code or memory shows up as a second record.
     None where git cannot say."""
     repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -391,6 +393,12 @@ def record_code_version(stamp, consensus, slurm=None):
            "dirty": None if status is None else bool(status)}
     if slurm is not None:
         rec["slurm"] = dict(slurm)
+    if settings is not None:
+        a = os.path.abspath(settings)
+        rel = os.path.relpath(a, repo)
+        with open(a, "rb") as fh:
+            rec["settings_file"] = a if rel.startswith("..") else rel
+            rec["settings_sha256"] = hashlib.sha256(fh.read()).hexdigest()
     path = os.path.join(setup_dir(stamp, consensus), CODE_VERSION_FILENAME)
     prior = []
     if os.path.exists(path):
@@ -625,7 +633,7 @@ def _main():
         dm.assert_experiment_writable(name)
     dm.mark_experiment_started(numbered)
     settings_file = record_settings(eff, args.stamp, consensus)
-    record_code_version(args.stamp, consensus, eff["slurm"])
+    record_code_version(args.stamp, consensus, eff["slurm"], args.settings)
 
     log_file = args.log_file or os.path.join(
         "Data", "logs", "pipeline",

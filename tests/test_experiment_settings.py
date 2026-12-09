@@ -11,6 +11,7 @@ import argparse
 import atexit
 import contextlib
 import io
+import hashlib
 import json
 import os
 import shutil
@@ -315,6 +316,15 @@ def test_the_run_records_what_it_ran_with():
         check('one record per launch', len(recs), 2)
         check('the commit is the checkout\'s', recs[-1]['commit'], head)
         check('with a dirty flag', isinstance(recs[-1]['dirty'], bool), True)
+        check('no settings given, no settings keys', 'settings_file' in recs[-1], False)
+        sf = os.path.join('scripts', 'experiments_settings', 'impact_long_shedders_N3000_T1095.json')
+        with open(sf, 'rb') as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        for given in (sf, os.path.abspath(sf)):
+            with open(runner.record_code_version('991', 'distribution', settings=given)) as fh:
+                rec = json.load(fh)[-1]
+            check('the settings file, from the repo root', rec['settings_file'], sf)
+            check('with the sha256 of its bytes', rec['settings_sha256'], digest)
     finally:
         if saved is None:
             os.environ.pop(es.SETTINGS_ENV, None)

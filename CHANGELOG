@@ -5,6 +5,24 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.4 — 2026-12-09 — pietro gerletti
+
+### code_version.json: settings_file and settings_sha256
+
+A run's records said which commit launched it but not from which settings
+file, so a file edited after launch could not be told from the one used.
+
+- scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py:
+  record_code_version takes `settings`; each launch record now carries
+  `settings_file` (the --settings path, from the repo root when inside it) and
+  `settings_sha256` (sha256 of the file's bytes at launch). Records written
+  before v2.7.4 have neither key. The suite's settings tool (v0.4.47) reads
+  them when present.
+- tests/test_experiment_settings.py: checks both keys for a relative and an
+  absolute --settings, and their absence when no file is given.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.3 — 2026-12-09 — pietro gerletti
 
 ### New settings file: impact_long_shedders_burn_in_N10000_T1095.json
