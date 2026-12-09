@@ -13,7 +13,7 @@ directory, never on Data/.
 --keep-store DIR: also leave the made-up store at DIR/test_clades_store for
 running check_run_clades.py on by hand.
 """
-import argparse, base64, copy, importlib.util, json, os, shutil, subprocess, sys, tempfile
+import argparse, base64, copy, glob, importlib.util, json, os, shutil, subprocess, sys, tempfile
 from collections import Counter
 
 import numpy as np
@@ -360,6 +360,149 @@ def defining():
     check(old_hit < 60, f"the same records without egain/eloss (nedge): {old_hit} of 60 equal, so the test can fail")
 
 
+STATE_COMMIT = "817cb48"   # v2.6.53, before in_daily
+
+
+def daily_sim(rng, n_lo=30, n_hi=200):
+    """A made-up simulation as om would read it: phylogeny with back-mutation,
+    lineage_frequency rows (some at frequency 0) for a random subset of
+    lineages, individuals and trajectory."""
+    import pandas as pd
+    rows = [("wt", None, {}, "standard", 0.0)]
+    for i in range(1, rng.randrange(n_lo, n_hi)):
+        p_ = rng.choice(rows)
+        g = dict(p_[2])
+        if g and rng.random() < 0.3:
+            g.pop(rng.choice(sorted(g)))
+        else:
+            g[rng.randrange(20)] = rng.choice("ACGT")
+        rows.append((f"L{i}", p_[0], g, rng.choice(["standard", "long_shedder"]), p_[4] + rng.random()))
+    ph = pd.DataFrame(rows, columns=["Lineage_name", "Lineage_parent", "Genome", "Host_type", "Time_emergence"])
+    names = list(ph["Lineage_name"])
+    lf = [(x, float(t), rng.choice([0.0, rng.random()])) for x in names if rng.random() < 0.6
+          for t in sorted(rng.sample(range(31), rng.randrange(1, 4)))]
+    lf = pd.DataFrame(lf or [("wt", 0.0, 1.0)], columns=["Lineage_name", "Time_sampling", "Frequency_at_t"])
+    m = 3 * len(names)
+    ind = pd.DataFrame(dict(inherited_lineage=[rng.choice(names) for _ in range(m)],
+                            parent=["root" if j < 5 else "h" for j in range(m)],
+                            t_infection=[rng.random() * 30 for _ in range(m)],
+                            type=[rng.choice(["standard", "long_shedder"]) for _ in range(m)]))
+    traj = pd.DataFrame(dict(time=np.arange(31.0), infected=np.full(31, 10), susceptibles=np.full(31, 90)))
+    return dict(ph=ph, lf=lf, ind=ind, traj=traj)
+
+
+def daily(top):
+    print("in_daily: run_clades drops the clades the clade build drops (made-up simulations through "
+          "the exporter, compute.run_context, compute._one and check_run_clades):")
+    import random
+    import export_clade_explorer as ece
+    om, pre = compute.om, compute.pre
+    names_ = ("read_phylogenetic_data", "read_lineage_frequency", "read_individuals_data",
+              "read_final_time", "read_simulation_trajectory")
+    real = {x: getattr(om, x) for x in names_}
+    real_pre = (pre.phi_day, pre.phi_of)
+    sim = {}
+    om.read_phylogenetic_data = lambda s: sim["ph"].copy()
+    om.read_lineage_frequency = lambda s: sim["lf"].copy()
+    om.read_individuals_data = lambda s: sim["ind"].copy()
+    om.read_final_time = lambda s: 30.0
+    om.read_simulation_trajectory = lambda s: sim["traj"].copy()
+    pre.phi_day, pre.phi_of = (lambda s: 0.0), (lambda t: 0.0)
+    src = subprocess.run(["git", "-C", ROOT, "show", f"{STATE_COMMIT}:figures_data_processing/clades.py"],
+                         capture_output=True, text=True)
+    f = os.path.join(top, "test_clades_daily_state.py")
+    open(f, "w").write(src.stdout)
+    spec = importlib.util.spec_from_file_location("test_clades_daily_state", f)
+    sc_ = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sc_)
+    store = os.path.join(top, "test_clades_daily_store")
+    rd = os.path.join(store, "runs")
+    os.makedirs(rd)
+    KM = [(3, 0.0), (5, 0.0), (3, 0.02), (5, 0.05), (3, 0.1)]   # k among the exporter's THRESHOLDS
+    rng, recs, index = random.Random(5), [], []
+    eq_ctx = eq_old = sup = drops = n_rec = 0
+    try:
+        for t in range(30):
+            sim.update(daily_sim(rng))
+            seed = f"test_daily_seed_{t:04d}"
+            tag, _sz, err, run = ece._export_seed(("SOT", seed, rd))
+            if err:
+                check(False, f"{seed}: export failed: {err}")
+                continue
+            o = json.load(open(os.path.join(rd, f"{tag}.json")))
+            index.append(dict(tag=tag, scenario="SOT", seed=seed, **run))
+            ph = sim["ph"].sort_values("Time_emergence", kind="mergesort")
+            want = ph["Lineage_name"].isin(set(sim["lf"]["Lineage_name"])).to_numpy()
+            n_rec += np.array_equal(dec(o["in_daily"], "u1").astype(bool), want)
+            bare = {x: v for x, v in o.items() if x != "in_daily"}
+            per = {}
+            for k, mt in KM:
+                ctx, err = compute.run_context(seed, k, "post", mt)
+                a, b = clades.answer(o, k, mt), clades.answer(bare, k, mt)
+                eq_ctx += sorted(map(str, ctx["cols"])) == sorted(c["name"] for c in a["clades"])
+                eq_old += json.dumps(b) == json.dumps(sc_.answer(bare, k, mt)) \
+                    and json.dumps(clades.counts_of(bare, k, mt)) == json.dumps(sc_.counts_of(bare, k, mt))
+                gone = {c["name"] for c in b["clades"]} - {c["name"] for c in a["clades"]}
+                sup += gone <= {c["name"] for c in b["clades"] if c["never_sampled"]} \
+                    and len(gone) == a["n_unseen_dropped"] == clades.counts_of(o, k, mt)["n_unseen_dropped"]
+                drops += a["n_unseen_dropped"]
+                per[(k, mt)] = compute._one(("SOT", seed, dict(compute.DEFAULTS, k=k, mt=mt, window="post"),
+                                             [(15.0, 0.1)]))[2][(15.0, 0.1)]
+            recs.append(per)
+        n = len(recs) * len(KM)
+        check(n_rec == len(recs) == 30, f"the exporter's in_daily is 'any row in lineage_frequency', rows at "
+              f"frequency 0 included, in its sorted row order ({n_rec}/30)")
+        check(eq_ctx == n, f"with in_daily the clade names equal compute.run_context's kept `cols` ({eq_ctx}/{n}); "
+              f"{drops} unseen clades dropped over the cases")
+        check(drops > 0, "the made-up simulations do hold unseen clades, so the test can fail")
+        check(eq_old == n, f"without in_daily: answer and counts byte-identical to {STATE_COMMIT}'s ({eq_old}/{n})")
+        check(sup == n, f"the dropped clades are exactly n_unseen_dropped, in both answers, and each is flagged "
+              f"never_sampled without the field ({sup}/{n})")
+        json.dump(dict(thresholds=ece.THRESHOLDS, n_times=ece.N_TIMES, seeds=index),
+                  open(os.path.join(rd, "index.json"), "w"))
+        for k, mt in KM:
+            p = dict(compute.DEFAULTS, k=k, mt=mt, window="post")
+            d = panels._build_dir(store, p)
+            os.makedirs(d)
+            json.dump(dict(scenario="SOT", runs=[r[(k, mt)] for r in recs]), open(os.path.join(d, "clades_SOT.json"), "w"))
+            json.dump(dict(params=p, key=compute.params_key(p), code=compute.code_hash(), scenarios=["SOT"]),
+                      open(os.path.join(d, "index.json"), "w"))
+        rep = crc.check(store, [k for k, _ in KM], [m for _, m in KM], os.path.join(top, "test_clades_daily_memo"))
+        check(rep["cases"] == n and rep["matched"] == n and not rep["diffs"],
+              f"check_run_clades on the exported records and compute._one's builds: {rep['matched']}/{rep['cases']} "
+              "cases match, no differences")
+        for fn in glob.glob(os.path.join(rd, "*__test_daily_seed_*.json")):
+            o = json.load(open(fn))
+            o.pop("in_daily")
+            json.dump(o, open(fn, "w"))
+        rep = crc.check(store, [k for k, _ in KM], [m for _, m in KM], os.path.join(top, "test_clades_daily_memo_bare"))
+        check(rep["diffs"] and crc.all_explained(rep)
+              and all(bad == ["names:only_ours"] for *_x, bad, _e in rep["diffs"]),
+              f"the same records without in_daily: {len(rep['diffs'])} cases differ, only by names run_clades "
+              "holds extra, all flagged never_sampled")
+    finally:
+        for x, v in real.items():
+            setattr(om, x, v)
+        pre.phi_day, pre.phi_of = real_pre
+    #        0   1  2  3  4  5     clades 0, 1, 2, 3 (under 1); 4 in 2, 5 in 3
+    run = packed([-1, 0, 0, 1, 2, 3], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3],
+                 fl=[1, 0, 1, 1, 1, 1], fv=[1, 2, 3, 4, 5], in_daily=clades.b64([1, 0, 1, 1, 0, 1], "u1"))
+    a = clades.answer(run, 5, 0.0)
+    b = clades.answer({x: v for x, v in run.items() if x != "in_daily"}, 5, 0.0)
+    F, G = (dec(x["series"]["f"], "<f4").reshape(x["n_clades"], -1) for x in (a, b))
+    check([c["name"] for c in b["clades"]] == ["Clade_0", "Clade_0.0", "Clade_0.1", "Clade_0.0.0"]
+          and [(c["id"], c["name"], c["parent"], c["is_root"]) for c in a["clades"]]
+          == [(0, "Clade_0", -1, True), (1, "Clade_0.1", 0, False), (2, "Clade_0.0.0", -1, False)],
+          "lineage 1 has no daily row: Clade_0.0 dropped; its child Clade_0.0.0 keeps its name, is_root false, "
+          "parent -1; ids renumbered")
+    check(dec(a["lineage_clade"], "<i4").tolist() == [0, -1, 1, 2, 1, 2] and a["n_no_clade"] == 0
+          and a["n_unseen_dropped"] == 1 and a["n_clades"] == 3 and np.array_equal(F, G[[0, 2, 3]]),
+          "the dropped clade's lineage gets lineage_clade -1 (n_no_clade still counts second roots only); "
+          "series rows are the kept clades'")
+    check("unseen" in a["notes"] and "n_unseen_dropped" not in b and "unseen" not in b["notes"]
+          and set(b["notes"]) == set(clades.NOTES), "notes.unseen and n_unseen_dropped only with in_daily")
+
+
 def make_store(top):
     """A made-up store: the pinned runs as two scenarios' runs/, and one clade
     build per (k, m_T) in BUILT whose records are run_clades' own, renamed to
@@ -674,7 +817,9 @@ def keys(top):
                "figures_data_processing/slurm_warm.sh", "figures_data_processing/test_codehash_notes.py",
                "figures_data_processing/test_precompute_order.py",
                # v2.6.53: warm_explore warms run_clades and the default outbreaks (no key changes)
-               "figures_data_processing/test_warm_answers.py"}
+               "figures_data_processing/test_warm_answers.py",
+               # v2.6.54: in_daily, run_clades drops unseen clades as the build does (run_clades/clade_counts re-key only)
+               "figures_data_processing/README.md"}
     check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
     bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
     be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")
@@ -716,6 +861,7 @@ def main():
         flags()
         pipeline_rules()
         defining()
+        daily(top)
         store = make_store(top)
         if a.keep_store:
             dst = os.path.join(a.keep_store, "test_clades_store")

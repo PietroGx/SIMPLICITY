@@ -152,6 +152,18 @@ it invalidates output produced before it.
 
 ## To do
 
+- [ ] **run_clades at m_T = 0 on stores exported before v2.6.54** (#20261204-2136,
+  #20261204-2137, #20261208-1819): their runs/ records have no `in_daily`, so
+  `clades.run_clades` keeps every clade and only flags `never_sampled`, a
+  superset of what the clade build drops (store 2136, k=7, m_T=0, 30 runs: 4168
+  flagged, 351 dropped by the build). Exports from v2.6.54 carry `in_daily` and
+  drop exactly the build's clades. Accepted as is, no re-export: m_T = 0 is not
+  used. If it ever is, `bash figures_data_processing/slurm_refresh_runs.sh
+  --stamp S` while Data/ still holds the run. No recalibration required.
+  v2.6.54 also re-keys `run_clades` and `clade_counts` memos (clades.own_hash
+  0174c1acd211 -> 6134962b8b5c): those already warmed are recomputed on first
+  request (~0.06 s a run on N3000), or by the warm in the item below.
+
 - [ ] **Warm the v2.6.53 answers into stores warmed before it** (N3000
   #20261204-2136, BIG #20261204-2137): until a v2.6.53 warm runs on a store,
   its `run_clades` and default `outbreaks` answers are computed and saved on

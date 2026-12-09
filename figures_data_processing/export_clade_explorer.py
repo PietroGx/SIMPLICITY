@@ -25,6 +25,14 @@ what gets shipped is the clustering's own decisions, not an approximation:
                                         exceed the sum of `hosts`
   ninf                                  infected hosts at each kept sample,
                                         from simulation_trajectory.csv
+  in_daily                              one Uint8 per lineage: 1 when it has
+                                        any row in lineage_frequency (the
+                                        daily record), at any time and any
+                                        frequency, else 0; the clade build
+                                        keeps a clade only when one of its
+                                        lineages has (compute.run_context
+                                        `seen`), which the 120 kept samples
+                                        cannot tell
 
 From those the page rebuilds clade membership, definer sets, the majority vote
 (with or without the parent-root leak), size-merging and colours -- all exact.
@@ -161,6 +169,7 @@ def _export_seed(job):
     # ---- frequency, downsampled and quantised -----------------------------
     try:
         lf = om.read_lineage_frequency(ssod)
+        in_daily = pd.Index(names).isin(lf["Lineage_name"].unique()).astype(np.uint8)
         all_t = np.unique(lf["Time_sampling"].to_numpy(float))
         pick = sample_index(len(all_t))
         # only the kept samples are pivoted: the dense frame is times x lineages
@@ -205,7 +214,7 @@ def _export_seed(job):
         "times": _b64(times),
         "f_start": _b64(f_start), "f_len": _b64(f_len),
         "f_vals": _b64(vals.astype(np.uint16)),
-        "ninf": _b64(ninf),
+        "ninf": _b64(ninf), "in_daily": _b64(in_daily),
         "order_ok": bad == 0,
     }
     path = os.path.join(outdir, f"{tag}.json")

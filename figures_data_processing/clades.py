@@ -66,6 +66,8 @@ def decode_run(o):
         D["total_tx"] = int(o["total_tx"])
     if all(x in o for x in EDGE):
         D.update({x: _dec(o[x], "<u4") for x in EDGE})
+    if "in_daily" in o:
+        D["in_daily"] = _dec(o["in_daily"], "u1")
     return D
 
 
@@ -253,6 +255,16 @@ def never_sampled(D, base, roots):
     return np.bincount(base[m], weights=sampled(D)[m], minlength=D["n"])[roots] == 0
 
 
+def unseen(D, base, roots):
+    """Per clade, in roots order: no lineage of it in the daily record (the
+    record's in_daily), compute.run_context's `seen` negated; None for a
+    record without in_daily."""
+    if "in_daily" not in D:
+        return None
+    m = base >= 0
+    return np.bincount(base[m], weights=D["in_daily"][m], minlength=D["n"])[roots] == 0
+
+
 def clade_series(D, base, roots):
     """cladeSeries over every clade, in clade-id order: each lineage's
     trajectory / 65535 added in lineage order, the sum held in float32."""
@@ -308,6 +320,12 @@ NOTES = dict(
                   "its last gain on the segment, as the clustering since v2.6.44; "
                   "'gain_count_legacy': every gain on the segment counted by nedge, "
                   "which overcounts a mutation lost or regained there")
+UNSEEN_NOTE = ("set only for a record with in_daily (exported from v2.6.54): a clade none of whose "
+               "lineages has a row in lineage_frequency is dropped, as the clade build "
+               "(compute.run_context `seen`) drops it; n_unseen_dropped counts them. Its lineages "
+               "carry lineage_clade -1; names are the clustering's, computed before the drop; a "
+               "clade whose parent clade is dropped keeps is_root false and gets parent -1, as the "
+               "build keeps it non-founding")
 
 
 def answer(obj, k, mt):
@@ -315,6 +333,8 @@ def answer(obj, k, mt):
 
     never_sampled: zero on every packed sample day, an approximation of the
     build's "no row in lineage_frequency" (packed series are downsampled).
+    With the record's in_daily the build's rule itself applies: unseen clades
+    are dropped (unseen, UNSEEN_NOTE).
     name_tie: the name could swap with a same-day sibling's (name_ties), a
     superset of the real swaps. Both explained in `notes`."""
     D = decode_run(obj)
@@ -322,6 +342,12 @@ def answer(obj, k, mt):
     info = clade_info(D, base, roots, pclade)
     names = clade_names(D, base, roots, pclade)
     ties, zero = name_ties(D, base, roots, pclade), never_sampled(D, base, roots)
+    drop = unseen(D, base, roots)
+    F = clade_series(D, base, roots)
+    if drop is not None:
+        keep = ~drop
+        names, ties, zero, F = [x for x, y in zip(names, keep) if y], [x for x, y in zip(ties, keep) if y], zero[keep], F[keep]
+        roots = roots[keep]
     cid = {int(r): j for j, r in enumerate(roots)}
     clades = []
     for j, r in enumerate(roots):
@@ -333,10 +359,10 @@ def answer(obj, k, mt):
                            group=outbreaks.group_of(f["nl"], f["ndef"]),
                            labels={rl: label_of(f, rl) for rl in RULES},
                            never_sampled=bool(zero[j]), name_tie=ties[j]))
-    lc = np.array([cid[int(b)] if b >= 0 else -1 for b in base], np.int32)
+    lc = np.array([cid.get(int(b), -1) for b in base], np.int32)
     s, spct = singletons([c["size"] for c in clades])
     times = D["times"]
-    return dict(kind="run_clades", scenario=obj.get("scenario"), seed_index=obj.get("seed_index"),
+    a = dict(kind="run_clades", scenario=obj.get("scenario"), seed_index=obj.get("seed_index"),
                 seed=obj.get("seed"), k=k, mt=mt,
                 floor=dict(mt=mt, total_tx=int(total), min_tx=min_tx,
                            total_source="record" if "total_tx" in D else "sum_hosts"),
@@ -347,28 +373,38 @@ def answer(obj, k, mt):
                 notes=dict(NOTES),
                 series=dict(unit=UNIT, times=[int(t) for t in times],
                             same_days_as_run=bool(np.array_equal(times, _dec(obj["times"], "<u2"))),
-                            f=b64(clade_series(D, base, roots), "<f4")))
+                            f=b64(F, "<f4")))
+    if drop is not None:
+        a["n_unseen_dropped"] = int(drop.sum())
+        a["notes"]["unseen"] = UNSEEN_NOTE
+    return a
 
 
 def counts_of(obj, k, mt):
     """clade_counts' row for one run: designation only, no series."""
     D = decode_run(obj)
     base, roots, _p, _s, _t, _m, n_base = designate(D, k, mt)
+    drop = unseen(D, base, roots)
+    if drop is not None:
+        roots = roots[~drop]
     s, spct = singletons(np.bincount(base[base >= 0], minlength=D["n"])[roots])
-    return dict(seed_index=obj.get("seed_index"), seed=obj.get("seed"), n_lineages=D["n"],
-                n_base=n_base, n_clades=len(roots), singletons=s, singleton_pct=spct,
-                n_never_sampled=int(never_sampled(D, base, roots).sum()))
+    row = dict(seed_index=obj.get("seed_index"), seed=obj.get("seed"), n_lineages=D["n"],
+               n_base=n_base, n_clades=len(roots), singletons=s, singleton_pct=spct,
+               n_never_sampled=int(never_sampled(D, base, roots).sum()))
+    if drop is not None:
+        row["n_unseen_dropped"] = int(drop.sum())
+    return row
 
 
 OWN_DEPS = ("_dec", "b64", "decode_run", "tree_root", "designate", "defining_rule", "_definers", "clade_info", "label_of", "clade_names",
-            "name_ties", "sampled", "never_sampled", "clade_series", "singletons", "_read", "answer",
+            "name_ties", "sampled", "never_sampled", "unseen", "clade_series", "singletons", "_read", "answer",
             "counts_of", "run_file", "run_index", "group_of", "_file_id", "_run_path")
 
 
 def own_hash():
     ns = dict(globals(), run_file=panels.run_file, run_index=panels.run_index,
               group_of=outbreaks.group_of)
-    return ch.names_hash(ns, OWN_DEPS, extra=repr([UNIT, RULES, ORIGIN_RULES, NOTES, _DT, EDGE, panels.RUNS_DIR]))
+    return ch.names_hash(ns, OWN_DEPS, extra=repr([UNIT, RULES, ORIGIN_RULES, NOTES, UNSEEN_NOTE, _DT, EDGE, panels.RUNS_DIR]))
 
 
 _IDS = {}
@@ -471,8 +507,9 @@ def scenario_clades(store, q, memo=None):
                                            fields=q.get("fields")), memo=memo)
         out.append({x: v for x, v in a.items() if x not in _TOP})
         del a
+    notes = dict(NOTES, unseen=UNSEEN_NOTE) if any("n_unseen_dropped" in r for r in out) else dict(NOTES)
     return dict(kind="scenario_clades", scenario=scen, k=k, mt=mt, floor_rule=FLOOR_RULE, runs=out,
-                origin_rules=dict(ORIGIN_RULES), notes=dict(NOTES))
+                origin_rules=dict(ORIGIN_RULES), notes=notes)
 
 
 def clade_counts(store, q, memo=None):

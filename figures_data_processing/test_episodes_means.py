@@ -123,9 +123,9 @@ def keys(top):
     # pooled_medians, dropped episode_list) re-keyed outbreaks deliberately
     check(bo.own_hash() == ob.own_hash() or ob.own_hash() == "2adbf5a01de7",
           f"outbreaks.own_hash as at {BASE_COMMIT} or v2.6.49: {ob.own_hash()}")
-    # v2.6.43 (sib_rank, second root, total_tx) and v2.6.47 (egain/eloss) re-keyed clades deliberately
-    check(bc.own_hash() == clades.own_hash() or clades.own_hash() == "0174c1acd211",
-          f"clades.own_hash as at {BASE_COMMIT} or v2.6.47: {clades.own_hash()}")
+    # v2.6.43 (sib_rank, second root, total_tx), v2.6.47 (egain/eloss) and v2.6.54 (in_daily) re-keyed clades deliberately
+    check(bc.own_hash() == clades.own_hash() or clades.own_hash() == "6134962b8b5c",
+          f"clades.own_hash as at {BASE_COMMIT} or v2.6.54: {clades.own_hash()}")
 
 
 def main():

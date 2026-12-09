@@ -5,6 +5,72 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.6.54 — 2026-12-09 — pietro gerletti
+
+### in_daily: run_clades drops the clades the clade build drops
+
+At m_T = 0 `clades.run_clades` and the clade build designated different clade
+sets. The build (`compute.run_context`, `seen`/`cols`) keeps a clade only when
+one of its lineages has a row in the daily record (`lineage_frequency`) at any
+time. run_clades reads runs/, whose series are the 120 packed samples, so it
+kept every clade and only flagged `never_sampled` (zero on every packed
+sample day), a superset: store 2136, k=7, m_T=0, 30 runs, 4168 flagged against
+351 dropped by the build. The owner's decision: missing lineages that are not
+in the daily record is fine for clade clustering; fix future exports only,
+re-export and recompute nothing.
+
+- export_clade_explorer.py: new per-lineage field `in_daily`, base64 Uint8 in
+  the record's ph row order (as `host`, `sib_rank`, `f_start`): 1 when the
+  lineage has any row in lineage_frequency, at any time and any frequency
+  (a row at 0 counts, as in run_context), else 0. Taken before the frame is
+  cut to the kept samples. Listed in the module's field list.
+- clades.py: `unseen(D, base, roots)` is run_context's `seen` negated, over
+  run_clades' own designation. With `in_daily`, `answer` and `counts_of` drop
+  the unseen clades as the build does: names, nl/ns/ndef and the vote are
+  computed before the drop (the build takes them from the clustering, over
+  every clade); ids are renumbered over the kept clades (the build's `c`
+  counts kept `cols`); a dropped clade's lineages get `lineage_clade` -1 and
+  are not reassigned (the build just leaves them out of F); a kept clade whose
+  parent clade is dropped keeps its name and `is_root` false (the build keeps
+  it non-founding, `par_of` still names the parent) and gets `parent` -1; the
+  founding clade is not exempt (nor is it in the build). Series rows, sizes,
+  singletons, n_never_sampled and n_name_tie are over the kept clades.
+- Shape changes, only for a record carrying `in_daily`: run_clades gains
+  `n_unseen_dropped` (clades dropped) and `notes.unseen`; clade_counts' rows
+  gain `n_unseen_dropped`; scenario_clades' runs carry `n_unseen_dropped` and
+  its top `notes` gains `unseen` when any run does. `never_sampled` is still
+  set (it remains true of the packed series). Without `in_daily` (every
+  existing store: #20261204-2136, #20261204-2137, #20261208-1819) nothing
+  changes: answers and counts byte-identical to v2.6.53's on 96 real cases
+  (12 runs each of 2136 and 2137 at (5, 0), (7, 0), (7, 0.01), (10, 0.05)) and
+  on 150 made-up ones (test_clades.py).
+- Memo keys: `run_clades` and `clade_counts` re-key (clades.own_hash
+  0174c1acd211 -> 6134962b8b5c; `unseen` and UNSEEN_NOTE are on its path).
+  Unchanged: compute.code_hash d40a75078a63 (no build is orphaned),
+  panels.tx_code_hash 7c53170704c8, outbreaks.own_hash
+  2adbf5a01de7, explore's panel and meta hashes, every panels.scoped_hash.
+  export_clade_explorer.py feeds no hash; runs/ freshness is each file's
+  content (clades._file_id), so existing runs/ stay current. Warmed
+  run_clades memos are recomputed on first request (~0.06 s a run).
+- check_run_clades.py: docstring; on a record with `in_daily` check (b) expects
+  no difference at all.
+- End to end, on local raw output of impact_long_shedders #2 (2 seeds per
+  scenario, exported into a temporary `test_e2e_in_daily_*` store, builds from
+  `compute._one` at (5, 0), (7, 0), (7, 0.01), (10, 0.05)): check (b) 40/40
+  cases matched with `in_daily`; the same records with it stripped, 20 cases
+  differ (every m_T = 0 case), only by names run_clades holds extra, all
+  flagged never_sampled. At k=7, m_T=0: 4433 clades without the field, 4391
+  with it, n_unseen_dropped 42 = the build's drop; control seed_0000 has
+  2067 of 2118 lineages in the daily record.
+- test_clades.py `daily`: 30 made-up simulations (om and the burn-in stubbed)
+  through the exporter, `compute.run_context`, `compute._one` and
+  check_run_clades at five (k, m_T): in_daily is "any row" in sorted row
+  order, names equal run_context's `cols` 150/150 (211 unseen clades dropped),
+  byte-identical to v2.6.53 without the field, check (b) 150/150 with it and
+  59 cases differing without it; a made-up tree whose dropped clade has a kept
+  child. test_episodes_means.py pins the new clades.own_hash. README.md
+  (figures_data_processing): the runs/ refresh paragraph names `in_daily`.
+
 ## Version 2.6.53 — 2026-12-08 — pietro gerletti
 
 ### warm_explore warms run_clades and the default outbreaks

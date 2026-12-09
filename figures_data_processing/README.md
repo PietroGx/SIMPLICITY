@@ -220,7 +220,10 @@ into the store the repack packs (`Data/figures/<name>_<stamp>/exploration/runs`)
 so a run exported before v2.6.42 gains `sib_rank`, the clustering's sibling
 order, and one exported before v2.6.46 gains `egain`/`eloss`, each lineage's
 edge mutations, from which clades.py takes the clustering's defining mutations
-(`export_clade_explorer.py`). Run it before `repack_run.sh`, while Data/
+(`export_clade_explorer.py`), and one exported before v2.6.54 gains
+`in_daily`, which lineages have a row in the daily record, from which
+clades.py drops the clades the clade build drops (without it, at m_T = 0,
+run_clades keeps them and only flags `never_sampled`). Run it before `repack_run.sh`, while Data/
 still holds the run; it refuses when the raw output is gone (restore it with
 `restore_run.sh ... experiment` first). On a login node it only submits itself,
 sized as stage 2's runs job; the job swaps the new `runs/` in only if every

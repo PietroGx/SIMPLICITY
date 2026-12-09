@@ -18,7 +18,9 @@ runs and cases (scenario x seed x k x m_T) compared and matched, then each
 differing case with WHICH fields differed, no values, and how many of its
 differing clades (a name on one side only, or a field differing) carry
 run_clades' never_sampled or name_tie flag: a name only the build holds carries
-neither. Ends by saying whether the flags explain every difference. Builds that differ only
+neither. Ends by saying whether the flags explain every difference. A record
+with in_daily (exported from v2.6.54) has run_clades drop the clades the build
+drops, so the build's own designation is expected: no differences at all. Builds that differ only
 in the episode parameters share one clustering: the first per (k, m_T) is read.
 One scenario file of one build in memory at a time; run_clades' memo goes to a
 temporary directory (or --memo), never into the store.
