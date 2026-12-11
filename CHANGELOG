@@ -5,6 +5,58 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.7 — 2026-12-11 — pietro gerletti
+
+### Calibration data deleted after its phase (keep_calibration_data)
+
+Run #20261209-1947 held 105G before its experiment phase: 53G in
+impact_long_shedders_#<stamp> (cal_1's sweep, part of cal_2's) and 52G in the
+auto calibration experiment (two range-finder loops). Nothing after a
+calibration phase reads its simulation output: cal_2 reads cal_1's calibrated
+long NSR (Fit_results/<exp>_calibrated_long_nsr.csv), the experiment phase the
+frozen table (setup_data/nsr_calibration_table.csv), the sanity grid and the
+figures only exp__* groups.
+
+- scripts/experiments_pipeline/calibration_data.py (new): delete_phase deletes
+  a phase's seed directories, 04_Output/<group>/<simulation>/seed_*, for its
+  groups in the calibration experiment and its range-finder loop groups
+  (loopN__<group>) in the auto calibration experiment. Only once the phase's
+  result exists; refused on a sealed experiment. Kept: 01_Settings,
+  02_Simulations, 03_Repeats (repeat lists and states), each simulation's
+  parameters.json, Fit_results (calibrated long NSR, per-seed OSR CSVs, fit
+  results), 05_Plots, slurm/ logs, experiment_state.json, setup_data. Only the
+  seed directories go, not the group directories: every later phase appends to
+  the experiment and rewrites each simulation's parameters.json and repeat
+  list, so a deleted group directory would come back as an empty shell.
+  setup_data/calibration_data_deleted.json records, per phase, the groups per
+  experiment, the seed directories and bytes deleted, the result kept, and a
+  status: written as "deleting" before the first deletion, "deleted" after
+  the last, so an interrupted deletion is finished by the resume.
+- run_impact_long_shedders_pipeline.py: after cal_1 and its health report,
+  and after cal_2 and its health report, the phase's data is deleted (a
+  "<phase> data deleted" step in the run summary, GB freed). On a resume, a
+  phase in the record is skipped with its health report ("[skip] cal_1: its
+  simulation output was deleted after the phase"); if its result is missing
+  the run is refused before any stage (launch a new --stamp). The record goes
+  into the artifacts archive.
+- experiment_settings.py: top-level keep_calibration_data, optional, default
+  false (delete). true keeps everything, as before v2.7.7. Part of the run's
+  identity, so a resume cannot change it. The smoke copy keeps the file's
+  value.
+- run_pipeline_and_grid.sh: the header shows "calibration data deleted after
+  each phase" or "kept (keep_calibration_data)".
+- scripts/run_export.py: the calibration/ part packs what is left (settings,
+  repeat states, parameters, plots, logs; the auto experiment's recap and
+  plots); MANIFEST.txt adds a note line per deleted phase under calibration/.
+  The record reaches figures/records/ with the rest of setup_data.
+- scripts/checks/check_calibration.py refits from the seed directories, so it
+  no longer works on a run that deleted them.
+- tests/test_calibration_data_deletion.py (new); tests/test_run_export.py: a
+  run with both phases deleted packs, finalizes PASS and restores identical;
+  tests/test_orchestrator_job.py: the recorded settings carry the new key.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.6 — 2026-12-11 — pietro gerletti
 
 ### impact_long_shedders_burn_in_N10000_T1095.json: slurm.time 1 day

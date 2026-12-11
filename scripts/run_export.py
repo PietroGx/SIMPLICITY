@@ -45,6 +45,7 @@ PACK_CACHE = os.path.join(REPO, "figures_data_processing", "pack_cache.sh")
 
 import simplicity.dir_manager as dm  # noqa: E402
 import impact_long_shedders_config as cfg  # noqa: E402
+import calibration_data  # noqa: E402
 import layout  # noqa: E402
 
 PARTS = ("calibration", "experiment")
@@ -320,8 +321,14 @@ def write_manifest(stamp, consensus, base, files, probs):
          f"studio\t{cfg.exp_name(consensus)}\t{rel(base)}",
          f"written\t{datetime.datetime.now().isoformat(timespec='seconds')}", f"commit\t{commit}",
          f"verified\t{'yes' if not probs else 'NO: ' + '; '.join(probs)}", ""]
+    gone = calibration_data.read_record(stamp, consensus)
     for part in PARTS + (FIG,):
         L.append(f"{part}/\t{HOLDS[part]}")
+        if part == "calibration" and gone:
+            L += [f"  note\t{ph}: seed directories under 04_Output deleted after the phase "
+                  f"({', '.join(f'{e}: {len(g)} group(s)' for e, g in v.get('groups', {}).items())}, "
+                  f"{v.get('bytes', 0)} bytes, {v.get('status')}); its result is in records/, "
+                  f"the list in {calibration_data.RECORD_FILENAME}" for ph, v in gone.items()]
         if part in PARTS:
             owned, shared = read_paths(os.path.join(ex, part), part)
             L += [f"  owned\t{p}" for p in owned] + [f"  shared\t{p}" for p in shared]

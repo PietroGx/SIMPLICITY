@@ -24,7 +24,9 @@ test_smoke_*, with stamps test-run-export-N. Checked:
   repack (pack_cache.sh --here --no-warm on a fake complete grid) packs, deletes
   with --delete-data and restores, and leaves an old-layout export alone;
   restore_run.sh and repack_run.sh submit themselves with --qos where sbatch is;
-  stage2_check.sh --finalize submits the finalize job after the check job.
+  stage2_check.sh --finalize submits the finalize job after the check job;
+  after calibration_data.py deleted both calibration phases' seed directories,
+  pack and finalize PASS, MANIFEST notes each phase, restore all is identical.
 '''
 import glob
 import hashlib
@@ -403,6 +405,47 @@ def test_wrappers():
           and '--keep-data' in fin and plog in fin, r.stdout + r.stderr + '\n'.join(calls))
 
 
+def test_calibration_deleted():
+    """The run export after calibration_data.py deleted both phases' seed directories."""
+    print('-- calibration data deleted after its phases --')
+    s = 'test-run-export-15'
+    root, dirs = make_run(s)
+    cal, run_d, auto = dirs
+    D = lambda *p: os.path.join(root, 'Data', *p)
+    for d in (cal, auto):
+        put(D(d, 'experiment_state.json'), '{}')
+    put(D(cal, 'Fit_results', f'{cal}_calibrated_long_nsr.csv'), 'nsr')
+    put(D(auto, '01_Settings', 'settings.json'),
+        json.dumps({'groups': [{'name': 'loop1__calib_long__SOT', 'n_seeds': 2}], 'simulations': []}))
+    put(D(auto, '04_Output', 'loop1__calib_long__SOT', 'sim_000__test', 'seed_0000', 'x.csv'), 'loop')
+    code = ('import sys; sys.path[:0] = sys.argv[1:3]; import calibration_data as c\n'
+            'for p in ("cal_1", "cal_2"): c.delete_phase(p, sys.argv[3], "distribution")')
+    r = subprocess.run([PY, '-I', '-c', code, REPO, os.path.join(REPO, 'scripts', 'experiments_pipeline'), s],
+                       cwd=root, env=ENV, capture_output=True, text=True)
+    seeds = lambda d: [os.path.relpath(a, D(d)) for a, ds, _ in os.walk(D(d, '04_Output')) if os.path.basename(a).startswith('seed_')]
+    check('both phases deleted: no calibration seed directory left, the exp groups\' kept',
+          r.returncode == 0 and not [x for x in seeds(cal) if '/calib_' in '/' + x]
+          and not seeds(auto) and len([x for x in seeds(run_d) if 'exp__' in x]) == 4, offline(r.stdout + r.stderr))
+    snap = {k: v for k, v in files(root, *[os.path.join('Data', d) for d in dirs], STORE).items() if f'{s}0' not in k}
+    rc, out = run(root, 'pack', '--stamp', s)
+    rc2, out2 = studio_pack(root, s)
+    rc3, out3 = finalize(root, s)
+    ex = os.path.join(root, 'Data_Export', f'{N}_#{s}')
+    man = open(os.path.join(ex, 'MANIFEST.txt')).read() if os.path.isfile(os.path.join(ex, 'MANIFEST.txt')) else ''
+    check('pack, studio pack, finalize: PASS, Data/ deleted',
+          rc == rc2 == rc3 == 0 and f'export summary #{s}: PASS' in out3 and 'Data/ deleted' in out3, out + out2 + out3)
+    check('MANIFEST notes each deleted phase under calibration/',
+          all(f'  note\t{p}: seed directories under 04_Output deleted' in man.split('\nexperiment/')[0]
+              for p in ('cal_1', 'cal_2')) and 'verified\tyes' in man, man[:2500])
+    check('records/ holds the deletion record',
+          bool(glob.glob(os.path.join(ex, 'figures', 'records', 'Data', '**', 'calibration_data_deleted.json'),
+                         recursive=True)))
+    clean(root, dirs, f'{N}_{s}')
+    rc, out = run(root, 'restore', ex, 'all')
+    got = {k: v for k, v in files(root, *[os.path.join('Data', d) for d in dirs], STORE).items() if f'{s}0' not in k}
+    check('restore all: byte-identical to the run after the deletion', rc == 0 and got == snap, out)
+
+
 if __name__ == '__main__':
     try:
         test_chain()
@@ -410,6 +453,7 @@ if __name__ == '__main__':
         test_argmax()
         test_repack()
         test_wrappers()
+        test_calibration_deleted()
     finally:
         shutil.rmtree(SCRATCH, ignore_errors=True)
     print(f"\n{'FAILED: ' + ', '.join(fails) if fails else 'all passed'}")

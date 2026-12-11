@@ -25,6 +25,8 @@
 #             differing in nothing but how the distance from the consensus
 #             is measured
 #   4. sanity combined root-to-tip grid over real output
+#      after cal_1 and after cal_2, that phase's simulation output is deleted
+#      unless keep_calibration_data (calibration_data.py)
 #   5. seal   every experiment the run wrote is marked complete, after which
 #             nothing may write into it (dir_manager's lifecycle marker)
 #   6. artifacts zipped into one file per run
@@ -77,6 +79,8 @@ from impact_long_shedders_config import (
     SETTINGS, SETTINGS_PATH, setup_dir, check_stamp, new_stamp,
     auto_calibration_name, auto_calibration_dir, auto_seeds_arg, PROGRESS,
 )
+
+import calibration_data as cd
 
 CHECK_SCRIPT = os.path.join(SCRIPT_DIR, os.pardir, "checks",
                             "check_completed_simulations.py")
@@ -435,6 +439,8 @@ def write_artifacts_archive(archive_path, stamp, log_file, consensus_modes):
         candidates.append(os.path.join(setup_dir(stamp, mode),
                                        es.RUN_SETTINGS_FILENAME))
         candidates.append(os.path.join(setup_dir(stamp, mode), CODE_VERSION_FILENAME))
+        if os.path.isfile(cd.record_path(stamp, mode)):
+            candidates.append(cd.record_path(stamp, mode))
         candidates.append(sanity_plot_path(stamp, mode))
     with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in candidates:
@@ -673,48 +679,81 @@ def _main():
                         + f", {eff['auto_calibration']['seeds']} seeds per NSR point"
                         if auto else ""))
 
-        if args.skip_cal1:
-            _log(log_fh, f"[skip] cal_1 skipped; reusing the "
-                         f"calib_long__* groups of {EXP_NAME}_#{args.stamp}", console=True)
+        deleted = cd.read_record(args.stamp, consensus)
+        keep_cal = eff["keep_calibration_data"]
+        _log(log_fh, "calibration data: " + ("kept (keep_calibration_data)" if keep_cal else
+                     "each phase's simulation output deleted once its result is written"))
+
+        def skip_deleted(phase):
+            product = cd.product_path(phase, args.stamp, consensus)
+            if not os.path.isfile(product):
+                raise SystemExit(
+                    f"[resume] {phase}'s simulation output was deleted after the phase "
+                    f"({cd.record_path(args.stamp, consensus)}) and its result {product} "
+                    f"is missing: it can be neither skipped nor rerun. Launch a new --stamp.")
+            _log(log_fh, f"[skip] {phase}: its simulation output was deleted after the "
+                         f"phase; using {product}", console=True)
+            step(phase, True, "skipped: its data was deleted after the phase")
+            if deleted[phase].get("status") != "deleted":
+                delete_data(phase)
+
+        def delete_data(phase):
+            if keep_cal:
+                return
+            start(f"{phase} data deleted")
+            entry = cd.delete_phase(phase, args.stamp, consensus, say=lambda m: _log(log_fh, m, console=True))
+            done(f"{phase} data deleted", note=f"{entry['bytes'] / 1e9:.1f} GB freed" if entry else "nothing to delete")
+
+        if "cal_1" in deleted:
+            skip_deleted("cal_1")
         else:
-            start("cal_1")
-            run_stage([py, cal1_path,
+            if args.skip_cal1:
+                _log(log_fh, f"[skip] cal_1 skipped; reusing the "
+                             f"calib_long__* groups of {EXP_NAME}_#{args.stamp}", console=True)
+            else:
+                start("cal_1")
+                run_stage([py, cal1_path,
+                          "--stamp", str(args.stamp),
+                          "--runner", args.runner,
+                          "--seeds", str(args.cal_seeds),
+                          "--target-osr-long", str(args.target_osr_long),
+                          "--R", str(args.r_cal1),
+                          "--ih-virus-emergence-rate", str(args.ih_virus_emergence_rate),
+                          "--consensus", consensus, *auto_args,
+                          *slurm_res_args], log_fh)
+                done("cal_1")
+
+            # read the groups off the experiment rather than rebuilding the names
+            # here: the phase that wrote them is the authority on what it wrote
+            report_simulation_health(
+                numbered, groups_of_phase(dm.get_groups(numbered), 'calib_long'),
+                log_fh, "stage 1 (long shedders alone)",
+                skip_outputs=CALIBRATION_SKIPPED_OUTPUTS)
+            delete_data("cal_1")
+
+        if "cal_2" in deleted:
+            skip_deleted("cal_2")
+        else:
+            start("cal_2")
+            run_stage([py, cal2_path,
                       "--stamp", str(args.stamp),
                       "--runner", args.runner,
                       "--seeds", str(args.cal_seeds),
+                      "--target-osr-std", str(args.target_osr_std),
                       "--target-osr-long", str(args.target_osr_long),
-                      "--R", str(args.r_cal1),
+                      "--R", str(args.r_cal2),
                       "--ih-virus-emergence-rate", str(args.ih_virus_emergence_rate),
                       "--consensus", consensus, *auto_args,
-                      *slurm_res_args], log_fh)
-            done("cal_1")
+                      "--slurm-mem", cal2_memory(args.slurm_mem,
+                                                 args.slurm_mem_cal2),
+                      "--slurm-time", args.slurm_time], log_fh)
+            done("cal_2")
 
-        # read the groups off the experiment rather than rebuilding the names
-        # here: the phase that wrote them is the authority on what it wrote
-        report_simulation_health(
-            numbered, groups_of_phase(dm.get_groups(numbered), 'calib_long'),
-            log_fh, "stage 1 (long shedders alone)",
-            skip_outputs=CALIBRATION_SKIPPED_OUTPUTS)
-
-        start("cal_2")
-        run_stage([py, cal2_path,
-                  "--stamp", str(args.stamp),
-                  "--runner", args.runner,
-                  "--seeds", str(args.cal_seeds),
-                  "--target-osr-std", str(args.target_osr_std),
-                  "--target-osr-long", str(args.target_osr_long),
-                  "--R", str(args.r_cal2),
-                  "--ih-virus-emergence-rate", str(args.ih_virus_emergence_rate),
-                  "--consensus", consensus, *auto_args,
-                  "--slurm-mem", cal2_memory(args.slurm_mem,
-                                             args.slurm_mem_cal2),
-                  "--slurm-time", args.slurm_time], log_fh)
-        done("cal_2")
-
-        report_simulation_health(
-            numbered, [calib_std_group()],
-            log_fh, "stage 2 (standard alone)",
-            skip_outputs=CALIBRATION_SKIPPED_OUTPUTS)
+            report_simulation_health(
+                numbered, [calib_std_group()],
+                log_fh, "stage 2 (standard alone)",
+                skip_outputs=CALIBRATION_SKIPPED_OUTPUTS)
+            delete_data("cal_2")
 
         for mode in args.consensus:
             start(f"experiment ({mode})")
@@ -757,7 +796,8 @@ def _main():
             f"Frozen calibration table : {table_path}",
             f"Settings                 : {settings_file}",
             f"Experiment               : {EXP_NAME}_#{args.stamp}",
-            f"  calibration groups     : calib_long__*, calib_std__*",
+            f"  calibration groups     : calib_long__*, calib_std__*"
+            + ("" if keep_cal else f" (simulation output deleted: {cd.record_path(args.stamp, consensus)})"),
             *([f"Auto calibration       : {auto_calibration_name()}_#{args.stamp} "
                f"(recap and per-loop plots in its 05_Plots)"] if auto else []),
             *[f"  experiment groups      : exp__* in "

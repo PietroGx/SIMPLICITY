@@ -314,7 +314,9 @@ def test_effective_settings():
             check(f'{label}: both drivers ran', False, f'{new_c} | {old_c}')
             continue
         orch = {k: new_s['slurm'].pop(k) for k in es.ORCHESTRATOR_KEYS}
-        check(f'{label}: recorded settings == v2.6.23 (orchestrator keys aside)', new_s == old_s,
+        keep = new_s.pop('keep_calibration_data', None)
+        check(f'{label}: keep_calibration_data (v2.7.7) recorded at its default', keep is False, str(keep))
+        check(f'{label}: recorded settings == v2.6.23 (orchestrator keys, keep_calibration_data aside)', new_s == old_s,
               str({k for k in new_s if new_s[k] != old_s.get(k)}))
         check(f'{label}: orchestrator keys recorded at their defaults',
               orch == {'orchestrator_cpus': 4, 'orchestrator_mem': '8G', 'orchestrator_time': '3-00:00:00'},

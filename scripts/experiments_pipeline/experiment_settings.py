@@ -65,6 +65,10 @@ ORCHESTRATOR_KEYS = ("orchestrator_cpus", "orchestrator_mem", "orchestrator_time
 # Whole sections a file may leave out; every key in them has a default.
 OPTIONAL_SECTIONS = {"auto_calibration": {"enabled": False, "max_loops": 3, "steps": 6,
                                           "seeds": 10, "wide_orders": 3.0}}
+# Top-level scalars a file may leave out. keep_calibration_data false: each
+# calibration phase's simulation output is deleted once its result is written
+# (calibration_data.py).
+OPTIONAL_TOP = {"keep_calibration_data": False}
 AUTO_MIN_SEEDS = 2   # one seed makes a sweep point's yield 0 or 1 (impact_long_shedders_config, the launcher)
 AUTO_MIN_STEPS = 5   # an OSR tuning window plus one spacing each side narrows only from 5
 SCENARIO_OPTIONAL = {"long_shedder_onset": 0.0, "R_long_after_switch": None,
@@ -164,7 +168,7 @@ def validate(s):
             seen.setdefault(names, key)
             nsr_range(r, where)
 
-    if not obj(s, tuple(KEYS), "settings", OPTIONAL_SECTIONS):
+    if not obj(s, tuple(KEYS), "settings", {**OPTIONAL_SECTIONS, **OPTIONAL_TOP}):
         if not isinstance(s, dict):
             return errs
     if s.get("schema") != SCHEMA:
@@ -258,6 +262,8 @@ def validate(s):
     if obj(sd, KEYS["seeds"], "seeds"):
         num(sd["cal"], "seeds.cal", 1, integer=True, strict=False)
         num(sd["exp"], "seeds.exp", 1, integer=True, strict=False)
+    if not isinstance(s.get("keep_calibration_data", False), bool):
+        errs.append(f"keep_calibration_data: true or false, got {s['keep_calibration_data']!r}")
     if "consensus" in s and s["consensus"] not in CONSENSUS_MODES:
         errs.append(f"consensus: one of {list(CONSENSUS_MODES)}, got {s['consensus']!r}")
     a = s.get("auto_calibration", {})
@@ -312,6 +318,8 @@ def with_defaults(s):
     if s.get("schema") == SCHEMA:
         for sec in OPTIONAL_SECTIONS:
             s.setdefault(sec, {})
+        for k, v in OPTIONAL_TOP.items():
+            s.setdefault(k, v)
     for sec, defaults in {**OPTIONAL, **OPTIONAL_SECTIONS}.items():
         if isinstance(s.get(sec), dict):
             for k, v in defaults.items():

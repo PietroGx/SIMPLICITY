@@ -237,7 +237,7 @@ for v in (os.path.relpath(os.path.abspath(path)), stamp,
           int(s["auto_calibration"]["enabled"]), s["auto_calibration"]["max_loops"],
           s["auto_calibration"]["steps"], s["auto_calibration"]["seeds"],
           len(es.cal1_groups(s["scenarios"])),
-          *(s["slurm"][k] for k in es.ORCHESTRATOR_KEYS)):
+          *(s["slurm"][k] for k in es.ORCHESTRATOR_KEYS), int(s["keep_calibration_data"])):
     print(v)
 PY
 ) || { echo "error: the settings file or --stamp was refused (above). Nothing launched." >&2; exit 2; }
@@ -254,6 +254,8 @@ SLURM_TIME="${SLURM_TIME:-${S[7]}}"
 AUTO="${AUTO:-${S[9]}}"
 AUTO_LOOPS="${S[10]}"; AUTO_STEPS="${S[11]}"; N_GROUPS="${S[13]}"
 ORCH_CPUS="${S[14]}"; ORCH_MEM="${S[15]}"; ORCH_TIME="${S[16]}"
+KEEP_CAL="${S[17]}"
+CAL_DATA="deleted after each phase"; [ "$KEEP_CAL" = "1" ] && CAL_DATA="kept (keep_calibration_data)"
 QOS=(); [ -z "$SLURM_QOS" ] || QOS=(--qos="$SLURM_QOS")
 if [ -z "$AUTO_SEEDS_ARG" ] && [ -n "$SEEDS_ALL" ] && [ "$AUTO" = "1" ]; then
     [ "$SEEDS_ALL" -ge 2 ] || { echo "--seeds $SEEDS_ALL: the range finder needs >= 2 (auto calibration is on); pass --seeds 2 or --no-auto" >&2; exit 2; }
@@ -515,6 +517,7 @@ if [ "$AUTO" = "1" ]; then
 else
     row "calibration" "manual: the settings file's NSR ranges (cal_1.nsr_long, nsr_long_groups, cal_2.nsr_std)"
 fi
+row "calibration data" "$CAL_DATA  (simulation output; the fits, table and records stay)"
 row "grid experiment" "${GRID_EXP_NAME:-?} #$STAMP, gate at $GRID_SEEDS seeds"
 row "grid store" "$STORE${LIMIT:+  (array throttled to $LIMIT)}"
 row "run export" "$([ "$NO_COMPRESS" -eq 1 ] && echo 'SKIPPED (--no-compress)' || echo "Data_Export/${GRID_EXP_NAME:-?}_#$STAMP/")"
@@ -537,6 +540,7 @@ SCREEN="$(
     else
         printf '%-10s %s\n' calib "$N_GROUPS cal_1 groups + cal_2 x $CAL_SEEDS seeds; manual (the file's NSR ranges)"
     fi
+    printf '%-10s %s\n' "" "calibration data $CAL_DATA"
     printf '%-10s %s\n' slurm "$SLURM_MEM${SLURM_MEM_CAL2:+ (cal_2 $SLURM_MEM_CAL2)}${SLURM_TIME:+, time $SLURM_TIME}, qos ${SLURM_QOS:-none}"
     printf '%-10s %s\n' figures "$WANT builds, gate $GRID_SEEDS seeds, $([ "$NO_COMPRESS" -eq 1 ] && echo 'NO pack, Data/ kept' || { echo -n "pack after, Data/ "; [ "$KEEP_DATA" -eq 1 ] && echo 'kept (--keep-data)' || echo 'deleted once verified'; })"
     printf '%-10s %s\n' jobs "orchestrator $ORCH_CPUS CPUs, $ORCH_MEM, $ORCH_TIME${BEGIN:+, begins $BEGIN}; prepare after it (afterok), then ${JPFX}check_#$STAMP"
