@@ -98,7 +98,7 @@
   "slurm": {
     "mem": "8G",
     "mem_cal2": "8G",
-    "time": null,
+    "time": "1-00:00:00",
     "qos": "standard",
     "orchestrator_cpus": 4,
     "orchestrator_mem": "16G",

@@ -5,6 +5,20 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.6 — 2026-12-11 — pietro gerletti
+
+### impact_long_shedders_burn_in_N10000_T1095.json: slurm.time 1 day
+
+Run #20261209-1947 used the 05:00:00 per-task default (slurm.time null ->
+SIMPLICITY_SLURM_TIME), so its simulations stopped themselves at max_runtime
+17100 s: 72 cal_2 tasks logged "Max runtime exceeded" and were counted as
+completed short of day 1095. Progress snapshots put the slowest cal_2
+simulation at day 806 when stopped. slurm.time 1-00:00:00 (max_runtime follows
+it, dir_manager.graceful_max_runtime). slurm.time cannot change on a resume
+(RESUMABLE_SLURM_KEYS), so the run is relaunched under a new stamp.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.5 — 2026-12-09 — pietro gerletti
 
 ### impact_long_shedders_burn_in_N10000_T1095.json: orchestrator_mem 16G
