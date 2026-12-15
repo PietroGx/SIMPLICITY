@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=fig2_precompute
 #SBATCH --array=0-20
-#SBATCH --time=03:00:00
+#SBATCH --time=12:00:00
 #SBATCH --mem=16G
 #SBATCH --cpus-per-task=4
 #SBATCH --partition=main
@@ -41,7 +41,7 @@
 #
 # --time: one task is about one build of reading and clustering plus 7 more
 # builds of episode detection (on a tiny fixture a group cost 1.15x a build);
-# 3 h against the 1 h a single build had. Unmeasured at N=10000: run
+# 12 h: at N=10000 (run #20261211-1730) 3 of 21 tasks passed 3 h. Or run
 # `run_precompute.sh --calibrate`.
 #
 # A task runs only the builds of its group that are not finished (current code

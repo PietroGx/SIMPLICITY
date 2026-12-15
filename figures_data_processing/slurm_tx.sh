@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=fig2_tx
-#SBATCH --time=00:30:00
+#SBATCH --time=04:00:00
 #SBATCH --mem=8G
 #SBATCH --cpus-per-task=4
 #SBATCH --partition=main

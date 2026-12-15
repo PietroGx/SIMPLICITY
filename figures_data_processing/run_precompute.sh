@@ -52,10 +52,10 @@
 #     bash figures_data_processing/run_precompute.sh --slurm-qos standard
 #     bash figures_data_processing/run_precompute.sh --explore-time 06:00:00 --panel-time 12:00:00
 #
-# --explore-time T (default $EXPLORE_TIME, else 04:00:00) is the time limit of
+# --explore-time T (default $EXPLORE_TIME, else 12:00:00) is the time limit of
 # each of the ten explore tasks (slurm_explore.sh), which cluster every run at
 # every (k, m_T): on BIG (#20261204-2137, N=10000, T=1825, 50 seeds) they took
-# 42-104 min. --panel-time T (default $PANEL_TIME, else 06:00:00) is the
+# 42-104 min. --panel-time T (default $PANEL_TIME, else 12:00:00) is the
 # explore_panel job's, which reads those memos back on 4 processes and then
 # measures the Figure 5 panels one after another: about 30 s a panel on BIG
 # with the memos on disk, 131 panels. A run whose memos are missing is
@@ -119,8 +119,8 @@ EXP_NAME="${EXP_NAME:-}"
 SEEDS="${SEEDS:-50}"
 STORE="${STORE:-$ROOT/Data/figures}"
 WARM_SHARDS="${WARM_SHARDS:-32}"
-EXPLORE_TIME="${EXPLORE_TIME:-04:00:00}"
-PANEL_TIME="${PANEL_TIME:-06:00:00}"
+EXPLORE_TIME="${EXPLORE_TIME:-12:00:00}"
+PANEL_TIME="${PANEL_TIME:-12:00:00}"
 PACK=1
 DRY_RUN=0
 SIMPLICITY_SLURM_QOS="${SIMPLICITY_SLURM_QOS:-${SBATCH_QOS:-}}"

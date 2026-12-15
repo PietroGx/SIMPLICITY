@@ -5,6 +5,22 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.8 — 2026-12-15 — pietro gerletti
+
+### Figure-processing time limits raised for N=10000
+
+Run #20261211-1730 (N=10000, T=1095, 250 runs): stage 1 PASS, stage 2 lost
+to time limits. fig2_tx stopped at 125/250 runs (30 min), fig2_runs at
+150/250 (1 h), fig1_model at 1 h, 3 of 21 fig2_precompute tasks at 3 h
+(first build at 200-220/250), all 10 fig2_explore tasks at 4 h (250/525).
+New limits in figures_data_processing/: slurm_tx.sh 4 h, slurm_runs.sh 4 h,
+slurm_fig1_model.sh 6 h, slurm_precompute.sh 12 h, slurm_explore.sh and
+run_precompute.sh's --explore-time / --panel-time defaults 12 h,
+slurm_warm.sh 4 h, pack_cache.sh 8 h. Limits only; no code path changed.
+Checked: bash -n on the eight scripts. Not yet run on the cluster.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.7 — 2026-12-11 — pietro gerletti
 
 ### Calibration data deleted after its phase (keep_calibration_data)
