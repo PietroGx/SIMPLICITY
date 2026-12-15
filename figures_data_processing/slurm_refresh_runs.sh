@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=refresh_runs
-#SBATCH --time=01:00:00
-#SBATCH --mem=16G
+#SBATCH --time=04:00:00
+#SBATCH --mem=48G
 #SBATCH --cpus-per-task=4
 #SBATCH --partition=main
 #SBATCH --output=Data/logs/precompute/refresh_runs_%j.log
@@ -18,7 +18,7 @@
 #     bash figures_data_processing/slurm_refresh_runs.sh --stamp <BIG stamp>
 #
 # On the login node it only checks that the run's directory is in Data/ and
-# submits itself (sized as stage 2's runs job, slurm_runs.sh: 1 h, 16G, 4 cpu;
+# submits itself (sized as stage 2's runs job, slurm_runs.sh: 4 h, 48G, 4 cpu;
 # sbatch's input environment overrides, e.g. SBATCH_TIMELIMIT=03:00:00). --qos
 # from $SIMPLICITY_SLURM_QOS, else $SBATCH_QOS (start_simplicity_session.sh
 # exports SBATCH_QOS=standard). Seeds: the run's recorded

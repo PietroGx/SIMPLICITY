@@ -5,6 +5,16 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.10 — 2026-12-15 — pietro gerletti
+
+### slurm_refresh_runs.sh sized as slurm_runs.sh again
+
+figures_data_processing/slurm_refresh_runs.sh does the same export as
+slurm_runs.sh and was left at 1 h, 16G by v2.7.8 and v2.7.9. Now 4 h, 48G.
+Found in code review. Checked: bash -n. Not run on the cluster.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.9 — 2026-12-15 — pietro gerletti
 
 ### Figure-processing memory raised for N=10000
