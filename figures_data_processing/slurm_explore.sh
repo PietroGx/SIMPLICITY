@@ -2,7 +2,7 @@
 #SBATCH --job-name=fig2_explore
 #SBATCH --array=0-9
 #SBATCH --time=12:00:00
-#SBATCH --mem=16G
+#SBATCH --mem=48G
 #SBATCH --cpus-per-task=4
 #SBATCH --partition=main
 #SBATCH --qos=standard

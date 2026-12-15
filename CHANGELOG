@@ -5,6 +5,23 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.9 — 2026-12-15 — pietro gerletti
+
+### Figure-processing memory raised for N=10000
+
+The time-limit stops of run #20261211-1730 (v2.7.8) had a cause behind
+them: workers killed for memory. sacct and the .err logs: 43, 38 and 29
+oom_kill events in fig2_precompute tasks 0, 7 and 14 (the three that
+timed out), 7 in fig2_runs, 1 in each of the 10 fig2_explore tasks
+("a worker was killed (out of memory?): ... again on 2 process(es)").
+New --mem in figures_data_processing/: slurm_precompute.sh, slurm_explore.sh
+and slurm_runs.sh 48G (were 16G), slurm_warm.sh and pack_cache.sh 32G
+(16G), slurm_tx.sh and slurm_fig1_model.sh 16G (8G; no kill recorded for
+these two). Curta's main nodes have 64 GB or more. v2.7.8's time limits
+stay. Not yet run on the cluster.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.8 — 2026-12-15 — pietro gerletti
 
 ### Figure-processing time limits raised for N=10000

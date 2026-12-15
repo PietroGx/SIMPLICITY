@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=fig2_pack
 #SBATCH --time=08:00:00
-#SBATCH --mem=16G
+#SBATCH --mem=32G
 #SBATCH --cpus-per-task=8
 #SBATCH --partition=main
 #SBATCH --qos=standard
