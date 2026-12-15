@@ -21,12 +21,14 @@
 # ============================================================================
 
 import json
+import math
 import os
 import re
 import shutil
 from datetime import datetime
 
 import simplicity.dir_manager as dm
+import simplicity.settings_manager as sm
 
 import impact_long_shedders_config as cfg
 
@@ -63,6 +65,54 @@ def product_path(phase, stamp, consensus):
         from long_nsr_calibration_plot import _calibrated_long_nsr_path
         return _calibrated_long_nsr_path(os.path.basename(cfg.calibration_dir(stamp)))
     return cfg.table_path(stamp, consensus)
+
+
+def _usable(v):
+    try:
+        return math.isfinite(float(v)) and float(v) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def product_gaps(phase, stamp, consensus, target_osr_long=None):
+    """What the next stage would look up in `phase`'s product and not find
+    usable (finite, positive): [] when the product is complete."""
+    if phase == "cal_1":
+        from long_nsr_calibration_plot import read_calibrated_long_nsr
+        sp = sm.read_standard_parameters_values()
+        target = cfg.SETTINGS["targets"]["osr_long"] if target_osr_long is None else target_osr_long
+        try:
+            by_group = read_calibrated_long_nsr(os.path.basename(cfg.calibration_dir(stamp)), target)
+        except (OSError, ValueError, KeyError) as e:
+            return [f"unreadable ({e})"]
+        gaps = []
+        for s in cfg.SCENARIOS:
+            f = cfg.derive_scenario_params(s, sp)
+            if not f["is_long"]:
+                continue
+            try:
+                v = cfg.lookup_long_nsr(by_group, f["tau_3_long"], f["R_long"])
+            except KeyError:
+                v = None
+            if not _usable(v):
+                gaps.append(f"{s['name']} (tau_3_long {f['tau_3_long']}, R_long {f['R_long']}): {v}")
+        return gaps
+    from impact_long_shedders_exp import load_calibration_table
+    try:
+        df = load_calibration_table(cfg.table_path(stamp, consensus))
+    except (OSError, ValueError) as e:
+        return [f"unreadable ({e})"]
+    rows = {r["scenario_name"]: r for _, r in df.iterrows()}
+    gaps = []
+    for s in cfg.SCENARIOS:
+        r = rows.get(s["name"])
+        if r is None:
+            gaps.append(f"{s['name']}: no row")
+            continue
+        cols = ["nucleotide_substitution_rate"] + (
+            ["nucleotide_substitution_rate_long"] if s["long_shedders_ratio"] > 0.0 else [])
+        gaps += [f"{s['name']}: {c} {r[c]}" for c in cols if not _usable(r[c])]
+    return gaps
 
 
 def phase_groups(phase, experiment):
@@ -106,8 +156,8 @@ def targets(phase, stamp):
     return out
 
 
-def delete_phase(phase, stamp, consensus, say=print):
-    """Delete `phase`'s seed directories once its product exists, recording
+def delete_phase(phase, stamp, consensus, say=print, target_osr_long=None):
+    """Delete `phase`'s seed directories once its product is complete, recording
     the phase before the first deletion and the bytes freed after the last.
     Refuses a sealed experiment. Returns the record entry, None when the phase
     left nothing to delete."""
@@ -120,6 +170,10 @@ def delete_phase(phase, stamp, consensus, say=print):
     if not os.path.isfile(product):
         raise RuntimeError(f"[calibration data] {phase}: its result {product} is missing, "
                            f"so its simulation output is kept")
+    gaps = product_gaps(phase, stamp, consensus, target_osr_long)
+    if gaps:
+        raise RuntimeError(f"[calibration data] {phase}: its result {product} is incomplete "
+                           f"({'; '.join(gaps)}), so its simulation output is kept")
     for name in dict.fromkeys(n for n, _, _ in found):
         dm.assert_experiment_writable(name)
     now = lambda: datetime.now().isoformat(timespec="seconds")

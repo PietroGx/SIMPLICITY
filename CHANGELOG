@@ -5,6 +5,40 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.11 — 2026-12-15 — pietro gerletti
+
+### Calibration data deletion: three gates, and the N=10000 file's memory
+
+Code review of v2.7.3-v2.7.9.
+
+- calibration_data.py: `delete_phase` tested only that the phase's result
+  file exists. The cal_1 fit skips a group it cannot invert and still writes
+  the file, so the data went and cal_2 died later on the missing row. New
+  `product_gaps`: cal_1's calibrated long NSR must give a finite, positive
+  value for every scenario with long shedders at the run's target (through
+  `read_calibrated_long_nsr` and `lookup_long_nsr`); cal_2's frozen table
+  must hold a usable row for every scenario. Any gap: RuntimeError, data kept.
+- run_impact_long_shedders_pipeline.py: `report_simulation_health` returns
+  whether it ran and every grid point had all its seeds valid; if not, the
+  phase's data is kept ("<phase> data kept" step, run goes on) and a resume
+  rechecks. Limit: a run that finishes is sealed, so data kept this way in a
+  completed run stays until removed by hand.
+- Same file: a resume of a run whose recorded experiment_settings.json has
+  no `keep_calibration_data` (launched before v2.7.7) keeps its calibration
+  data; a resume that rewrites the record for new slurm resources leaves the
+  key absent.
+- impact_long_shedders_burn_in_N10000_T1095.json: `slurm.mem` 8G -> 12G,
+  `orchestrator_cpus` 4 -> 2 (the values run #20261211-1730 needed on its
+  command line: --slurm-mem 12G --cal-workers 2).
+
+Checked: tests/test_calibration_data_deletion.py (new cases for the three
+gates), test_orchestrator_job, test_consensus_pipelines, test_auto_calibration,
+test_run_export, test_experiment_settings, test_resume_slurm_resources,
+test_launcher_args: all pass. tests/test_run_export.py's fixture now writes a
+real calibrated file and table. Not run on the cluster.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.10 — 2026-12-15 — pietro gerletti
 
 ### slurm_refresh_runs.sh sized as slurm_runs.sh again

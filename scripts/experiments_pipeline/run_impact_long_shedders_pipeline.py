@@ -188,6 +188,7 @@ def report_simulation_health(experiment, groups, log_fh, label,
                              skip_outputs=()):
     """Per-grid-point completeness and an extinction/saturation autopsy of
     anything that ended early. Reporting only -- never aborts the run.
+    Returns True only if it ran and every grid point had all its seeds valid.
 
     Scoped to ONE phase's groups since 8e: the experiment holds every phase,
     and each group carries its own n_seeds, so an unscoped report would mix
@@ -218,18 +219,20 @@ def report_simulation_health(experiment, groups, log_fh, label,
         result = subprocess.run(cmd, capture_output=True, text=True, env=env)
     except Exception as exc:
         _failed(f"could not be run ({type(exc).__name__}: {exc})")
-        return
+        return False
     for stream in (result.stdout, result.stderr):
         for line in stream.splitlines():
             _log(log_fh, line)
     if result.returncode != 0:
         _failed(f"exited {result.returncode}")
-        return
+        return False
     valid = [tuple(map(int, m)) for m in re.findall(r'Valid simulations: (\d+)/(\d+)', result.stdout)]
+    points = sum(int(k) for k in re.findall(r'\((\d+) grid point\(s\)', result.stdout))
     _say(log_fh, f"  health, {label}: {sum(v for v, _ in valid)}/{sum(n for _, n in valid)} "
                  f"simulations valid (detail in the log)")
     step(f"health, {label.split(' (')[0]}", True,
          f"{sum(v for v, _ in valid)}/{sum(n for _, n in valid)} simulations valid")
+    return bool(valid) and len(valid) == points and all(v >= n for v, n in valid)
 
 
 def submit_sanity_plots(stamp, target_osr_std, target_osr_long, log_fh,
@@ -343,6 +346,16 @@ def settings_conflict(s, stamp, consensus):
     return sorted(k for k in now if prior.get(k) != now[k])
 
 
+def recorded_before_keep_key(stamp, consensus):
+    """True when this run's recorded settings predate keep_calibration_data
+    (launched before v2.7.7): its calibration data is then kept."""
+    path = recorded_settings_path(stamp, consensus)
+    if not os.path.exists(path):
+        return False
+    with open(path) as fh:
+        return "keep_calibration_data" not in json.load(fh)
+
+
 def record_settings(s, stamp, consensus):
     """Write the run's settings into its setup_data/ and point every stage at
     that copy. A second invocation into the same run (--resume, --skip-cal1)
@@ -366,7 +379,15 @@ def record_settings(s, stamp, consensus):
                 f"{k} {prior['slurm'][k]} -> {v}" for k, v in now.items()
                 if prior["slurm"][k] != v) + f", recorded in {path}", flush=True)
             prior["slurm"].update(now)
+            legacy = recorded_before_keep_key(stamp, consensus)
             es.write(prior, path)
+            if legacy:   # keep the key absent: it marks a pre-v2.7.7 run
+                with open(path) as fh:
+                    raw = json.load(fh)
+                raw.pop("keep_calibration_data", None)
+                with open(path + ".tmp", "w") as fh:
+                    fh.write(es.dumps(raw))
+                os.replace(path + ".tmp", path)
     else:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         es.write(s, path)
@@ -638,6 +659,7 @@ def _main():
     for name in run_experiments:
         dm.assert_experiment_writable(name)
     dm.mark_experiment_started(numbered)
+    legacy_keep = recorded_before_keep_key(args.stamp, consensus)
     settings_file = record_settings(eff, args.stamp, consensus)
     record_code_version(args.stamp, consensus, eff["slurm"], args.settings)
 
@@ -680,9 +702,13 @@ def _main():
                         if auto else ""))
 
         deleted = cd.read_record(args.stamp, consensus)
-        keep_cal = eff["keep_calibration_data"]
-        _log(log_fh, "calibration data: " + ("kept (keep_calibration_data)" if keep_cal else
-                     "each phase's simulation output deleted once its result is written"))
+        keep_cal = eff["keep_calibration_data"] or legacy_keep
+        if legacy_keep:
+            _log(log_fh, "calibration data: kept, the recorded settings predate "
+                         "keep_calibration_data (launched before v2.7.7)", console=True)
+        else:
+            _log(log_fh, "calibration data: " + ("kept (keep_calibration_data)" if keep_cal else
+                         "each phase's simulation output deleted once its result is written"))
 
         def skip_deleted(phase):
             product = cd.product_path(phase, args.stamp, consensus)
@@ -697,11 +723,18 @@ def _main():
             if deleted[phase].get("status") != "deleted":
                 delete_data(phase)
 
-        def delete_data(phase):
+        def delete_data(phase, healthy=True):
             if keep_cal:
                 return
+            if not healthy:
+                _log(log_fh, f"[calibration data] {phase}: simulation output kept, its health "
+                             f"report did not run or found invalid simulations; a --resume "
+                             f"rechecks it and deletes it then", console=True)
+                step(f"{phase} data kept", True, "health report not clean")
+                return
             start(f"{phase} data deleted")
-            entry = cd.delete_phase(phase, args.stamp, consensus, say=lambda m: _log(log_fh, m, console=True))
+            entry = cd.delete_phase(phase, args.stamp, consensus, say=lambda m: _log(log_fh, m, console=True),
+                                    target_osr_long=args.target_osr_long)
             done(f"{phase} data deleted", note=f"{entry['bytes'] / 1e9:.1f} GB freed" if entry else "nothing to delete")
 
         if "cal_1" in deleted:
@@ -725,11 +758,11 @@ def _main():
 
             # read the groups off the experiment rather than rebuilding the names
             # here: the phase that wrote them is the authority on what it wrote
-            report_simulation_health(
+            healthy = report_simulation_health(
                 numbered, groups_of_phase(dm.get_groups(numbered), 'calib_long'),
                 log_fh, "stage 1 (long shedders alone)",
                 skip_outputs=CALIBRATION_SKIPPED_OUTPUTS)
-            delete_data("cal_1")
+            delete_data("cal_1", healthy)
 
         if "cal_2" in deleted:
             skip_deleted("cal_2")
@@ -749,11 +782,11 @@ def _main():
                       "--slurm-time", args.slurm_time], log_fh)
             done("cal_2")
 
-            report_simulation_health(
+            healthy = report_simulation_health(
                 numbered, [calib_std_group()],
                 log_fh, "stage 2 (standard alone)",
                 skip_outputs=CALIBRATION_SKIPPED_OUTPUTS)
-            delete_data("cal_2")
+            delete_data("cal_2", healthy)
 
         for mode in args.consensus:
             start(f"experiment ({mode})")

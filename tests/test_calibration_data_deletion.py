@@ -9,7 +9,10 @@ experiment is test_smoke_*, stamps test-calibration-data-N. No simulation
 runs: the pipeline's main() is driven with its stages stubbed. Checked:
 delete_phase removes exactly the phase's seed directories (main and auto
 calibration experiments) and keeps everything else, records groups and bytes,
-refuses without the phase's result or on a sealed experiment; main() deletes
+refuses without the phase's result, with an incomplete one (a cohort or
+scenario missing, a non-finite rate) or on a sealed experiment; main() deletes
+only after a clean health report (kept otherwise, deleted on a resume), keeps
+a pre-v2.7.7 run's data on resume; main() deletes
 after each phase, keeps everything with keep_calibration_data, and on a resume
 skips a deleted phase and its health report, refusing when its result is gone;
 the settings key's default, validation and smoke copy.
@@ -42,6 +45,9 @@ import experiment_settings as es                                  # noqa: E402
 import impact_long_shedders_config as cfg                         # noqa: E402
 import calibration_data as cd                                     # noqa: E402
 import run_impact_long_shedders_pipeline as runner                # noqa: E402
+import long_nsr_calibration_plot as lp                            # noqa: E402
+import pandas as pd                                               # noqa: E402
+import simplicity.settings_manager as sm                          # noqa: E402
 
 MODE = 'distribution'
 GROUPS = ['calib_long__SOT', 'calib_long__HIV_low+HIV_high', 'calib_std__standard_only', 'exp__control']
@@ -79,6 +85,28 @@ def experiment(d, groups):
     dm.mark_experiment_started(os.path.basename(d))
 
 
+def write_cal1_result(stamp, drop=0, value=1e-3):
+    """cal_1's calibrated long NSR, one row per cohort cal_2 looks up, less the first `drop`."""
+    pairs = cfg.unique_long_tau_r_long_pairs(sm.read_standard_parameters_values())[drop:]
+    with contextlib.redirect_stdout(io.StringIO()):
+        lp.write_calibrated_long_nsr(os.path.basename(cfg.calibration_dir(stamp)), {p: value for p in pairs},
+                                     cfg.SETTINGS['targets']['osr_long'], 'exp')
+
+
+def write_table(stamp, drop=0):
+    """cal_2's frozen table, one row per scenario, less the first `drop`."""
+    sp = sm.read_standard_parameters_values()
+    rows = []
+    for sc in cfg.SCENARIOS[drop:]:
+        f = cfg.derive_scenario_params(sc, sp)
+        rows.append({k: f[k] for k in ('scenario_name', 'tau_3_long', 'long_shedders_ratio',
+                                       'susceptibility_long', 'R_long')}
+                    | {'R': 1.0, 'IH_virus_emergence_rate': 0.1, 'nucleotide_substitution_rate': 1e-4,
+                       'nucleotide_substitution_rate_long': 1e-3 if f['is_long'] else None})
+    os.makedirs(os.path.dirname(cfg.table_path(stamp, MODE)), exist_ok=True)
+    pd.DataFrame(rows).to_csv(cfg.table_path(stamp, MODE), index=False)
+
+
 def make_run(table=True, cal1_result=True):
     """A fake run after cal_2's sweep: (stamp, main dir, auto dir)."""
     _n[0] += 1
@@ -88,10 +116,10 @@ def make_run(table=True, cal1_result=True):
     experiment(auto, LOOPS)
     name = os.path.basename(main)
     if cal1_result:
-        put(os.path.join(main, 'Fit_results', f'{name}_calibrated_long_nsr.csv'), 'nsr')
+        write_cal1_result(stamp)
     put(os.path.join(main, 'Fit_results', f'{name}_osr_per_seed_long.csv'), 'osr')
     if table:
-        put(cfg.table_path(stamp, MODE), 'table')
+        write_table(stamp)
     return stamp, main, auto
 
 
@@ -169,16 +197,47 @@ def test_refusals():
     except RuntimeError as e:
         out = 'refused' if 'sealed' in str(e) else str(e)
     check('a sealed experiment: refused, nothing deleted', (out, tree(main, auto) == before), ('refused', True))
+    for phase, label, spoil in (
+            ('cal_1', 'a cohort missing from the calibrated long NSR', lambda st: (
+                os.remove(cd.product_path('cal_1', st, MODE)), write_cal1_result(st, drop=1))),
+            ('cal_1', 'a NaN calibrated long NSR', lambda st: (
+                os.remove(cd.product_path('cal_1', st, MODE)), write_cal1_result(st, value=float('nan')))),
+            ('cal_1', 'a calibrated long NSR against another target', lambda st: (
+                os.remove(cd.product_path('cal_1', st, MODE)),
+                lp.write_calibrated_long_nsr(os.path.basename(cfg.calibration_dir(st)),
+                                             {p: 1e-3 for p in cfg.unique_long_tau_r_long_pairs(
+                                                 sm.read_standard_parameters_values())}, 0.5, 'exp'))),
+            ('cal_2', 'a scenario missing from the frozen table', lambda st: write_table(st, drop=1))):
+        stamp, main, auto = make_run()
+        with contextlib.redirect_stdout(io.StringIO()):
+            spoil(stamp)
+        before = tree(main, auto)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                cd.delete_phase(phase, stamp, MODE)
+            out = 'deleted'
+        except RuntimeError as e:
+            out = 'refused' if 'incomplete' in str(e) and 'kept' in str(e) else str(e)
+        check(f'{phase}, {label}: refused, nothing deleted, nothing recorded',
+              (out, tree(main, auto) == before, cd.read_record(stamp, MODE)), ('refused', True, {}))
+    stamp, main, auto = make_run()
+    check('a complete run: no gaps in either product',
+          (cd.product_gaps('cal_1', stamp, MODE), cd.product_gaps('cal_2', stamp, MODE)), ([], []))
 
 
-def drive(stamp, *extra, keep=None, log_name='run'):
+def drive(stamp, *extra, keep=None, log_name='run', healthy=lambda label: True, fail_at=None):
     """main() with every stage stubbed: (outcome, log text, stage scripts run, health labels)."""
     stubbed = ('run_stage', 'report_simulation_health', 'submit_sanity_plots',
                'wait_for_sanity_plots', 'write_artifacts_archive', 'effective_settings')
     real = {n: getattr(runner, n) for n in stubbed}
     stages, health = [], []
-    runner.run_stage = lambda cmd, fh: stages.append(os.path.basename(cmd[1]))
-    runner.report_simulation_health = lambda exp, groups, fh, label, **k: health.append(label.split(' (')[0])
+    def stage(cmd, fh):
+        stages.append(os.path.basename(cmd[1]))
+        if stages[-1] == fail_at:
+            raise SystemExit(f'[FAILED] test stage {fail_at}')
+    runner.run_stage = stage
+    runner.report_simulation_health = lambda exp, groups, fh, label, **k: (
+        health.append(label.split(' (')[0]), healthy(label.split(' (')[0]))[1]
     runner.submit_sanity_plots = lambda *a, **k: []
     runner.wait_for_sanity_plots = lambda *a, **k: None
     runner.write_artifacts_archive = lambda *a, **k: None
@@ -255,6 +314,85 @@ def test_main():
           ('SystemExit' in outcome and 'new --stamp' in outcome, stages), (True, []))
 
 
+def test_health_gate():
+    # stage 1's health report not clean: cal_1 kept, the run goes on, cal_2 deleted
+    stamp, main, auto = make_run()
+    outcome, log, stages, health = drive(stamp, healthy=lambda label: label != 'stage 1',
+                                         fail_at='impact_long_shedders_exp.py')
+    rec = cd.read_record(stamp, MODE)
+    check('health not clean for cal_1: run goes on, cal_1 kept, cal_2 deleted',
+          (outcome, sorted(rec), len(seeds_of(main, 'calib_long__SOT')), len(seeds_of(main, 'calib_std__standard_only'))),
+          ('SystemExit: [FAILED] test stage impact_long_shedders_exp.py', ['cal_2'], 2, 0))
+    check('health not clean for cal_1: the keep is logged',
+          '[calibration data] cal_1: simulation output kept' in log, True)
+    check('health not clean for cal_1: the keep is an ok step, not a failure',
+          bool(re.search(r'cal_1 data kept\s+ok\s', log)), True)
+    outcome, log, stages, health = drive(stamp, '--resume', log_name='resume')
+    check('resume with a clean report: cal_1 rerun and its data deleted',
+          (outcome, stages[0], cd.read_record(stamp, MODE).get('cal_1', {}).get('status'),
+           seeds_of(main, 'calib_long__SOT')),
+          ('reached', 'impact_long_shedders_cal_1.py', 'deleted', []))
+
+    # report_simulation_health's verdict, on the checker's output
+    real_run = runner.subprocess.run
+
+    class R:
+        def __init__(self, rc, out):
+            self.returncode, self.stdout, self.stderr = rc, out, ''
+    grid = ('=== group calib_long__SOT   (2 grid point(s), n_seeds=2) ===\n'
+            '  │  Valid simulations: {}/2\n  │  Valid simulations: {}/2\n')
+    for label, res, want in (('every seed valid', R(0, grid.format(2, 2)), True),
+                             ('one seed invalid', R(0, grid.format(2, 1)), False),
+                             ('a grid point unreported', R(0, grid.format(2, 2).rsplit('  │', 1)[0]), False),
+                             ('checker exited 1', R(1, grid.format(2, 2)), False),
+                             ('nothing reported', R(0, ''), False)):
+        runner.subprocess.run = lambda *a, **k: res
+        steps = list(runner.RUN['steps'])
+        fails_before = list(runner.HEALTH_REPORT_FAILURES)
+        try:
+            got = runner.report_simulation_health('test_exp', ['calib_long__SOT'], io.StringIO(), 'test stage')
+        finally:
+            runner.subprocess.run = real_run
+            runner.RUN['steps'][:] = steps
+            runner.HEALTH_REPORT_FAILURES[:] = fails_before
+        check(f'report_simulation_health, {label}: {want}', got, want)
+
+
+def test_legacy_record():
+    # a run recorded before v2.7.7 (no keep_calibration_data key): resumed, its data is kept
+    stamp, main, auto = make_run()
+    drive(stamp, keep=True, fail_at='impact_long_shedders_exp.py')
+    path = runner.recorded_settings_path(stamp, MODE)
+    raw = json.load(open(path))
+    raw.pop('keep_calibration_data')
+    with open(path, 'w') as fh:
+        json.dump(raw, fh)
+    before = tree(main, auto)
+    outcome, log, stages, health = drive(stamp, '--resume', log_name='resume', fail_at='impact_long_shedders_exp.py')
+    check('pre-v2.7.7 record, resumed: stopped at the experiment, nothing deleted, no record',
+          (outcome, before - tree(main, auto), os.path.exists(cd.record_path(stamp, MODE))),
+          ('SystemExit: [FAILED] test stage impact_long_shedders_exp.py', set(), False))
+    check('pre-v2.7.7 record, resumed: the keep is logged',
+          'kept, the recorded settings predate keep_calibration_data' in log, True)
+    outcome, log, stages, health = drive(stamp, '--resume', '--slurm-mem', '12G', log_name='resume_mem')
+    rec_s = json.load(open(path))
+    check('pre-v2.7.7 record, resumed with new --slurm-mem: mem recorded, key still absent, nothing deleted',
+          (outcome, rec_s['slurm']['mem'], 'keep_calibration_data' in rec_s, before - tree(main, auto)),
+          ('reached', '12G', False, set()))
+
+    # a run recorded with the key false still deletes on resume
+    stamp, main, auto = make_run()
+    drive(stamp, keep=True, fail_at='impact_long_shedders_exp.py')
+    path = runner.recorded_settings_path(stamp, MODE)
+    raw = json.load(open(path))
+    raw['keep_calibration_data'] = False
+    with open(path, 'w') as fh:
+        json.dump(raw, fh)
+    outcome, log, stages, health = drive(stamp, '--resume', log_name='resume')
+    check('record with keep_calibration_data false, resumed: both phases deleted',
+          (outcome, sorted(cd.read_record(stamp, MODE))), ('reached', ['cal_1', 'cal_2']))
+
+
 def test_settings():
     path = os.path.join(es.SETTINGS_DIR, 'impact_long_shedders_N3000_T1095.json')
     raw = json.load(open(path))
@@ -273,6 +411,8 @@ if __name__ == '__main__':
     print('-- delete_phase --');   test_delete_phase()
     print('-- refusals --');       test_refusals()
     print('-- main() --');         test_main()
+    print('-- health gate --');    test_health_gate()
+    print('-- pre-v2.7.7 record --'); test_legacy_record()
     print('-- settings key --');   test_settings()
     print('\nCALIBRATION DATA DELETION PASSED' if not fails else f'\nFAILED: {fails}')
     raise SystemExit(1 if fails else 0)

@@ -96,11 +96,11 @@
   },
   "consensus": "distribution",
   "slurm": {
-    "mem": "8G",
+    "mem": "12G",
     "mem_cal2": "8G",
     "time": "1-00:00:00",
     "qos": "standard",
-    "orchestrator_cpus": 4,
+    "orchestrator_cpus": 2,
     "orchestrator_mem": "16G",
     "orchestrator_time": "6-00:00:00"
   },

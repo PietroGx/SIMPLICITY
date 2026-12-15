@@ -414,11 +414,20 @@ def test_calibration_deleted():
     D = lambda *p: os.path.join(root, 'Data', *p)
     for d in (cal, auto):
         put(D(d, 'experiment_state.json'), '{}')
-    put(D(cal, 'Fit_results', f'{cal}_calibrated_long_nsr.csv'), 'nsr')
+    shutil.copytree(os.path.join(REPO, 'Data', '00_Reference_parameters'), D('00_Reference_parameters'))
     put(D(auto, '01_Settings', 'settings.json'),
         json.dumps({'groups': [{'name': 'loop1__calib_long__SOT', 'n_seeds': 2}], 'simulations': []}))
     put(D(auto, '04_Output', 'loop1__calib_long__SOT', 'sim_000__test', 'seed_0000', 'x.csv'), 'loop')
     code = ('import sys; sys.path[:0] = sys.argv[1:3]; import calibration_data as c\n'
+            'import impact_long_shedders_config as cfg, long_nsr_calibration_plot as lp, pandas as pd\n'
+            'import simplicity.settings_manager as sm\n'
+            'sp = sm.read_standard_parameters_values()\n'
+            'lp.write_calibrated_long_nsr(c.os.path.basename(cfg.calibration_dir(sys.argv[3])),\n'
+            '    {k: 1e-3 for k in cfg.unique_long_tau_r_long_pairs(sp)}, cfg.SETTINGS["targets"]["osr_long"], "exp")\n'
+            'pd.DataFrame([dict(scenario_name=s["name"], tau_3_long=0.0, long_shedders_ratio=s["long_shedders_ratio"],\n'
+            '    susceptibility_long=1.0, R=1.0, IH_virus_emergence_rate=0.1, R_long=0.0,\n'
+            '    nucleotide_substitution_rate=1e-4, nucleotide_substitution_rate_long=1e-3) for s in cfg.SCENARIOS]\n'
+            '    ).to_csv(cfg.table_path(sys.argv[3], "distribution"), index=False)\n'
             'for p in ("cal_1", "cal_2"): c.delete_phase(p, sys.argv[3], "distribution")')
     r = subprocess.run([PY, '-I', '-c', code, REPO, os.path.join(REPO, 'scripts', 'experiments_pipeline'), s],
                        cwd=root, env=ENV, capture_output=True, text=True)
