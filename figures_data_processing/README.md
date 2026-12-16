@@ -20,23 +20,24 @@ Design and the decisions behind each panel: `tests/artifacts/STUDIO_PLAN.md`.
 ```
 Data/figures/<name>_<stamp>/    one experiment (layout.py, sweep.py --print-paths)
   exploration/                  the store: what panels.py and explore.py read
-    cache/<build>/              clade builds, keyed by parameters and a hash of
-                                the code that produced them
-    cache/_explore/ _panels/    the exploration tabs' caches
+    cache/<build>/              clade builds, keyed by parameters and the version
+                                of the record kind clade_build (kinds.py)
+    cache/_explore/ _panels/    the exploration tabs' saved records (<kind>_<key>.rec)
     runs/     55 MB             phylogeny + sparse lineage frequency, 250 runs (120 time points),
                                 export_clade_explorer.py
     tx/                         per-day 2x2 transmission counts by host type, and per-day
                                 jump tables per transmitter type (export_transmissions.py)
   fig1_model/                   Figure 1's model frames + index.json (fig1_model.py export), packed
   fig1/                         fig1.json + index.json, Figure 1's data (fig1.py build), local only
-  fig3/ fig4/ fig5/ cache/      each figure's panel cache (layout.MEMO_HOME)
+  fig3/ fig4/ fig5/ cache/      each figure's saved records (layout.MEMO_HOME)
 ```
 
-The builds stay at `exploration/cache/<build>`: `panels._build_dir` is in every
-panel cache key, so moving them would discard every warmed panel.
+The builds stay at `exploration/cache/<build>`. A saved record that reads a
+build is keyed by the build's content, not by its place or its file times.
 `python -I figures_data_processing/layout.py migrate [--apply] [--prune]` moves a
-pre-v2.5.21 store into this layout; `--prune` deletes builds at another code
-hash and caches older than the oldest current build.
+pre-v2.5.21 store into this layout; `--prune` deletes builds at another version,
+`.json` memos from before `records.py`, and saved records at another version of
+their kind or keyed on a clade build that is no longer there.
 
 **`runs/` is not deletable.** It is the only source for the phylogeny, the
 Muller plot and the episode grid. The artifact-era `clades/` store and
@@ -44,16 +45,23 @@ Muller plot and the episode grid. The artifact-era `clades/` store and
 with `tests/clade_formation_grid.py --json`.
 
 A clade build's key is
-`k7_w15_p0.1_lo0.1_hi0.9_post__<hash of compute.py AND clustering.py>`. Both,
-because a clade build is the output of both: an uncommitted one-line change to
-the clade walk once altered what a clade is while `compute.py` was untouched,
-and 24 builds carried the new maths under a key claiming the old.
+`k7_m0.01_w15_p0.1_lo0.1_hi0.9_post__<version of clade_build>`
+(`compute.code_hash()`): `v<n>` once the version ledger (`versions.py`) holds
+the kind, `dev-<digest>` until then. The digest covers every function the build
+calls, in `compute.py`, `prep/clade_preprocess.py` and `simplicity/clustering.py`
+alike: an uncommitted one-line change to the clade walk once altered what a
+clade is while `compute.py` was untouched, and 24 builds carried the new maths
+under a key claiming the old. Its `index.json` names the kind and version, the
+seeds of each scenario and the content digest of each scenario file, taken when
+the file is written; `tx/index.json` and `runs/index.json` do the same.
 
-The panel cache sits in each figure's `cache/` (exploration tabs: `exploration/cache/_panels/`), keyed by the request and by a hash
-of **both** `compute.py` and `panels.py`. The set of clade builds used to be in
-that key, because panel 4 reads every build; panel 4 now caches one ROW per
-build instead, so adding a build no longer discards every other panel's answer.
-That took panel 4 from 30.4 s to 15 ms warm.
+Every other saved record is one file `<kind>_<key>.rec` written by `records.py`
+(each figure's `cache/`; exploration tabs: `exploration/cache/_panels/` and
+`_explore/`): line 1 says what made it, line 2 is the data. The key is the
+record kind (`kinds.py`), the kind's version, the request, and the content
+digests of the records it reads. No file time and no upstream code is in it: a
+build recomputed to the same content keeps every record that reads it, and an
+edit re-keys only the kinds whose own functions changed.
 
 **`runs/` is not good enough for episodes.** It is downsampled to 120 time
 points about 9 days apart; episode rise times land at 30-39 days, so a whole
@@ -77,7 +85,7 @@ below a fraction of the peak, prominence base); hidden time from emergence in
 host or from first transmission; first or largest breakout. Its settings are
 its own (`sd*`), never the build parameters. At Figure 5's rules it returns
 exactly what `/api/run_daily` does, which `check_explore.py` asserts clade by
-clade. `explore.py` is in no cache key, so editing it orphans nothing.
+clade. `explore()` itself saves nothing, so editing it re-keys nothing.
 
 Figure 5 (the studio's tab 5) always measures with the detection tabs'
 rules (`/api/explore_panel`, every simulation). The clade build's own episodes
@@ -174,8 +182,8 @@ one `.tar.gz` per section (exploration, fig2..fig5, fig1_model), only
 builds at the current hash, split into `_partNN` files of at most 1 GB that each
 unpack on their own, plus a manifest with checksums and the extract line. A
 missing `tx/` or `runs/` is a warning, a partial grid is a refusal (exit 3).
-The warm pass skips a memo only if its file exists, and the file name carries
-the hash of the code that computes it, so a changed panel re-warms itself.
+The warm pass skips a saved record only if its file exists, and the key in the
+file name holds the version of its record kind, so a changed panel re-warms itself.
 
 ## The run export
 

@@ -1,13 +1,12 @@
 """Step 5 against the page it replaces (test_reference_page/ A14-A17): Figure 3's
 violin and intensity ratio (panels.panel2), Figure 1's half50
 (fig1_readoff), the m_T tab's size curve and table (panels.across_size). Then
-the memo and the keys: only p2 (and episodes, v2.6.45) re-keys; every other panels.scoped_hash and
-explore's hashes are as at BASE_COMMIT. Works in a throwaway directory, never
-on Data/.
+the memo and the keys: every record kind is keyed by the version of its digest
+(test_kinds.ledger_check). Works in a throwaway directory, never on Data/.
 
     python figures_data_processing/test_step5.py [--dir DIR]
 """
-import argparse, base64, importlib.util, json, math, os, shutil, subprocess, sys, tempfile
+import argparse, base64, json, math, os, shutil, sys, tempfile
 from decimal import Decimal, ROUND_HALF_UP
 
 import numpy as np
@@ -22,9 +21,6 @@ import fig1                                                       # noqa: E402
 import fig1_readoff                                               # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
-BASE_COMMIT = "7e9c3bb"   # v2.6.35, before step 5
-RE_KEYED = {"p2", "episodes"}   # episodes: v2.6.45 means (test_episodes_means.py)
-PREV_COMMIT = "411dec3"   # v2.6.38, before across_size's ref and outbreaks' v2.6.39 fields
 ok = fail = 0
 
 
@@ -143,12 +139,12 @@ def a17(top):
     print("A17 (across_size):")
     j = load("A17")
     store = os.path.join(top, "test_step5_store")
-    real = panels.across
+    real = panels._across, panels._in_across
     ans, calls = {}, []
+    panels._in_across = lambda s, p: {"across": "test"}      # the made-up across answers are no saved records
     for k, (name, a) in enumerate(j["inputs"].items()):
-        panels.across = lambda s, q, a=a: calls.append(q) or dict(a, params=panels.clean_params(q))
+        panels._across = lambda s, p, a=a: calls.append(p) or dict(a, params=p)
         ans[name] = panels.across_size(f"{store}_{k}", {"k": "7"})
-    panels.across = real
     worst, ms, mt = 0.0, 0, 0
     for c in j["cases"]:
         r, vals = ans[c["settings"]["data"]], j["inputs"][c["settings"]["data"]]["values"]
@@ -190,15 +186,17 @@ def a17(top):
     print("    example left row:", json.dumps(r["scenarios"]["control"]["left"][-1]))
     print("    example survival bin:", json.dumps(r["scenarios"]["control"]["survival"][-1]["bins"][1]))
     print("  memo:")
-    panels.across = lambda s, q: calls.append(q) or dict(j["inputs"]["every value"], params=panels.clean_params(q))
+    panels._across = lambda s, p: calls.append(p) or dict(j["inputs"]["every value"], params=p)
     try:
         n0 = len(calls)
         r2 = panels.across_size(f"{store}_0", {"k": "7"})
         check(r2["cached"] and len(calls) == n0, "second call served from the memo, across not asked")
-        f = panels._panel_cache_path(f"{store}_0", "across_size", [panels.clean_params({"k": "7"}), []])
+        import records
+        f = records.path(f"{store}_0", "across_size",
+                         records.key_of(f"{store}_0", "across_size", [panels.clean_params({"k": "7"})])[0])
         check(os.path.exists(f) and os.path.basename(f).startswith("across_size_"), f"memo file {os.path.basename(f)}")
     finally:
-        panels.across = real
+        panels._across, panels._in_across = real
 
 
 def b64(a):
@@ -230,51 +228,13 @@ def p2(top):
     print("    example violin:", json.dumps({k: (x[:3] + ["..."] if isinstance(x, list) else x) for k, x in v.items()}))
 
 
-def base_module(top, path, name):
-    commit = PREV_COMMIT if name.endswith("_prev") else BASE_COMMIT
-    src = subprocess.run(["git", "-C", ROOT, "show", f"{commit}:{path}"], capture_output=True, text=True)
-    if src.returncode:
-        return None
-    f = os.path.join(top, f"{name}.py")
-    open(f, "w").write(src.stdout)
-    spec = importlib.util.spec_from_file_location(name, f)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
 def keys(top):
     print("keys:")
-    import codehash as ch
-    now = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
-    bp = base_module(top, "figures_data_processing/panels.py", "test_step5_panels_base")
-    be = base_module(top, "figures_data_processing/explore.py", "test_step5_explore_base")
-    if bp is None or be is None:
-        check(False, f"git show {BASE_COMMIT} failed")
-        return
-    base = {t: bp.scoped_hash(t) for t in bp.MEMO_DEPS}
-    same = {t for t in base if base[t] == now[t]}
-    check(same == set(base) - RE_KEYED, f"unchanged since {BASE_COMMIT}: {sorted((t, now[t]) for t in same)}")
-    check(all(base[t] != now[t] for t in RE_KEYED), f"re-keyed: {[(t, base[t], now[t]) for t in RE_KEYED]}")
-    check(set(now) - set(base) == {"across_size"} and panels._deps("across") < panels._deps("across_size"),
-          f"new: across_size {now['across_size']}, on across's deps")
-    ek = lambda m: {"panel": ch.names_hash(vars(m), ob._panel_deps()),
-                    "meta": ch.names_hash(vars(m), ("_run_meta_build", "_hosts_of"))}
-    check(ek(be) == ek(explore), f"explore's panel and meta hashes as at {BASE_COMMIT}: {ek(explore)}")
-    import clades
-    pp = base_module(top, "figures_data_processing/panels.py", "test_step5_panels_prev")
-    pe = base_module(top, "figures_data_processing/explore.py", "test_step5_explore_prev")
-    po = base_module(top, "figures_data_processing/outbreaks.py", "test_step5_outbreaks_prev")
-    pc = base_module(top, "figures_data_processing/clades.py", "test_step5_clades_prev")
-    if None in (pp, pe, po, pc):
-        check(False, f"git show {PREV_COMMIT} failed")
-        return
-    prev = {t: pp.scoped_hash(t) for t in pp.MEMO_DEPS}
-    check({t for t in prev if prev[t] != now[t]} == {"across_size", "episodes"} and set(prev) == set(now),
-          f"since {PREV_COMMIT} only across_size and episodes (v2.6.45) re-key: {prev['across_size']} -> {now['across_size']}")
-    check(ek(pe) == ek(explore), f"explore's hashes as at {PREV_COMMIT}")
-    check(po.own_hash() != ob.own_hash(), f"outbreaks.own_hash re-keys: {po.own_hash()} -> {ob.own_hash()}")
-    check(pc.own_hash() != clades.own_hash(), f"clades.own_hash re-keyed in v2.6.43 (sib_rank, second root, total_tx): {pc.own_hash()} -> {clades.own_hash()}")
+    import kinds
+    import test_kinds as tk
+    tk.ledger_check(check)
+    check(kinds.KINDS["across_size"]["inputs"] == ("across",) and kinds.digest("across_size") != kinds.digest("across"),
+          "across_size is its own kind, keyed on the across record it reads")
 
 
 def main():

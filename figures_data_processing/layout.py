@@ -3,13 +3,17 @@
     Data/figures/<exp_name>_<stamp>/
         exploration/            the store: panels.py and explore.py read it
             cache/<build>/      the clade grid, one build per parameter set
-            cache/_explore/     the exploration tabs' cache (explore.py)
-            cache/_panels/      the exploration tabs' panel cache (across, daily, episodes)
+            cache/_explore/     saved records of EXPLORE_KINDS (explore.py, outbreaks.py, clades.py)
+            cache/_panels/      saved records of across, across_ci, across_size, daily
+            experiment.json     the experiment's name and stamp
             tx/                 the transmission table (export_transmissions.py)
             runs/               the per-seed export behind the Muller plots
         fig1_model/             Figure 1's model frames (fig1_model.py), made where the output is
         fig1/                   Figure 1 (fig1.py), built locally, never packed
-        fig3/ fig4/ fig5/       cache/: that figure's panel cache
+        fig3/ fig4/ fig5/       cache/: that figure's saved records (MEMO_HOME)
+
+A saved record is <kind>_<key>.rec (records.py); its key holds no path and no
+file time, so a packed and unpacked store answers from the same records.
 
 Packed into Data_Export/<exp_name>_#<stamp>/figures/ (the run export's figures
 folder, scripts/run_export.py; Data_Export/figures/<exp_name>_<stamp>/ until
@@ -48,10 +52,9 @@ LOCAL = ("fig1",)
 # panel-cache tag -> the figure it serves; tags not listed serve the exploration tabs
 MEMO_HOME = {"p1": "fig4", "p1c": "fig4", "p1h": "fig4",
              "p2": "fig3", "p3": "fig5", "p3b": "fig5"}
-# panel-cache tags that read a clade build (panels.MEMO_DEPS); only these can be
-# older than the build they read. _explore, p2 and daily never read one.
-READS_BUILDS = ("p1", "p1c", "p1h", "p3", "p3b", "episodes", "across",
-                "across_ci", "across_size")
+# record kinds kept under exploration/cache/_explore
+EXPLORE_KINDS = ("anchors", "explore_panel", "outbreak_grid", "outbreaks", "run_clades", "clade_counts")
+REC = ".rec"
 LIMIT = 1_000_000_000
 
 
@@ -77,15 +80,16 @@ def memo_dir(store, tag):
     s = os.path.normpath(store)
     if home and os.path.basename(s) == EXPLORATION:
         return os.path.join(os.path.dirname(s), home, "cache")
-    return os.path.join(s, "cache", "_panels")
+    return os.path.join(s, "cache", "_explore" if tag in EXPLORE_KINDS else "_panels")
 
 
 def memo_dirs(store):
-    return sorted({memo_dir(store, t) for t in list(MEMO_HOME) + [None]})
+    return sorted({memo_dir(store, t) for t in list(MEMO_HOME) + [None, EXPLORE_KINDS[0]]})
 
 
 def _tag(fname):
-    return fname.rsplit("_", 1)[0] if fname.endswith(".json") else None
+    """The record kind of a saved record's file name (or of a memo from before records.py)."""
+    return fname.rsplit("_", 1)[0] if fname.endswith((REC, ".json")) else None
 
 
 def _code_hash():
@@ -154,14 +158,29 @@ def route_memos(store, apply, log):
             log.append(f"route  {f} -> {os.path.relpath(d, root_of(store))}")
 
 
-def prune(store, apply, log):
-    """Builds at another code hash, and build-reading caches older than the oldest
-    current build.
+def _stale(path, current, builds):
+    """Why nothing can read the saved record at `path`, or None. Line 1 only."""
+    import json
+    try:
+        with open(path, "rb") as fh:
+            head = json.loads(fh.readline())
+        kind, version, inputs = head["kind"], head["version"], head.get("inputs") or {}
+    except Exception:                                            # noqa: BLE001
+        return "not a saved record"
+    if current.get(kind) != version:
+        return "another version of its record kind"
+    if any(n.split(":")[0] == "clade_build" and c not in builds for n, c in inputs.items()):
+        return "read a clade build that is gone"
+    return None
 
-    A cache is keyed on the code that made it, so a stale one is never served;
-    this is about disk, not correctness. A READS_BUILDS cache written before the
-    first current build existed cannot have read one; the others (_explore, p2,
-    daily) are often written first and are kept.
+
+def prune(store, apply, log):
+    """Builds at another version, memos from before records.py, and saved
+    records nothing can read: at another version of their kind, or keyed on a
+    clade build whose content is no longer on disk.
+
+    A record is keyed on its kind's version and its inputs' content, so a stale
+    one is never served; this is about disk, not correctness.
     """
     h = _code_hash()
     cache = os.path.join(store, "cache")
@@ -190,17 +209,28 @@ def prune(store, apply, log):
             log.append(f"delete {p}  ({why})")
             if apply:
                 shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
-    t0 = min(os.path.getmtime(f) for f in cur) if cur else float("inf")
+    import json
+    import kinds
+    import records
+    current, builds = {k: kinds.version(k) for k in kinds.KINDS}, set()
+    for f in cur:
+        with open(f) as fh:
+            idx = json.load(fh)
+        builds.add(records.index_digest(idx, os.path.dirname(f), [f"clades_{s}.json" for s in idx.get("scenarios", [])]))
     for d in memo_dirs(store):
-        old = [f for f in os.listdir(d) if _tag(f) in READS_BUILDS
-               and os.path.getmtime(os.path.join(d, f)) < t0] if os.path.isdir(d) else []
-        if old:
-            freed += sum(os.path.getsize(os.path.join(d, f)) for f in old)
-            log.append(f"delete {len(old)} caches in {d}  "
-                       + ("(older than the current builds)" if cur else f"(no build at {h})"))
+        why = {}
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            p = os.path.join(d, f)
+            w = ("a memo from before records.py" if f.endswith(".json") else
+                 _stale(p, current, builds) if f.endswith(REC) else None)
+            if w:
+                why.setdefault(w, []).append(p)
+        for w, ps in why.items():
+            freed += sum(os.path.getsize(p) for p in ps)
+            log.append(f"delete {len(ps)} files in {d}  ({w})")
             if apply:
-                for f in old:
-                    os.remove(os.path.join(d, f))
+                for p in ps:
+                    os.remove(p)
     return freed
 
 

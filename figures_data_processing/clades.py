@@ -15,16 +15,13 @@ run's transmissions; a refused start folds into its parent clade.
     clade_counts     every run of a scenario at (k, m_T): counts only
     scenario_clades  chosen runs of a scenario at (k, m_T): run_clades without series
 
-run_clades and clade_counts are memoised through explore._xmemo, keyed on the request, this module's
-code (own_hash) and the run files' content.
+run_clades and clade_counts are saved records through explore._xmemo, keyed on
+the request and the run files' content.
 """
 import base64
-import hashlib
-import os
 
 import numpy as np
 
-import codehash as ch
 import explore
 import outbreaks
 import panels
@@ -399,33 +396,27 @@ def counts_of(obj, k, mt):
     return row
 
 
-OWN_DEPS = ("_dec", "b64", "decode_run", "tree_root", "designate", "defining_rule", "_definers", "clade_info", "label_of", "clade_names",
-            "name_ties", "sampled", "never_sampled", "unseen", "clade_series", "singletons", "_read", "answer",
-            "counts_of", "run_file", "run_index", "group_of", "_file_id", "_run_path")
+def _in_run(store, scen, i, k, mt):
+    """run_clades' input: the run's file in the per-seed export, by content."""
+    runs = panels.run_index(store)["scenarios"].get(scen) or []
+    if not 0 <= i < len(runs):
+        return {}
+    return {"per_seed_export": panels.run_contents(store, scen)[runs[i]["seed"]]}
 
 
-def own_hash():
-    ns = dict(globals(), run_file=panels.run_file, run_index=panels.run_index,
-              group_of=outbreaks.group_of)
-    return ch.names_hash(ns, OWN_DEPS, extra=repr([UNIT, RULES, ORIGIN_RULES, NOTES, UNSEEN_NOTE, _DT, EDGE, panels.RUNS_DIR]))
+def _in_scenario(store, scen, k, mt):
+    """clade_counts' inputs: every file of the scenario in the per-seed export."""
+    return {f"per_seed_export:{s}": c for s, c in panels.run_contents(store, scen).items()}
 
 
-_IDS = {}
+def _run_answer(store, scen, i, k, mt):
+    return answer(panels.run_file(store, dict(scenario=scen, seed=i)), k, mt)
 
 
-def _file_id(f):
-    """A run file's content hash, cached in-process on (size, mtime): a
-    re-exported run re-keys, an unpacked copy of the same bytes does not."""
-    st = os.stat(f)
-    key = (os.path.realpath(f), st.st_size, st.st_mtime_ns)
-    if key not in _IDS:
-        with open(f, "rb") as fh:
-            _IDS[key] = hashlib.sha256(fh.read()).hexdigest()[:16]
-    return _IDS[key]
-
-
-def _run_path(store, scen, seed):
-    return os.path.join(store, panels.RUNS_DIR, f"{scen}__{seed}.json")
+def _counts_build(store, scen, k, mt):
+    n = len(panels.run_index(store)["scenarios"].get(scen) or [])
+    rows = [counts_of(panels.run_file(store, dict(scenario=scen, seed=i)), k, mt) for i in range(n)]
+    return dict(kind="clade_counts", scenario=scen, k=k, mt=mt, runs=rows)
 
 
 CLADE_FIELDS = ("id", "root", "name", "parent", "size", "hosts", "stx", "nl", "ns", "ndef", "p", "vote",
@@ -447,17 +438,13 @@ def pick_fields(fields):
 def run_clades(store, q, memo=None):
     """One simulation's clades at (k, mt); q: scenario, seed (index), k, mt,
     series ("0"/"false": the answer without `series`), fields (pick_fields: each
-    clade record only those). Both applied after the memo, which holds the full answer.
-    `memo`: the store the memo is written under, `store` by default."""
+    clade record only those). Both applied to the saved record, which holds the full answer.
+    `memo`: the store the record is kept under, `store` by default."""
     k, mt = _read(q)
     sel = pick_fields(q.get("fields"))
     scen = q.get("scenario") or panels.SCEN_ORDER[0]
     i = int(q.get("seed", 0))
-    runs = panels.run_index(store)["scenarios"].get(scen) or []
-    seed = runs[i]["seed"] if 0 <= i < len(runs) else None
-    fid = _file_id(_run_path(store, scen, seed)) if seed else None
-    a = explore._xmemo(memo or store, TAG, [scen, i, seed, k, mt, fid, own_hash()], (),
-                       lambda: answer(panels.run_file(store, q), k, mt))
+    a = explore._xmemo(store, TAG, [scen, i, k, mt], (), None, memo=memo)
     if str(q.get("series", "1")).strip().lower() in ("0", "false"):
         a.pop("series", None)
     if sel:
@@ -496,8 +483,8 @@ def pick_seeds(seeds, runs):
 def scenario_clades(store, q, memo=None):
     """Chosen runs of one scenario at (k, mt), in /api/runs order; q: scenario,
     k, mt, seeds (pick_seeds), fields (pick_fields). Each run: its run_clades answer without series
-    and without the fields given once at the top. Built from run_clades' memo,
-    one full run answer in memory at a time; no memo of its own."""
+    and without the fields given once at the top. Built from run_clades' records,
+    one full run answer in memory at a time; no record of its own."""
     k, mt = _read(q)
     pick_fields(q.get("fields"))
     scen = q.get("scenario") or panels.SCEN_ORDER[0]
@@ -523,10 +510,4 @@ def clade_counts(store, q, memo=None):
     runs = panels.run_index(store)["scenarios"].get(scen) or []
     if not runs:
         raise FileNotFoundError(f"no exported simulations for {scen}")
-    ids = [[r["seed"], _file_id(_run_path(store, scen, r["seed"]))] for r in runs]
-
-    def build():
-        rows = [counts_of(panels.run_file(store, dict(scenario=scen, seed=i)), k, mt)
-                for i in range(len(runs))]
-        return dict(kind="clade_counts", scenario=scen, k=k, mt=mt, runs=rows)
-    return explore._xmemo(memo or store, COUNTS_TAG, [scen, k, mt, ids, own_hash()], (), build)
+    return explore._xmemo(store, COUNTS_TAG, [scen, k, mt], (), None, memo=memo)

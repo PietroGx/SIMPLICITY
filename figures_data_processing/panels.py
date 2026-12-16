@@ -12,13 +12,14 @@ Two rules hold everywhere in this file.
    HIV_low against HIV_high holds duration and moves prevalence -- so a
    statistic that averages across them destroys the experiment.
 """
-import hashlib, json, os, socket, sys
+import json, os, socket, sys, threading
 
 import numpy as np
 
 import codehash as ch
 import compute
 import layout
+import records
 import simplicity.clustering as cl
 from experiment import Experiment
 
@@ -29,56 +30,12 @@ SEED = 20261116
 
 
 def code_hash():
-    """This whole file's behaviour. Kept for /api/index to report and as a
-    tripwire recorded INSIDE each memo, not for keying one -- see scoped_hash."""
+    """This whole file's behaviour, for /api/index to report. Keys no record."""
     return ch.files_hash([os.path.abspath(__file__)])
 
 
-# What each memoised answer actually depends on. `@tag` means "everything that
-# tag depends on", so a row built from two panels inherits both.
-#
-# Explicit, never derived from the call graph. A list that silently misses a
-# dependency serves a stale answer under a correct-looking name, which is the
-# failure this repo has paid for four times; a list that names a function that
-# does not exist raises instead (codehash.names_hash), so the cheap mistake is
-# the loud one. A tag with no entry has no key and raises too.
-MEMO_DEPS = {
-    "p1": ("panel1", "_load_builds", "_build_dir", "classes_for", "class_of",
-           "_boot", "_prev", "_dur"),
-    "p1c": ("panel1_clades", "_load_builds", "_build_dir", "_prev", "_dur"),
-    "p3b": ("panel3_breakouts", "_load_builds", "_build_dir", "_prev", "_dur"),
-    "p1h": ("panel1_hosts", "_load_builds", "_build_dir", "_boot", "_prev", "_dur"),
-    "p2": ("panel2", "_boot", "_jump_summary", "_violin", "_intensity_ratio"),
-    "p3": ("panel3", "_load_builds", "_build_dir", "classes_for", "class_of",
-           "emergence_of", "_boot", "_prev", "_dur"),
-    "episodes": ("episode_view", "_load_builds", "_build_dir", "emergence_of",
-                 "class_of", "_mean_n"),
-    "across": ("across", "across_the_set", "values_on_disk", "_load_builds",
-               "_build_dir", "_doubling_bins", "_median_per_value", "_median"),
-    "across_ci": ("@across", "across_ci", "_across_ci_of", "_boot"),
-    "across_size": ("@across", "across_size", "_across_size_of"),
-    "daily": ("run_daily", "_daily_series", "_load_builds", "_build_dir"),
-}
-
-# Deliberately outside every key, and checked as such by
-# figures_data_processing/test_memo_deps_complete.py rather than tolerated silently:
-#
-#   the caching machinery   decides WHERE an answer is stored, not what it is.
-#                           Keying on it would mean every change to how keys
-#                           are made discards every memo -- the very thing
-#                           scoped_hash exists to stop.
-#   the request parsers     clean_params and read_mf produce the `parts` that
-#                           are ALREADY in the key, so a change to them shows
-#                           up as a different key by itself.
-MEMO_INFRA = ("_memo", "write_memo", "_panel_cache_path", "scoped_hash", "_deps",
-              "code_hash", "clean_params", "read_mf", "tx_stamp", "_served")
-
-# Module constants no function's source carries. NBOOT and SEED decide every
-# interval, so they belong in every key.
-_CONSTS = ("NBOOT", "SEED", "SCEN_ORDER", "CELLS")
-
-# Display text, attached by _served on every answer and never memoised or
-# keyed: rewording a note neither discards a cache nor is hidden by one.
+# Display text, attached by _served on every answer and never saved or keyed:
+# rewording a note neither discards a record nor is hidden by one.
 NOTES = {
     "p1": "fractions are of the simulation's clades as defined; the founding clade "
           "is the `wt` class, so the classes sum to 1",
@@ -99,87 +56,17 @@ NOTES = {
                             if o["values_missing"] else "")),
 }
 
-# Scoped hash -> the value it had before the notes moved out of the panel
-# functions (into NOTES), so the memos warmed then stay valid. A real code change
-# gives a new hash with no entry here and re-keys as it should.
-LEGACY = {
-    "5297124c2dc5": "005ed956b867",   # p1
-    "0b111e030809": "f135f6adeb5c",   # p1h
-    "b4c0186321ca": "bd57dddc47d8",   # p2
-    "0163fc8a0d25": "a0606385be42",   # p3
-    "ce38af1273d5": "88049222a406",   # across
-}
-
-_scoped = {}
-
-
-def _deps(tag, seen=None):
-    """`MEMO_DEPS[tag]` with every `@tag` reference resolved."""
-    seen = seen or set()
-    if tag in seen:
-        return set()
-    seen.add(tag)
-    out = set()
-    for n in MEMO_DEPS[tag]:
-        out |= _deps(n[1:], seen) if n.startswith("@") else {n}
-    return out
-
-
-def scoped_hash(tag):
-    """The code THIS answer depends on, as an AST digest.
-
-    One whole-file hash meant a change to panel 2 discarded panels 1, 3 and 4,
-    `across` and `daily` with it -- about 10,200 memos and an hour of warming
-    for an edit that touched none of them. This names only what computes the
-    answer, plus compute.py's hash because every one of them reads a clade
-    build, plus the constants above.
-    """
-    if tag not in _scoped:
-        consts = repr([(n, globals()[n]) for n in _CONSTS])
-        h = ch.names_hash(globals(), _deps(tag),
-                          extra=compute.code_hash() + consts)
-        _scoped[tag] = LEGACY.get(h, h)
-    return _scoped[tag]
-
 
 def tx_code_hash():
-    """What the transmission exporter hashes to RIGHT NOW, so a table stamped by
-    older code shows up as such instead of being trusted silently."""
-    return ch.published("tx", ch.files_hash([os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                                           "export_transmissions.py")]))
-
-
-def tx_stamp(store):
-    """The transmission table's own identity, for panel 2's key: re-exporting
-    it with other code or another seed count must not serve the old answer.
-    No mtime: tar keeps whole seconds, so a store warmed on the cluster would
-    miss every key after unpacking."""
-    f = os.path.join(store, "tx", "index.json")
-    if not os.path.exists(f):
-        return None
-    idx = json.load(open(f))
-    return [idx.get("code"), idx.get("counts")]
-
-
-def _panel_cache_path(store, tag, parts):
-    """The panel cache on disk. Keyed by the request and by the code that
-    computes THIS answer -- scoped_hash, not the whole file, so editing one
-    panel does not discard the others.
-
-    The set of clade builds on disk used to be in this key, because panel 4
-    reads every build. It is not any more: panel 4 caches one ROW per build
-    instead, so adding a build no longer discards every other panel's answer.
-    """
-    raw = json.dumps([tag, parts, scoped_hash(tag)], sort_keys=True)
-    h = hashlib.sha256(raw.encode()).hexdigest()[:16]
-    d = layout.memo_dir(store, tag)
-    os.makedirs(d, exist_ok=True)
-    return os.path.join(d, f"{tag}_{h}.json")
+    """The transmission table's version token as this checkout computes it, so a
+    table exported at another version shows up as such."""
+    import kinds
+    return kinds.token("transmission_table")
 
 
 def _served(tag, out, cached):
     """The answer as served: the current note, then the cache flag, in the
-    order the payload always had. A memo from before NOTES carries a note."""
+    order the payload always had."""
     out.pop("note", None)
     out.pop("cached", None)
     n = NOTES.get(tag)
@@ -190,28 +77,26 @@ def _served(tag, out, cached):
 
 
 def _memo(store, tag, parts, build):
-    f = _panel_cache_path(store, tag, parts)
-    if os.path.exists(f):
-        try:
-            with open(f) as fh:
-                out = json.load(fh)
-            return _served(tag, out, True)
-        except Exception:
-            pass
-    out = build()
-    out["cached"] = False
-    write_memo(f, out)
-    return _served(tag, out, False)
+    """The saved record of kind `tag` at `parts` (records.py), as served: the
+    kind's entry is called with (store, *parts) when it is absent. `store`: the
+    store, or an Experiment. `build`: None, or a callable run first on a miss
+    (the suite's server passes one that refuses)."""
+    out, cached = records.of_kind(store, tag, parts, build)
+    return _served(tag, out, cached)
 
 
-WRITE_FAILS = []    # memo writes that failed in this process; the warm scripts fail on any
+def _content(store, tag, parts):
+    """Content digest of the saved record of kind `tag` at `parts`, computed if absent."""
+    return records.content_of(store, tag, parts, lambda: _memo(store, tag, parts, None))
+
+
+WRITE_FAILS = []    # write_memo's failures in this process; records.WRITE_FAILS holds the records'
 
 
 def write_memo(f, out):
-    """Write a memo atomically, per writer (warm shards on different nodes can
-    build the same key). A failed write (disk full, quota) still serves the
-    answer, but is warned on stderr and counted in WRITE_FAILS."""
-    tmp = f"{f}.{socket.gethostname()}.{os.getpid()}.tmp"
+    """Write a JSON file atomically, per writer. A failed write (disk full,
+    quota) is warned on stderr and counted in WRITE_FAILS."""
+    tmp = f"{f}.{socket.gethostname()}.{os.getpid()}.{threading.get_ident()}.tmp"
     try:
         with open(tmp, "w") as fh:
             json.dump(out, fh)
@@ -254,6 +139,74 @@ def _build_dir(store, p):
     return os.path.join(store, "cache", compute.params_key(p))
 
 
+RECORD_KEEPING = ("kind", "version", "content", "seeds")    # index.json fields the key-making reads
+
+
+def _shown(idx):
+    return {k: v for k, v in idx.items() if k not in RECORD_KEEPING}
+
+
+def _build_content(store, p):
+    """Content digest of the clade build at `p`; FileNotFoundError without one."""
+    d = _build_dir(store, p)
+    f = os.path.join(d, "index.json")
+    if not os.path.exists(f):
+        raise FileNotFoundError(compute.params_key(p))
+    with open(f) as fh:
+        idx = json.load(fh)
+    return records.index_digest(idx, d, [f"clades_{sc}.json" for sc in idx["scenarios"]])
+
+
+def _tx_content(store):
+    """Content digest of the transmission table, None without one."""
+    d = os.path.join(store, "tx")
+    f = os.path.join(d, "index.json")
+    if not os.path.exists(f):
+        return None
+    with open(f) as fh:
+        idx = json.load(fh)
+    return records.index_digest(idx, d, [f"tx_{sc}.json" for sc in idx["scenarios"]])
+
+
+def run_contents(store, scen):
+    """{seed: content digest} of a scenario's files in the per-seed export."""
+    d = os.path.join(store, RUNS_DIR)
+    with open(os.path.join(d, "index.json")) as fh:
+        rows = json.load(fh).get("seeds", [])
+    return {r["seed"]: r.get("content") or records.file_digest(os.path.join(d, f"{scen}__{r['seed']}.json"))
+            for r in rows if r["scenario"] == scen}
+
+
+# a kind's inputs: the records it reads, by content ({name: digest}); kinds.py lists them
+def _in_build(store, p, *_):
+    return {"clade_build": _build_content(store, p)}
+
+
+def _in_build_tx(store, p, *_):
+    return {"clade_build": _build_content(store, p), "transmission_table": _tx_content(store)}
+
+
+def _in_tx(store, *_):
+    c = _tx_content(store)
+    if c is None:
+        raise FileNotFoundError("transmissions")
+    return {"transmission_table": c}
+
+
+def _in_builds(store, p):
+    out = {}
+    for m in MT_VALUES:
+        try:
+            out[f"clade_build:m{m:g}"] = _build_content(store, dict(p, mt=m))
+        except Exception:                                        # noqa: BLE001  across_the_set reports it missing
+            pass
+    return out
+
+
+def _in_across(store, p):
+    return {"across": _content(store, "across", [p])}
+
+
 def index(store):
     """What exists, and what each scenario's design values are."""
     cache = os.path.join(store, "cache")
@@ -263,11 +216,11 @@ def index(store):
         f = os.path.join(cache, kk, "index.json")
         if os.path.exists(f):
             try:
-                built.append(json.load(open(f)))
+                built.append(_shown(json.load(open(f))))
             except Exception:
                 pass
     tx = os.path.join(store, "tx", "index.json")
-    txi = json.load(open(tx)) if os.path.exists(tx) else None
+    txi = _shown(json.load(open(tx))) if os.path.exists(tx) else None
     if txi is not None:
         txi["code_now"] = tx_code_hash()
     return dict(store=store, code=compute.code_hash(), panels_code=code_hash(),
@@ -788,12 +741,11 @@ def _median(v):
 
 def panel1_cached(store, p, mt, burnin):
     """Panel 1 through the cache."""
-    return _memo(store, "p1", [p, mt, burnin],
-                 lambda: panel1(store, p, mt, burnin))
+    return _memo(store, "p1", [p, mt, burnin], None)
 
 
 def panel3_cached(store, p, mt, mf=0.0):
-    return _memo(store, "p3", [p, mt, mf], lambda: panel3(store, p, mt, mf))
+    return _memo(store, "p3", [p, mt, mf], None)
 
 
 def read_mf(q):
@@ -822,17 +774,15 @@ def _panel(store, q):
     mf = read_mf(q)
     if which == "3b":
         p = clean_params(q)
-        return _memo(store, "p3b", [p], lambda: panel3_breakouts(store, p))
+        return _memo(store, "p3b", [p], None)
     if which == "1h":
         p = clean_params(q)
-        return _memo(store, "p1h", [p, mt, burnin, tx_stamp(store)],
-                     lambda: panel1_hosts(store, p, burnin))
+        return _memo(store, "p1h", [p, burnin], None)
     if which == "1c":
         p = clean_params(q)
-        return _memo(store, "p1c", [p, mt, burnin],
-                     lambda: panel1_clades(store, p, burnin))
+        return _memo(store, "p1c", [p, burnin], None)
     if which == "2":
-        return _memo(store, "p2", [burnin, tx_stamp(store)], lambda: panel2(store, burnin))
+        return _memo(store, "p2", [burnin], None)
     p = clean_params(q)
     if which == "1":
         return panel1_cached(store, p, mt, burnin)
@@ -1050,26 +1000,15 @@ def _median_per_value(series, values=None):
     return out
 
 
-def values_on_disk(store, p):
-    """Which m_T values of this (k, win, prom) have a build, cheaply.
-
-    The answer is part of the across-the-set memo key: the tab now reads one
-    build per value, so a newly built one has to invalidate it. Panel 4 had the
-    same problem and solved it by caching per row; there is one answer here, so
-    the key carries the set instead.
-    """
-    return [m for m in MT_VALUES
-            if os.path.isdir(_build_dir(store, dict(p, mt=m)))]
+def _across(store, p):
+    return _memo(store, "across", [p], None)
 
 
 def across(store, q):
-    """The across-the-set answer, memoised like a panel: it reads one clade
+    """The across-the-set answer, saved like a panel: it reads one clade
     build per m_T value, tens of MB of JSON each, so it must not be recomputed
-    per redraw."""
-    p = clean_params(q)
-    present = values_on_disk(store, p)
-    return _memo(store, "across", [p, present],
-                 lambda: across_the_set(store, p))
+    per redraw. Its key holds the content of every build it found."""
+    return _across(store, clean_params(q))
 
 
 def _across_ci_of(a):
@@ -1086,13 +1025,14 @@ def _across_ci_of(a):
                 scenarios=out)
 
 
+def _across_ci(store, p):
+    return _across_ci_of(_across(store, p))
+
+
 def across_ci(store, q):
     """The across answer's confidence band, built from that answer so the two
-    cannot disagree, and memoised on the same key."""
-    p = clean_params(q)
-    present = values_on_disk(store, p)
-    return _memo(store, "across_ci", [p, present],
-                 lambda: _across_ci_of(across(store, q)))
+    cannot disagree, and keyed on its content."""
+    return _memo(store, "across_ci", [clean_params(q)], None)
 
 
 def _across_size_of(a):
@@ -1126,13 +1066,14 @@ def _across_size_of(a):
     return dict(kind="across_size", params=a["params"], values=vals, ref_m=ref_m, scenarios=out)
 
 
+def _across_size(store, p):
+    return _across_size_of(_across(store, p))
+
+
 def across_size(store, q):
     """The m_T tab's size curve and table, built from the across answer and
-    memoised on its key, as across_ci."""
-    p = clean_params(q)
-    present = values_on_disk(store, p)
-    return _memo(store, "across_size", [p, present],
-                 lambda: _across_size_of(across(store, q)))
+    keyed on its content, as across_ci."""
+    return _memo(store, "across_size", [clean_params(q)], None)
 
 
 # read by nothing: the experiment is Experiment.of(store); kept for callers that still set them
@@ -1140,28 +1081,29 @@ EXP_NUM = 1
 EXP_NAME = compute.EXP_NAME
 
 
+def _daily_build(exp, k, scen, seed, mt):
+    ssod = compute.ssod_for(scen, seed, exp.stamp, exp.name)
+    if ssod is None:
+        raise FileNotFoundError(f"no simulation output for {scen}/{seed}")
+    # m_T must be in the params, not only in the argument: run_context
+    # designates under rule B from p["mt"], and leaving it out silently
+    # designated on divergence alone -- 199 groups where the build has 10
+    payload, err = compute.run_daily(
+        ssod, dict(k=k, mt=mt, window="all"), mt)
+    if err:
+        raise RuntimeError(err)
+    return payload
+
+
 def _daily_series(exp, k, scen, seed, mt):
-    """One simulation's per-clade DAILY trajectories, memoised.
+    """One simulation's per-clade DAILY trajectories, saved.
 
     Keyed on only what the clustering depends on -- k, the simulation, m_T -- so moving
     the smoothing window or the prominence bar does not re-cluster. The whole
     record is served and the caller slices it, which is why `window` is not in
     the key.
     """
-    def build():
-        ssod = compute.ssod_for(scen, seed, exp.stamp, exp.name)
-        if ssod is None:
-            raise FileNotFoundError(f"no simulation output for {scen}/{seed}")
-        # m_T must be in the params, not only in the argument: run_context
-        # designates under rule B from p["mt"], and leaving it out silently
-        # designated on divergence alone -- 199 groups where the build has 10
-        payload, err = compute.run_daily(
-            ssod, dict(k=k, mt=mt, window="all"), mt)
-        if err:
-            raise RuntimeError(err)
-        return payload
-
-    return _memo(exp.store, "daily", [k, scen, seed, mt], build)
+    return _memo(exp, "daily", [k, scen, seed, mt], None)
 
 
 def run_daily(store, q):

@@ -218,9 +218,9 @@ def _export_seed(job):
         "order_ok": bad == 0,
     }
     path = os.path.join(outdir, f"{tag}.json")
-    dump_atomic(obj, path, separators=(",", ":"))
+    content = dump_atomic(obj, path, separators=(",", ":"))
     return tag, os.path.getsize(path), None, dict(
-        phi=None if phi is None else round(phi, 2), end=round(end, 2))
+        phi=None if phi is None else round(phi, 2), end=round(end, 2), content=content)
 
 
 if __name__ == "__main__":
@@ -256,7 +256,10 @@ if __name__ == "__main__":
                 print(f"[export]   {i}/{len(jobs)}  {total/1e6:.1f} MB", flush=True)
 
     meta = scenario_meta(a.exp_name, a.stamp)
+    sys.path.insert(0, os.path.join(ROOT, "figures_data_processing"))
+    import kinds
     dump_atomic({"exp_name": a.exp_name, "stamp": a.stamp,
+                 "kind": "per_seed_export", "version": kinds.version("per_seed_export"),
                  "thresholds": THRESHOLDS, "n_times": N_TIMES,
                  "scenarios": {s: {"ratio": meta.get(s, {}).get("ratio", 0.0),
                                    "duration": meta.get(s, {}).get("duration")}

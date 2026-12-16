@@ -1,18 +1,20 @@
 """panels.across_ci: S6's band is panels._boot over the simulations' per-seed
-values in the across answer, memoised under its own tag, and leaves the across
-key alone. `across` is stubbed with a made-up answer; works in a throwaway
-directory, never on Data/.
+values in the across answer, saved as its own record kind, keyed on the across
+record it reads. The across answer it reads (`panels._across`) is stubbed with
+a made-up one; works in a throwaway directory, never on Data/.
 
     python figures_data_processing/test_across_ci.py [--dir DIR]
 """
-import argparse, importlib.util, os, shutil, subprocess, sys, tempfile
+import argparse, os, shutil, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [ROOT, HERE]
+import kinds
 import panels
+import records
+import test_kinds as tk
 
-BASE_COMMIT = "0cbd0a3"   # v2.6.33, before across_ci
 ok = fail = 0
 
 
@@ -41,19 +43,6 @@ def fake_across(p):
                 scenarios={"SOT": sc(SOT), "HIV_low": sc(HIV)})
 
 
-def base_scoped(top, tag):
-    src = subprocess.run(["git", "-C", ROOT, "show", f"{BASE_COMMIT}:figures_data_processing/panels.py"],
-                         capture_output=True, text=True)
-    if src.returncode:
-        return None
-    f = os.path.join(top, "test_panels_base.py")
-    open(f, "w").write(src.stdout)
-    spec = importlib.util.spec_from_file_location("test_panels_base", f)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m.scoped_hash(tag)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=None)
@@ -61,9 +50,9 @@ def main():
     top = tempfile.mkdtemp(prefix="test_across_ci_", dir=a.dir)
     store = os.path.join(top, "test_store")
     calls = []
-    keys = {t: panels.scoped_hash(t) for t in ("across", "across_ci")}   # before the stub
-    real = panels.across
-    panels.across = lambda s, q: calls.append(q) or fake_across(panels.clean_params(q))
+    real = panels._across, panels._in_across
+    panels._across = lambda s, p: calls.append(p) or fake_across(p)
+    panels._in_across = lambda s, p: {"across": "test"}      # the made-up across answer is no saved record
     try:
         q = {"k": "7"}
         r = panels.across_ci(store, q)
@@ -103,22 +92,20 @@ def main():
         check(r2["cached"] is True and len(calls) == 1, "second call served from the memo, across not asked")
         check({k: v for k, v in r2.items() if k != "cached"} == {k: v for k, v in r.items() if k != "cached"},
               "same answer")
-        f = panels._panel_cache_path(store, "across_ci", [panels.clean_params(q), []])
+        f = records.path(store, "across_ci", records.key_of(store, "across_ci", [panels.clean_params(q)])[0])
         check(os.path.basename(f).startswith("across_ci_") and os.path.exists(f), f"memo file {os.path.basename(f)}")
 
-        print("keys:")
-        check("@across" in panels.MEMO_DEPS["across_ci"] and "_boot" in panels._deps("across_ci")
-              and panels._deps("across") < panels._deps("across_ci"), "across_ci depends on across and _boot")
-        base = base_scoped(top, "across")
-        if base is None:
-            check(False, f"git show {BASE_COMMIT} failed: cannot compare the across key")
-        else:
-            check(keys["across"] == base,
-                  f"scoped_hash('across') unchanged since {BASE_COMMIT}: {base}")
-        check(keys["across_ci"] != keys["across"], f"across_ci has its own key: {keys['across_ci']}")
     finally:
-        panels.across = real
+        panels._across, panels._in_across = real
         shutil.rmtree(top)
+    print("keys:")
+    kinds.code.cache_clear()          # the digests above were taken with the stub in place
+    check(kinds.KINDS["across_ci"]["inputs"] == ("across",)
+          and any(n.endswith("panels.py:_boot") for n in kinds.names("across_ci"))
+          and not any(n.endswith("panels.py:across_the_set") for n in kinds.names("across_ci")),
+          "across_ci reads the across record (its content is in the key) and its code holds _boot, not across_the_set")
+    tk.ledger_check(check, ["across", "across_ci"])
+    check(kinds.digest("across_ci") != kinds.digest("across"), f"across_ci has its own digest: {kinds.digest('across_ci')}")
     print(f"\n{ok} ok, {fail} failed")
     sys.exit(1 if fail else 0)
 

@@ -1,13 +1,18 @@
 """The record-kind registry: per kind of saved record, the function that
-computes it, the names left out of its code digest and the record kinds it reads.
+computes it (`entry`), the record kinds it reads (`inputs`), the function that
+gives those by content for one request (`reads`) and the names left out of its
+code digest.
 
     digests()            {kind: codehash.closure_digest(entry, outside(kind))}
+    version(kind)        the ledgered version of that digest, else dev-<digest>
+    inputs(kind, ...)    {name: content digest} of what one record reads
     fixture_run(kind)    the fixture recomputation versions.prove_with needs
 
-An entry is the top-level function whose closure holds the record's maths.
-Where today's code computes a record in a nested function, the entry is the
-enclosing function until the keys move (`nested`).
+An entry is a top-level function called with (store or Experiment, *parts), so
+every argument that can move its result is in the key. records.py keys a
+record on kind, version, parts and inputs.
 """
+import functools
 import os
 import sys
 
@@ -26,34 +31,33 @@ import export_transmissions
 import outbreaks
 import panels
 
+import versions
+
 # Outside every digest: where a record is kept, how its key is made, which
 # experiment it belongs to -- never what it holds. A bare name matches a global
 # of that name in any repository file, `module.name` an attribute read through it.
 OUTSIDE = {
-    "_memo": "panels' memo read/write",
-    "_xmemo": "explore's memo read/write",
+    "_memo": "panels' door to records.py",
+    "_xmemo": "explore's door to records.py",
     "explore._xmemo": "the same, from outbreaks and clades",
-    "write_memo": "atomic memo write",
-    "panels.write_memo": "the same, from explore",
-    "dump_atomic": "atomic file write (per-seed export)",
-    "_served": "attaches NOTES and the cached flag after the memo",
-    "_panel_cache_path": "memo file name",
-    "layout.memo_dir": "memo folder",
-    "scoped_hash": "key-making",
-    "_deps": "key-making: resolves MEMO_DEPS",
-    "MEMO_DEPS": "key-making table",
-    "MEMO_INFRA": "key-making table",
-    "LEGACY": "key aliases",
-    "OWN_DEPS": "key-making table",
-    "code_hash": "key-making: whole-file digests",
+    "records": "the reader and writer of saved records",
+    "kinds": "this registry",
+    "versions": "the ledger",
+    "_content": "key-making: a saved record's content digest",
+    "_build_content": "key-making: a clade build's content digest",
+    "_tx_content": "key-making: the transmission table's content digest",
+    "run_contents": "key-making: the per-seed export's content digests",
+    "panel_content": "key-making: an explore_panel record's content digest",
+    "_panel_content": "the same, from outbreaks",
+    **{n: "key-making: a kind's inputs by content" for n in (
+        "_in_build", "_in_build_tx", "_in_tx", "_in_builds", "_in_across", "_in_runs", "_in_panel",
+        "_in_run", "_in_scenario")},
+    "dump_atomic": "atomic file write (exports)",
+    "_served": "attaches NOTES and the cached flag when served",
+    "code_hash": "the clade build's directory token",
     "compute.code_hash": "the same, through compute",
-    "own_hash": "key-making: names_hash over OWN_DEPS",
-    "outbreaks.own_hash": "the same, from clades",
-    "_panel_deps": "key-making: explore_panel's deps read off its source",
-    "_key_parts": "key-making: outbreaks' memo parts",
-    "_file_id": "key-making: an input file's content digest",
-    "TAG": "memo tag (clades)",
-    "COUNTS_TAG": "memo tag (clades)",
+    "TAG": "record kind's name (clades)",
+    "COUNTS_TAG": "record kind's name (clades)",
     "ch": "codehash: digest functions",
     "clean_params": "request parser; its output is the key's parts",
     "read_mf": "request parser",
@@ -61,12 +65,9 @@ OUTSIDE = {
     "explore.read_params": "the same, from outbreaks",
     "read_rules": "request parser (outbreaks)",
     "_read": "request parser (clades)",
-    "pick_fields": "request parser, applied after the memo",
-    "tx_stamp": "key part: the transmission table's identity",
-    "values_on_disk": "key part: which m_T builds exist",
+    "pick_fields": "request parser, applied to the saved record",
     "_build_dir": "location of a clade build",
     "compute.params_key": "location: a clade build's folder name",
-    "_run_path": "location of a per-seed export file",
     "ssod_for": "location: a simulation's output folder",
     "compute.ssod_for": "the same, through compute",
     "one_sod": "location: a scenario's output folder",
@@ -76,30 +77,30 @@ OUTSIDE = {
 
 KINDS = {
     "clade_build": dict(entry=compute._one, inputs=()),
-    "daily": dict(entry=panels._daily_series, inputs=(), nested="build"),
+    "daily": dict(entry=panels._daily_build, inputs=()),
     "anchors": dict(entry=explore._run_meta_build, inputs=()),
     "transmission_table": dict(entry=export_transmissions._one, inputs=()),
     "per_seed_export": dict(entry=export_clade_explorer._export_seed, inputs=()),
-    "p1": dict(entry=panels.panel1, inputs=("clade_build",)),
-    "p1c": dict(entry=panels.panel1_clades, inputs=("clade_build",)),
-    "p1h": dict(entry=panels.panel1_hosts, inputs=("clade_build", "transmission_table")),
-    "p2": dict(entry=panels.panel2, inputs=("transmission_table",)),
-    "p3": dict(entry=panels.panel3, inputs=("clade_build",)),
-    "p3b": dict(entry=panels.panel3_breakouts, inputs=("clade_build",)),
-    "across": dict(entry=panels.across_the_set, inputs=("clade_build",)),
-    "across_ci": dict(entry=panels._across_ci_of, inputs=("across",)),
-    "across_size": dict(entry=panels._across_size_of, inputs=("across",)),
-    # the seed list comes from the per-seed export's and the transmission table's indexes
-    "explore_panel": dict(entry=explore._panel_build,
-                          inputs=("daily", "anchors", "per_seed_export", "transmission_table"),
+    "p1": dict(entry=panels.panel1, inputs=("clade_build",), reads=panels._in_build),
+    "p1c": dict(entry=panels.panel1_clades, inputs=("clade_build",), reads=panels._in_build),
+    "p1h": dict(entry=panels.panel1_hosts, inputs=("clade_build", "transmission_table"),
+                reads=panels._in_build_tx),
+    "p2": dict(entry=panels.panel2, inputs=("transmission_table",), reads=panels._in_tx),
+    "p3": dict(entry=panels.panel3, inputs=("clade_build",), reads=panels._in_build),
+    "p3b": dict(entry=panels.panel3_breakouts, inputs=("clade_build",), reads=panels._in_build),
+    "across": dict(entry=panels.across_the_set, inputs=("clade_build",), reads=panels._in_builds),
+    "across_ci": dict(entry=panels._across_ci, inputs=("across",), reads=panels._in_across),
+    "across_size": dict(entry=panels._across_size, inputs=("across",), reads=panels._in_across),
+    # the seed list is in the key as the inputs' names
+    "explore_panel": dict(entry=explore._panel_build, inputs=("daily", "anchors"), reads=explore._in_runs,
                           outside={"panels._daily_series": "input record kind daily",
                                    "run_meta": "input record kind anchors"}),
-    "outbreak_grid": dict(entry=outbreaks.outbreak_grid, inputs=("explore_panel",), nested="build",
+    "outbreak_grid": dict(entry=outbreaks._grid_build, inputs=("explore_panel",), reads=outbreaks._in_panel,
                           outside={"explore.explore_panel": "input record kind explore_panel"}),
-    "outbreaks": dict(entry=outbreaks.outbreaks, inputs=("explore_panel",), nested="build",
+    "outbreaks": dict(entry=outbreaks._outbreaks_build, inputs=("explore_panel",), reads=outbreaks._in_panel,
                       outside={"explore.explore_panel": "input record kind explore_panel"}),
-    "run_clades": dict(entry=clades.run_clades, inputs=("per_seed_export",), nested="lambda"),
-    "clade_counts": dict(entry=clades.clade_counts, inputs=("per_seed_export",), nested="build"),
+    "run_clades": dict(entry=clades._run_answer, inputs=("per_seed_export",), reads=clades._in_run),
+    "clade_counts": dict(entry=clades._counts_build, inputs=("per_seed_export",), reads=clades._in_scenario),
 }
 
 
@@ -118,6 +119,40 @@ def names(kind, bare=False):
 
 def digests():
     return {k: digest(k) for k in KINDS}
+
+
+@functools.lru_cache(maxsize=None)
+def code(kind):
+    """digest(kind), computed once per process: what the doors key and stamp with."""
+    return digest(kind)
+
+
+def version(kind):
+    """The kind's version for a key: ledgered, else dev-<digest>."""
+    return versions.version_of(kind, code(kind), _ledger())
+
+
+@functools.lru_cache(maxsize=1)
+def _ledger():
+    return versions.load()
+
+
+def token(kind):
+    """The version as a file-name token: v<n>, or dev-<digest>."""
+    v = version(kind)
+    return v if v.startswith("dev-") else f"v{v}"
+
+
+def entry(kind):
+    """The kind's entry as its module holds it now."""
+    e = KINDS[kind]["entry"]
+    return getattr(sys.modules[e.__module__], e.__name__)
+
+
+def inputs(kind, where, parts):
+    """{name: content digest} of the records one record of `kind` at `parts` reads."""
+    r = KINDS[kind].get("reads")
+    return getattr(sys.modules[r.__module__], r.__name__)(where, *parts) if r else {}
 
 
 def fixture_run(kind):

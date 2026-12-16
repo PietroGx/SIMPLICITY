@@ -27,7 +27,8 @@ def check(cond, what):
 
 
 def okey(q):
-    return json.dumps(outbreaks._key_parts(outbreaks.read_rules(q)), sort_keys=True, default=str)
+    """The parts outbreaks() hands the door for `q`; with the explore_panel record's content, its key."""
+    return json.dumps([outbreaks._rules(outbreaks.read_rules(q))], sort_keys=True, default=str)
 
 
 def made_up_panel(n=NRUNS):
@@ -69,7 +70,7 @@ def outbreak_keys():
            [dict(PAGE, scenario=s, seed=str(i)) for s in panels.SCEN_ORDER for i in range(NRUNS)]
     check(len(qs) == len(page) == 1 + 5 + 5 * NRUNS, f"{len(qs)} queries warmed, {len(page)} the pages ask")
     same = [okey(a) == okey(b) for a, b in zip(qs, page)]
-    check(all(same), f"_key_parts(read_rules(q)) equal for {sum(same)}/{len(same)} (S9, 5 scenarios, 250 runs)")
+    check(all(same), f"key parts (_rules(read_rules(q))) equal for {sum(same)}/{len(same)} (S9, 5 scenarios, 250 runs)")
     print(f"    S9 key: {okey(qs[0])}")
     print(f"    run key: {okey(qs[-1])}")
     check(len({okey(q) for q in qs}) == len(qs), "every warmed query is its own memo")
@@ -84,7 +85,7 @@ def outbreak_keys():
 def clade_keys(d):
     print("run_clades keys:")
     parts = []
-    stub = lambda store, tag, p, deps, build: parts.append((store, tag, p, deps)) or {"clades": [], "series": []}
+    stub = lambda store, tag, p, deps, build, memo=None: parts.append((store, tag, p, memo)) or {"clades": [], "series": []}
     with stubbed(explore, _xmemo=stub):
         for s in ("control", "edge_case"):
             for i in range(3):
@@ -96,7 +97,9 @@ def clade_keys(d):
     check(len(pairs) == 6 and all(a == b == c for a, b, c in pairs),
           "memo key parts of the warm's request = the page's, series=0 and full, 6 runs")
     print(f"    a key: {json.dumps(pairs[-1][0][2], default=str)}")
-    check(all(p[0][2][2] is not None and p[0][2][5] is not None for p in pairs), "each names its run file")
+    ins = [clades._in_run(d, *p[0][2]) for p in pairs]
+    check(all(len(i.get("per_seed_export") or "") == 64 for i in ins) and len({i["per_seed_export"] for i in ins}) == 6,
+          "each one's input is its run file, by content")
     check(warm_explore.run_clades_query(d, "control", "no_such_seed", 7, 0.01) is None and
           warm_explore.run_clades_query(os.path.join(d, "test_none"), "control", "test_seed_0000", 7, 0.01) is None,
           "a run runs/ does not hold, or no runs/: nothing to warm")

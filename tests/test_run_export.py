@@ -64,13 +64,14 @@ def put(path, text='x'):
 
 
 def code_hash():
+    """The clade build's version token, and the version of the record kind p2."""
     return subprocess.run([PY, '-I', '-c', 'import sys; sys.path[:0]=[sys.argv[1], sys.argv[2]]; '
-                           'import compute; print(compute.code_hash())',
+                           'import compute, kinds; print(compute.code_hash(), kinds.version("p2"))',
                            os.path.join(REPO, 'figures_data_processing'), REPO],
-                          capture_output=True, text=True, check=True).stdout.strip()
+                          capture_output=True, text=True, check=True).stdout.split()
 
 
-H = code_hash()
+H, P2 = code_hash()
 
 
 def make_run(stamp, mode='distribution', s1='PASS', s2='PASS', grid=False):
@@ -107,7 +108,7 @@ def make_run(stamp, mode='distribution', s1='PASS', s2='PASS', grid=False):
     st = os.path.join(root, STORE, tag)
     put(os.path.join(st, 'exploration', 'cache', f'b1__{H}', 'index.json'), '{"b": 1}')
     put(os.path.join(st, 'exploration', 'tx', 'index.json'), '{"tx": 1}')
-    put(os.path.join(st, 'fig3', 'cache', 'p2_a.json'), '{}')
+    put(os.path.join(st, 'fig3', 'cache', 'p2_a.rec'), json.dumps(dict(kind='p2', version=P2, inputs={})) + '\n{}\n')
     if grid:
         code = ('import sys, os, json; sys.path[:0]=[sys.argv[1], sys.argv[2]]; import sweep, compute\n'
                 'for p in sweep.grid():\n'

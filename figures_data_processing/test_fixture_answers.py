@@ -30,14 +30,15 @@ Normalised before comparing (STRIPPED):
   cached            every answer's top-level flag: which pass computed it
   index.store       the store's absolute path
   <store>           any other string holding the store's absolute path
-  code hashes       compute.code_hash, panels.code_hash, panels.tx_code_hash
-                    (and the tx table's recorded code), outbreaks.own_hash,
-                    clades.own_hash and every panels.scoped_hash, wherever they
-                    occur inside a string, become <build_hash>, <panels_hash>,
-                    <tx_hash>, <outbreaks_hash>, <clades_hash>, <scoped:TAG>.
+  code hashes       compute.code_hash (the clade build's version token),
+                    panels.code_hash and panels.tx_code_hash (and the tx
+                    table's recorded code), wherever they occur inside a
+                    string, become <build_hash>, <panels_hash>, <tx_hash>.
                     They identify the code, so a refactor moves them by design;
-                    their values today are in test_reference_refactor/_code_hashes.json
-                    and a difference there is reported, not failed.
+                    their values today, and every record kind's version
+                    (kinds.version, in no answer), are in
+                    test_reference_refactor/_code_hashes.json and a difference
+                    there is reported, not failed.
 Plus a JSON round trip (what the server sends), then json.dumps(sort_keys=True, indent=1).
 """
 import argparse, json, os, shutil, subprocess, sys, time
@@ -131,16 +132,14 @@ def compute_pass(store, out, only):
     os.chdir(ROOT)
     sys.path[:0] = [HERE, ROOT]
     import importlib
-    import panels, compute, outbreaks, clades
+    import panels, compute, kinds
     with open(os.path.join(store, "tx", "index.json")) as fh:
         tx_recorded = json.load(fh).get("code")
     hashes = {"build_hash": compute.code_hash(), "panels_hash": panels.code_hash(),
-              "tx_hash": panels.tx_code_hash(), "tx_hash_recorded": tx_recorded,
-              "outbreaks_hash": outbreaks.own_hash(), "clades_hash": clades.own_hash()}
-    for t in sorted(panels.MEMO_DEPS):
-        hashes[f"scoped:{t}"] = panels.scoped_hash(t)
+              "tx_hash": panels.tx_code_hash(), "tx_hash_recorded": tx_recorded}
     subs = sorted(((v, "<tx_hash>" if k.startswith("tx_hash") else f"<{k}>") for k, v in hashes.items() if v),
                   key=lambda kv: -len(kv[0]))
+    hashes.update({f"kind:{t}": kinds.version(t) for t in sorted(kinds.KINDS)})
     store_abs = os.path.abspath(store)
 
     def scrub(o):

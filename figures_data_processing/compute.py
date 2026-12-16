@@ -21,7 +21,7 @@ Episode detection mirrors `tests/artifacts/rise_lab.html` -- `smooth`,
 `episodesOf`, `riseOf` -- whose own comment states it mirrors
 `scipy.signal.find_peaks(ys, prominence=...)`, which is what is used here.
 """
-import argparse, base64, hashlib, json, os, sys
+import argparse, json, os, sys
 from multiprocessing import Pool
 
 import numpy as np
@@ -39,6 +39,7 @@ import burnin as pre
 # and friends stay valid names here because they are imported, and panels.py
 # reaches them that way
 import clade_preprocess as cp
+from atomic_json import dump_atomic
 from clade_preprocess import smooth, episodes_of, rise_of
 from _scenarios import EXP_NAME, resolve_scenarios, one_sod, scenario_meta
 
@@ -57,22 +58,12 @@ MT_VALUES = [0.0, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1]
 
 
 def code_hash():
-    """Hash of this file, the clustering it calls, and the episode definition.
-
-    A clade build is the output of all three, so all three belong in the key:
-    this file, the clustering it calls, and the episode definition it measures
-    with (`clade_preprocess`, which owns `smooth`/`episodes_of`/`rise_of` since
-    v2.5.7). The reason is on the record: an uncommitted one-line change to the
-    clade walk (clustering.py, v2.5.3) altered what a clade is while this file
-    was untouched, so 24 builds carried the new maths under a key that claimed
-    the old. A build now names the code that computed it.
-
-    Over the AST, not the bytes (codehash.py): a comment, a docstring or a
-    reformat is not a change to what a clade is, and hashing the bytes made one
-    cost 168 builds and an HPC array resubmit.
-    """
-    return ch.published("build", ch.files_hash([os.path.abspath(__file__), os.path.abspath(cl.__file__),
-                                                os.path.abspath(cp.__file__)]))
+    """The clade build's directory token: the clade_build kind's version
+    (kinds.token), v<n> once ledgered and dev-<digest> until then. The digest is
+    over _one's closure, so the clustering, the episode definition and the
+    readers it calls are in it and a comment or a docstring is not."""
+    import kinds
+    return kinds.token("clade_build")
 
 
 def params_key(p):
@@ -451,6 +442,7 @@ def main():
     for sc, *_ in jobs:
         left[sc] = left.get(sc, 0) + 1
     got, counts, failed, tally = {}, {}, [], {wp: {} for wp in pairs}
+    content, seeds = {wp: {} for wp in pairs}, {}
     with Pool(a.procs) as pool:
         for i, (sc, sd, recs, err) in enumerate(pool.imap_unordered(_one, jobs, chunksize=1), 1):
             if err:
@@ -462,8 +454,9 @@ def main():
             if not left[sc] and sc in got:
                 for wp in pairs:
                     rs = sorted((r[wp] for r in got[sc]), key=lambda r: r["seed"])
-                    with open(os.path.join(a.out, keys[wp], f"clades_{sc}.json"), "w") as fh:
-                        json.dump({"scenario": sc, "runs": rs}, fh)
+                    content[wp][f"clades_{sc}.json"] = dump_atomic(
+                        {"scenario": sc, "runs": rs}, os.path.join(a.out, keys[wp], f"clades_{sc}.json"))
+                    seeds[sc] = [r["seed"] for r in rs]
                     tally[wp][sc] = _tally(rs)
                 del got[sc]
             if i % 10 == 0 or i == len(jobs):
@@ -474,14 +467,15 @@ def main():
     except Exception as exc:
         print(f"[clades] scenario_meta unavailable, index.json gets no meta: {exc}")
         meta = {}
+    import kinds
     for wp in pairs:
         outdir = os.path.join(a.out, keys[wp])
         idx = dict(params=builds[wp], key=keys[wp], code=code_hash(),
+                   kind="clade_build", version=kinds.version("clade_build"),
                    scenarios=[s for s in SCEN_ORDER if s in counts],
-                   counts=counts, meta=meta,
+                   counts=counts, seeds=seeds, content=content[wp], meta=meta,
                    failed=[{"scenario": s, "seed": d, "why": w} for s, d, w in failed])
-        with open(os.path.join(outdir, "index.json"), "w") as fh:
-            json.dump(idx, fh, indent=1)
+        dump_atomic(idx, os.path.join(outdir, "index.json"), indent=1)
 
         print(f"\n[clades] {sum(counts.values())} simulations -> {outdir}")
         for s in idx["scenarios"]:

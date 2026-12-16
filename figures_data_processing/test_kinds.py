@@ -1,12 +1,13 @@
 """kinds.py against today's code.
 
-  declared   each kind's closure (without `outside`) holds every name of today's
-             declared list for it, or the name belongs to an input kind's
-             closure, or it is a request-side caller that reaches the entry.
-             What the closure adds over the list is printed.
+  declared   each kind's closure (without `outside`) holds every name of the
+             list declared for it by hand until v2.7.17 (DECLARED, frozen here
+             when the lists were retired), or the name belongs to an input
+             kind's closure, or it is a request-side function that asks the
+             door. What the closure adds over the list is printed.
   tripwire   every answer of test_fixture_answers.queries() computed on a
-             scratch copy of the fixture store without memos, each memo's build
-             run under codehash.called_functions; the clade build, the
+             scratch copy of the fixture store without saved records, each
+             kind's entry run under codehash.called_functions; the clade build, the
              transmission table and the per-seed export run directly on every
              fixture simulation. Every repository function called must be in the
              kind's static closure, outside by name, or under an outside function.
@@ -16,7 +17,7 @@
 
     python -I figures_data_processing/test_kinds.py [--no-tripwire]
 """
-import argparse, ast, json, os, shutil, subprocess, sys, time, types
+import argparse, ast, contextlib, importlib, json, os, shutil, subprocess, sys, time, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -26,7 +27,39 @@ import kinds
 
 ok = fail = 0
 SCRATCH_NAME = "test_kinds_scratch"
-MEMO_KIND = {"meta": "anchors", "panel": "explore_panel"}
+# The hand-declared dependency lists as at v2.7.17 (panels.MEMO_DEPS with @across
+# resolved, the _xmemo deps, outbreaks.OWN_DEPS, clades.OWN_DEPS), less the
+# key-making names v2.7.18 removed (values_on_disk, _file_id, _run_path).
+_P = ("_load_builds", "_build_dir", "_prev", "_dur")
+_ACROSS = ("across", "across_the_set", "_load_builds", "_build_dir", "_doubling_bins", "_median_per_value",
+           "_median")
+_PANEL = ("_panel_build", "detect", "smooth", "episodes", "_peaks", "_slice", "_trunc", "_pre", "_cross",
+          "pool", "_hosts_arr", "_run_meta_build", "_hosts_of")
+DECLARED = {
+    "p1": ("panels", ("panel1", "classes_for", "class_of", "_boot") + _P),
+    "p1c": ("panels", ("panel1_clades",) + _P),
+    "p3b": ("panels", ("panel3_breakouts",) + _P),
+    "p1h": ("panels", ("panel1_hosts", "_boot") + _P),
+    "p2": ("panels", ("panel2", "_boot", "_jump_summary", "_violin", "_intensity_ratio")),
+    "p3": ("panels", ("panel3", "classes_for", "class_of", "emergence_of", "_boot") + _P),
+    "across": ("panels", _ACROSS),
+    "across_ci": ("panels", _ACROSS + ("across_ci", "_across_ci_of", "_boot")),
+    "across_size": ("panels", _ACROSS + ("across_size", "_across_size_of")),
+    "daily": ("panels", ("run_daily", "_daily_series", "_load_builds", "_build_dir")),
+    "anchors": ("explore", ("_run_meta_build", "_hosts_of")),
+    "explore_panel": ("explore", _PANEL),
+}
+OUTBREAKS_OWN = ("_num", "pick_episode", "would_be", "gate_day", "outbreak_of", "group_of", "clade_record",
+                 "dropped_record", "_median", "run_medians", "episode_list", "pooled_medians", "scenario_runs",
+                 "_stats", "summarise", "by_group", "_holm", "holm_control", "verdict", "count_tests", "_order",
+                 "outbreaks_of", "gate_name", "cell_key", "grid_of", "_boot")
+CLADES_OWN = ("_dec", "b64", "decode_run", "tree_root", "designate", "defining_rule", "_definers", "clade_info",
+              "label_of", "clade_names", "name_ties", "sampled", "never_sampled", "unseen", "clade_series",
+              "singletons", "_read", "answer", "counts_of", "run_file", "run_index", "group_of")
+# in those lists, now on the request side of the door: they parse, ask for the record and serve it
+REQUEST_SIDE = {"figures_data_processing/panels.py:" + n for n in
+                ("run_daily", "_daily_series", "across", "across_ci", "across_size")} \
+    | {"figures_data_processing/explore.py:explore_panel", "figures_data_processing/clades.py:_read"}
 FIG_MODULES = ("panels", "explore", "outbreaks", "clades", "compute", "export_transmissions",
                "export_clade_explorer")
 
@@ -48,7 +81,10 @@ def key_of(v):
     return ch._code_key(v.__code__)
 
 
-def code_keys(entry, outside=()):
+BARE = ("records",)       # a closure "without outside" still stops at the record machinery (thread state)
+
+
+def code_keys(entry, outside=BARE):
     out, _ = ch._closure(entry, outside)
     return {k for k, s in out.items() if not s.startswith(("= ", "state "))}
 
@@ -70,30 +106,27 @@ def inputs_of(kind, seen=None):
 # ------------------------------------------------------------------ declared lists
 
 def declared(kind):
-    """(keys, label) of today's declared list, or (files, label) for a kind keyed
-    on whole files, or (None, label)."""
+    """(keys, label) of the list declared until v2.7.17, or (files, label) for a
+    kind that was keyed on whole files, or (None, label)."""
     import panels, explore, outbreaks, clades, compute
     pk = lambda names, ns: {key_of(ns[n]) for n in names}
-    if kind in panels.MEMO_DEPS:
-        return pk(panels._deps(kind), vars(panels)), f"panels.MEMO_DEPS[{kind!r}]"
-    if kind == "anchors":
-        return pk(("_run_meta_build", "_hosts_of"), vars(explore)), "run_meta's _xmemo deps"
-    if kind == "explore_panel":
-        return pk(outbreaks._panel_deps(), vars(explore)), "explore_panel's _xmemo deps"
+    if kind in DECLARED:
+        mod, names = DECLARED[kind]
+        return pk(names, vars(sys.modules[mod])), f"v2.7.17's list for {kind}"
     if kind in ("outbreaks", "outbreak_grid"):
-        return (pk(outbreaks.OWN_DEPS, dict(vars(outbreaks), _boot=panels._boot))
-                | pk(outbreaks._panel_deps() + ("explore_panel",), vars(explore)),
-                "outbreaks.OWN_DEPS + its _xmemo deps")
+        return (pk(OUTBREAKS_OWN, dict(vars(outbreaks), _boot=panels._boot))
+                | pk(_PANEL + ("explore_panel",), vars(explore)),
+                "v2.7.17's outbreaks.OWN_DEPS + its _xmemo deps")
     if kind in ("run_clades", "clade_counts"):
         ns = dict(vars(clades), run_file=panels.run_file, run_index=panels.run_index,
                   group_of=outbreaks.group_of)
-        return pk(clades.OWN_DEPS, ns), "clades.OWN_DEPS"
+        return pk(CLADES_OWN, ns), "v2.7.17's clades.OWN_DEPS"
     if kind == "clade_build":
         return {ch._rel(p) for p in (compute.__file__, compute.cl.__file__, compute.cp.__file__)}, \
-            "compute.code_hash files"
+            "v2.7.17's compute.code_hash files"
     if kind == "transmission_table":
         import export_transmissions as et
-        return {ch._rel(et.__file__)}, "export_transmissions.code_hash file"
+        return {ch._rel(et.__file__)}, "v2.7.17's export_transmissions.code_hash file"
     return None, "no declared list"
 
 
@@ -117,14 +150,14 @@ def declared_cases():
         ek = key_of(spec["entry"])
         rest = dec - bare[kind] - via_inputs
         fn = lambda k: getattr(mod_of(k.split(":")[0]), k.split(":")[1])
-        callers = {k for k in rest if ek in code_keys(fn(k))}
+        callers = {k for k in rest if k in REQUEST_SIDE or ek in code_keys(fn(k))}
         under = {k for k in rest - callers if any(k in code_keys(fn(c)) for c in callers)}
         sib = {k: [s for s in kinds.KINDS if s != kind and k in bare[s]]
                for k in rest - callers - under}
         sib = {k: v for k, v in sib.items() if v}
         dead = {k for k in rest - callers - under - set(sib) if not referenced(k)}
         missing = rest - callers - under - set(sib) - dead
-        why = [("via inputs", dec & via_inputs - bare[kind]), ("request-side callers of the entry", callers),
+        why = [("via inputs", dec & via_inputs - bare[kind]), ("request side of the door", callers),
                ("reached only through those callers", under), ("dead code, referenced nowhere", dead)]
         check(not missing, f"{kind}: every name of {label} is in the closure, or:"
               + "".join(f" [{w}: {short(s)}]" for w, s in why if s)
@@ -180,22 +213,20 @@ def resolve_outside(names):
 
 
 def tripwire_pass(store, out):
-    """In its own process: run everything and record what each kind's build called."""
+    """In its own process: run everything and record what each kind's entry called."""
     import importlib
     import test_fixture_answers as tfa
     import panels, explore, compute, export_transmissions as et, export_clade_explorer as ece
     import simplicity.dir_manager as dm
     from _scenarios import one_sod
     seen, dispatch = {}, {}
-    om, ox = panels._memo, explore._xmemo
+    real = kinds.entry
 
-    def rec(tag, build):
-        kind, box = MEMO_KIND.get(tag, tag), []
-        seen.setdefault(kind, set()).update(ch.called_functions(lambda: box.append(build())))
-        dispatch.setdefault(kind, set()).add(ch._code_key(build.__code__))
+    def rec(kind, a):
+        box, fn = [], real(kind)
+        seen.setdefault(kind, set()).update(ch.called_functions(lambda: box.append(fn(*a))))
         return box[0]
-    panels._memo = lambda s, tag, parts, build: om(s, tag, parts, lambda: rec(tag, build))
-    explore._xmemo = lambda s, tag, parts, deps, build: ox(s, tag, parts, deps, lambda: rec(tag, build))
+    kinds.entry = lambda kind: lambda *a: rec(kind, a)
     t0, errs = time.time(), 0
     for name, mod, fn, q in tfa.queries():
         f = getattr(importlib.import_module(mod), fn)
@@ -254,7 +285,10 @@ def tripwire_cases(keep):
             path, name = k.split(":")
             v = getattr(mod_of(path), name, None)
             if isinstance(v, types.FunctionType):
-                under |= code_keys(v)
+                try:
+                    under |= code_keys(v)
+                except ch.ClosureError:          # the record machinery: thread state, no closure
+                    pass
         disp = set(r["dispatch"].get(kind, ())) - cl
         rest = called - cl - outside_hit - disp
         via_outside = rest & under
@@ -283,6 +317,76 @@ def edited_digests(f, node):
     finally:
         node.body = body
         f.dumps.pop(id(node), None)
+
+
+def prose_edit(src, name):
+    """`src` with prose added to the top-level definition `name`, no line moved:
+    a comment on its last line and, where it has a docstring, words in it."""
+    node = next(n for n in ast.parse(src).body if getattr(n, "name", None) == name)
+    lines = src.split("\n")
+    d = node.body[0]
+    if isinstance(d, ast.Expr) and isinstance(d.value, ast.Constant) and isinstance(d.value.value, str):
+        ln = lines[d.end_lineno - 1]
+        q = 3 if ln[:d.end_col_offset].endswith(('"""', "'''")) else 1
+        lines[d.end_lineno - 1] = ln[:d.end_col_offset - q] + " test prose" + ln[d.end_col_offset - q:]
+    if node.end_lineno > d.end_lineno:
+        lines[node.end_lineno - 1] += "   # test prose"
+    return "\n".join(lines)
+
+
+@contextlib.contextmanager
+def edited(module, name, how):
+    """One top-level definition edited as codehash sees it, never on disk:
+    how="code" appends a statement to its parsed tree; how="prose" parses the
+    file again from a source with prose_edit applied."""
+    path = importlib.import_module(module).__file__
+    f = ch._file(path)
+    if how == "prose":
+        with open(path) as fh:
+            src = prose_edit(fh.read(), name)
+        tmp = os.path.join(HERE, f"test_kinds_prose_{os.getpid()}.py")
+        with open(tmp, "w") as fh:
+            fh.write(src)
+        try:
+            g = ch._File(tmp)
+        finally:
+            os.remove(tmp)
+        g.path, g.rel = f.path, f.rel
+        key = next(k for k, v in ch._files.items() if v is f)
+        ch._files[key] = g
+        try:
+            yield
+        finally:
+            ch._files[key] = f
+        return
+    node = ch._def_node(f, name)
+    body = node.body
+    node.body = body + [ast.Pass()]
+    f.dumps.pop(id(node), None)
+    try:
+        yield
+    finally:
+        node.body = body
+        f.dumps.pop(id(node), None)
+
+
+def ledger_check(check, only=None):
+    """What replaced the code hashes other tests pinned "as at" a commit: each
+    kind is keyed by the version of the digest kinds.digests() gives it (the
+    ledger's, else dev-<digest>), prose in its entry moves no digest and a
+    statement there moves its own."""
+    import versions
+    base = kinds.digests()
+    for k in only or kinds.KINDS:
+        e = kinds.KINDS[k]["entry"]
+        with edited(e.__module__, e.__name__, "prose"):
+            prose = kinds.digests()
+        with edited(e.__module__, e.__name__, "code"):
+            code = kinds.digest(k)
+        check(kinds.code(k) == base[k] and kinds.version(k) == versions.version_of(k, base[k])
+              and prose == base and code != base[k],
+              f"{k}: keyed at version {kinds.version(k)} of digest {base[k]}; prose in {e.__name__} "
+              f"moves no digest, a statement moves this one")
 
 
 def synthetic_cases():
@@ -321,8 +425,10 @@ def registry_table():
     for k, spec in kinds.KINDS.items():
         e = spec["entry"]
         print(f"    {k:19s} {e.__module__}.{e.__qualname__:22s} inputs={','.join(spec['inputs']) or '-':48s} "
-              f"closure={len(kinds.names(k)):3d} digest={kinds.digest(k)}"
-              + (f"  (encloses its {spec['nested']})" if spec.get("nested") else ""))
+              f"closure={len(kinds.names(k)):3d} digest={kinds.digest(k)}")
+    check(all(e.__qualname__ == e.__name__ and e.__name__ != "<lambda>" and kinds.entry(k) is e
+              for k, e in ((k, s["entry"]) for k, s in kinds.KINDS.items())),
+          "every entry is a top-level function of its module")
     code = ("import sys, json; sys.path[:0]=[%r, %r]; import kinds; print(json.dumps(kinds.digests()))"
             % (ROOT, HERE))
     other = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=HERE,
@@ -357,6 +463,8 @@ def main():
         os.chdir(ROOT)
         return tripwire_pass(*a.pass_)
     registry_table()
+    print("ledger:")
+    ledger_check(check)
     declared_cases()
     if not a.no_tripwire:
         tripwire_cases(a.keep)

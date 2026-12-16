@@ -17,18 +17,15 @@ The pure core works on explore_panel's `scenarios` dict:
                     Figure 5's stars use p_holm_all (Holm over ALL scenario
                     pairs, the owner's decision); p_holm_control is the
                     control-only family (the page's pC)
-`outbreaks` and `outbreak_grid` wrap it with explore.explore_panel, memoised
-on disk through explore._xmemo (see `_key_parts`).
+`outbreaks` and `outbreak_grid` wrap it with explore.explore_panel, as saved
+records through explore._xmemo, keyed on the request without m_F and on the
+content of the explore_panel record they read.
 """
-import ast
-import inspect
 import math
 
 import numpy as np
-import scipy
 from scipy.stats import kruskal, mannwhitneyu
 
-import codehash as ch
 import explore
 import panels
 
@@ -346,29 +343,6 @@ def grid_of(scenarios, burnin, gate):
 
 # ------------------------------------------------------------------ store entry points
 
-OWN_DEPS = ("_num", "pick_episode", "would_be", "gate_day", "outbreak_of", "group_of", "clade_record",
-            "dropped_record", "_median", "run_medians", "episode_list", "pooled_medians", "scenario_runs", "_stats", "summarise", "by_group",
-            "_holm", "holm_control", "verdict", "count_tests", "_order", "outbreaks_of", "gate_name",
-            "cell_key", "grid_of", "_boot")
-
-
-def _panel_deps():
-    """The deps explore_panel passes to explore._xmemo, read off its source so
-    they cannot drift from it."""
-    for n in ast.walk(ast.parse(inspect.getsource(explore.explore_panel).strip())):
-        if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_xmemo" \
-                and isinstance(n.args[1], ast.Constant) and n.args[1].value == "panel":
-            return tuple(ast.literal_eval(n.args[3]))
-    raise RuntimeError("explore_panel's memo deps not found")
-
-
-def own_hash():
-    ns = dict(globals(), _boot=panels._boot)
-    return ch.names_hash(ns, OWN_DEPS, extra=repr([BRK_F, BRK_H, PICKS, panels.NBOOT, panels.SEED,
-                                                   panels.SCEN_ORDER, scipy.__version__, GROUPS,
-                                                   GROUP_RULE, MEDIANS, ALPHA, NOTES, HOLM]))
-
-
 def read_rules(q, grid=False):
     r = explore.read_params(q)
     out = dict(r, seeds=int(q.get("seeds", 50)), gate_name=gate_name(r["burnin"], r["gate"]))
@@ -391,24 +365,33 @@ def read_rules(q, grid=False):
     return out
 
 
-def _key_parts(r):
-    """explore._xmemo's parts: explore_panel's own (its rules without mf, its
-    seeds), this module's code (own_hash) and, for one answer, F, H and pick.
-    The deps handed to _xmemo are explore_panel's and explore_panel itself, so
-    the key also carries explore's detection code and compute's build hash
-    exactly as explore_panel's own key does."""
-    panel = {k: v for k, v in r.items()
-             if k not in ("mf", "seeds", "gate_name", "F", "H", "pick", "scenario", "seed")}
-    return [panel, r["seeds"], own_hash()] + [r.get(k) for k in ("F", "H", "pick") if k in r] + \
-        [r.get(k) for k in ("scenario", "seed") if r.get(k) is not None]
+def _rules(r):
+    """The request as keyed and saved: m_F moves neither."""
+    return {k: v for k, v in r.items() if k != "mf"}
 
 
 def _panel(store, q):
     return explore.explore_panel(store, {k: v for k, v in q.items() if k not in ("scenario", "seed")})["scenarios"]
 
 
+def _panel_content(store, q):
+    """Content digest of the explore_panel record `_panel` reads."""
+    return explore.panel_content(store, {k: v for k, v in q.items() if k not in ("scenario", "seed")})
+
+
+def _in_panel(store, r):
+    return {"explore_panel": _panel_content(store, r)}
+
+
 def _rules_out(r):
     return dict(r, group_rule=GROUP_RULE, alpha=ALPHA, stars="p_holm_all", holm=HOLM)
+
+
+def _outbreaks_build(store, r):
+    sc, tests = outbreaks_of(_panel(store, r), r["F"], r["H"], r["pick"], r["burnin"], r["gate"],
+                             r["scenario"], r["seed"])
+    notes = dict(NOTES, **({"tests": "null: only one scenario is returned"} if tests is None else {}))
+    return dict(kind="outbreaks", rules=_rules_out(r), scenarios=sc, tests=tests, notes=notes)
 
 
 def outbreaks(store, q):
@@ -416,13 +399,13 @@ def outbreaks(store, q):
     `pick`) on explore_panel's answer for the rest of `q`. `scenario`, and
     `seed` (a seed_index) with it, restrict the runs; then tests is null."""
     r = read_rules(q)
+    a = explore._xmemo(store, "outbreaks", [_rules(r)], (), None)
+    return dict(a, rules=_rules_out(r))
 
-    def build():
-        sc, tests = outbreaks_of(_panel(store, q), r["F"], r["H"], r["pick"], r["burnin"], r["gate"],
-                                 r["scenario"], r["seed"])
-        notes = dict(NOTES, **({"tests": "null: only one scenario is returned"} if tests is None else {}))
-        return dict(kind="outbreaks", rules=_rules_out(r), scenarios=sc, tests=tests, notes=notes)
-    return explore._xmemo(store, "outbreaks", _key_parts(r), _panel_deps() + ("explore_panel",), build)
+
+def _grid_build(store, r):
+    return dict(kind="outbreak_grid", rules=_rules_out(r), F=BRK_F, H=BRK_H, picks=list(PICKS),
+                gate=r["gate_name"], cells=grid_of(_panel(store, r), r["burnin"], r["gate"]))
 
 
 def outbreak_grid(store, q):
@@ -434,8 +417,5 @@ def outbreak_grid(store, q):
     Figure 5's stars use p_holm_all (Holm over ALL scenario pairs, the
     owner's decision); p_holm_control is the control-only family."""
     r = read_rules(q, grid=True)
-
-    def build():
-        return dict(kind="outbreak_grid", rules=_rules_out(r), F=BRK_F, H=BRK_H, picks=list(PICKS),
-                    gate=r["gate_name"], cells=grid_of(_panel(store, q), r["burnin"], r["gate"]))
-    return explore._xmemo(store, "outbreak_grid", _key_parts(r), _panel_deps() + ("explore_panel",), build)
+    a = explore._xmemo(store, "outbreak_grid", [_rules(r)], (), None)
+    return dict(a, rules=_rules_out(r))

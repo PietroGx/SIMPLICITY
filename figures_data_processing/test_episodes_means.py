@@ -1,14 +1,14 @@
 """panels.episode_view without the bootstrap (v2.6.45): episodes_per_clade and
 emergence_rise_days are {mean, n} over simulations, a simulation without an
 emergence episode is skipped for the rise time, bands is false, and _boot is
-never called. _load_builds is stubbed with made-up builds. Then the keys: only
-"episodes" re-keys; every other panels.scoped_hash, explore's hashes,
-outbreaks.own_hash and clades.own_hash are as at BASE_COMMIT or at their
-deliberate re-keys. Works in a throwaway directory, never on Data/.
+never called. _load_builds is stubbed with made-up builds. Then the keys:
+_boot is not in episode_view's closure, and every record kind is keyed by the
+version of its digest (test_kinds.ledger_check). Works in a throwaway
+directory, never on Data/.
 
     python figures_data_processing/test_episodes_means.py [--dir DIR]
 """
-import argparse, importlib.util, json, math, os, shutil, subprocess, sys, tempfile
+import argparse, json, math, os, shutil, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -19,7 +19,6 @@ import outbreaks as ob                                            # noqa: E402
 import clades                                                     # noqa: E402
 import codehash as ch                                             # noqa: E402
 
-BASE_COMMIT = "8aa0077"   # v2.6.41, before the means
 ok = fail = 0
 
 
@@ -90,42 +89,14 @@ def view():
           and c["n_episodes"] == c["n_rise_clades"] == 0, "no runs: means None, n 0")
 
 
-def base_module(top, path, name):
-    src = subprocess.run(["git", "-C", ROOT, "show", f"{BASE_COMMIT}:{path}"], capture_output=True, text=True)
-    if src.returncode:
-        return None
-    f = os.path.join(top, f"{name}.py")
-    open(f, "w").write(src.stdout)
-    spec = importlib.util.spec_from_file_location(name, f)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
 def keys(top):
     print("keys:")
-    check("_boot" not in panels._deps("episodes"), f"_boot not on the episodes path: {sorted(panels._deps('episodes'))}")
-    now = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
-    mods = [base_module(top, f"figures_data_processing/{m}.py", f"test_episodes_means_{m}_base")
-            for m in ("panels", "explore", "outbreaks", "clades")]
-    if None in mods:
-        check(False, f"git show {BASE_COMMIT} failed")
-        return
-    bp, be, bo, bc = mods
-    base = {t: bp.scoped_hash(t) for t in bp.MEMO_DEPS}
-    check(set(base) == set(now) and {t for t in now if now[t] != base[t]} == {"episodes"},
-          f"only episodes re-keys since {BASE_COMMIT}: {base['episodes']} -> {now['episodes']}")
-    print("    unchanged:", sorted((t, now[t]) for t in now if t != "episodes"))
-    ek = lambda m: {"panel": ch.names_hash(vars(m), ob._panel_deps()),
-                    "meta": ch.names_hash(vars(m), ("_run_meta_build", "_hosts_of"))}
-    check(ek(be) == ek(explore), f"explore's panel and meta hashes as at {BASE_COMMIT}: {ek(explore)}")
-    # v2.6.48 (pooled_medians, episode_list, Holm notes) and v2.6.49 (grid without
-    # pooled_medians, dropped episode_list) re-keyed outbreaks deliberately
-    check(bo.own_hash() == ob.own_hash() or ob.own_hash() == "2adbf5a01de7",
-          f"outbreaks.own_hash as at {BASE_COMMIT} or v2.6.49: {ob.own_hash()}")
-    # v2.6.43 (sib_rank, second root, total_tx), v2.6.47 (egain/eloss) and v2.6.54 (in_daily) re-keyed clades deliberately
-    check(bc.own_hash() == clades.own_hash() or clades.own_hash() == "6134962b8b5c",
-          f"clades.own_hash as at {BASE_COMMIT} or v2.6.54: {clades.own_hash()}")
+    import kinds
+    import test_kinds as tk
+    names = ch.closure_names(panels.episode_view, tuple(kinds.OUTSIDE))
+    check(any(n.endswith("panels.py:_mean_n") for n in names) and not any(n.endswith("panels.py:_boot") for n in names),
+          "_boot not on the episodes path (episode_view's closure holds _mean_n, not _boot)")
+    tk.ledger_check(check)
 
 
 def main():

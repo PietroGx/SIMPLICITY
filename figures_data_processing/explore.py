@@ -26,13 +26,11 @@ pick -- with one deliberate difference: a clade still rising on the last day
 counts as a censored peak (see `episodes`). figures_data_processing/check_explore.py holds
 the two to equality against /api/run_daily on every other clade.
 
-Results are cached under <store>/cache/_explore/ (`_xmemo`), keyed by the
-request, the functions here that compute it (codehash.names_hash) and the build
-hash, so editing one of those functions re-keys only what it computes. This
-file is in no other key: neither the clade builds nor the panel memos read it.
+Results are saved records under <store>/cache/_explore/ (`_xmemo`, records.py):
+the anchors per run and the Figure 5 panel per rule set, the panel keyed on the
+content of every run's daily record and anchors.
 """
 import functools
-import hashlib
 import json
 import os
 
@@ -40,9 +38,9 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d, median_filter
 from scipy.signal import find_peaks, peak_widths, savgol_filter
 
-import codehash as ch
 import compute
 import panels
+import records
 import clade_preprocess as cp
 import simplicity.clustering as cl
 import simplicity.dir_manager as dm
@@ -235,27 +233,20 @@ def widths(ys, t, r):
             for p, x, y, a, b in zip(pk, w, wh, li, ri)]
 
 
-# ------------------------------------------------------------------ caches
-# On disk under <store>/cache/_explore/, keyed on the request and on the code
-# that computes it: the named functions here (codehash.names_hash, as
-# panels.scoped_hash does) plus compute.py's build hash, which covers the
-# clustering. Editing a function re-keys only what it computes.
+# ------------------------------------------------------------------ saved records
 
-def _xmemo(store, tag, parts, deps, build):
-    key = json.dumps([tag, parts, ch.names_hash(globals(), deps, extra=compute.code_hash())],
-                     sort_keys=True, default=str)
-    d = os.path.join(store, "cache", "_explore")
-    os.makedirs(d, exist_ok=True)
-    f = os.path.join(d, f"{tag}_{hashlib.sha256(key.encode()).hexdigest()[:16]}.json")
-    if os.path.exists(f):
-        try:
-            with open(f) as fh:
-                return json.load(fh)
-        except Exception:                                        # noqa: BLE001
-            pass
-    out = build()
-    panels.write_memo(f, out)
-    return out
+def _xmemo(store, tag, parts, deps, build, memo=None):
+    """The saved record of kind `tag` at `parts` (records.py): the kind's entry
+    is called with (store, *parts) when it is absent. `store`: the store, or an
+    Experiment. `deps` is ignored. `build`: None, or a callable run first on a
+    miss (the suite's server passes one that refuses). `memo`: another store to
+    keep the record in."""
+    return records.of_kind(store, tag, parts, build, memo)[0]
+
+
+def _content(store, tag, parts):
+    """Content digest of the saved record of kind `tag` at `parts`, computed if absent."""
+    return records.content_of(store, tag, parts, lambda: _xmemo(store, tag, parts, (), None))
 
 
 def _hosts_of(ind, c2l, cols, t):
@@ -343,8 +334,7 @@ def run_meta(exp, scen, seed, k, mt):
     if key not in _META:
         if len(_META) > 2000:
             _META.clear()
-        _META[key] = _xmemo(exp.store, "meta", [k, scen, seed, mt], ("_run_meta_build", "_hosts_of"),
-                            lambda: _run_meta_build(exp, scen, seed, k, mt))
+        _META[key] = _xmemo(exp, "anchors", [scen, seed, k, mt], (), None)
     return _META[key]
 
 
@@ -564,6 +554,35 @@ def _panel_build(exp, r, seeds):
     return out
 
 
+_RUN_CONTENT = {}
+
+
+def _in_runs(exp, rules, seeds):
+    """explore_panel's inputs: the daily record and the anchors of every run it
+    reads, by content, computed where absent."""
+    out = {}
+    for sc in compute.SCEN_ORDER:
+        for seed in _seed_names(exp, sc)[:seeds]:
+            key = (exp, sc, seed, rules["k"], rules["mt"])
+            if key not in _RUN_CONTENT:
+                if len(_RUN_CONTENT) > 20000:
+                    _RUN_CONTENT.clear()
+                _RUN_CONTENT[key] = (panels._content(exp, "daily", [rules["k"], sc, seed, rules["mt"]]),
+                                     _content(exp, "anchors", [sc, seed, rules["k"], rules["mt"]]))
+            out[f"daily:{sc}/{seed}"], out[f"anchors:{sc}/{seed}"] = _RUN_CONTENT[key]
+    return out
+
+
+def _panel_parts(q):
+    r = read_params(q)
+    return r, [{k: v for k, v in r.items() if k != "mf"}, int(q.get("seeds", 50))]
+
+
+def panel_content(store, q):
+    """Content digest of the explore_panel record that answers `q`, computed if absent."""
+    return _content(Experiment.of(store), "explore_panel", _panel_parts(q)[1])
+
+
 def explore_panel(store, q):
     """Figure 5 under the rules in `q`: /api/panel?n=3b's shape -- per
     scenario, per run, each candidate clade as [nlong, ndef, anchor, [[a_day,
@@ -571,12 +590,6 @@ def explore_panel(store, q):
     applies F, H and m_F itself (N, the cryptic threshold, sets t_cross here). Cached on disk per rule set; the first
     answer for new rules re-measures every run (seconds once the runs' daily
     records and anchors are on disk, see warm_explore.py)."""
-    r = read_params(q)
-    seeds = int(q.get("seeds", 50))
-    rules = {k: v for k, v in r.items() if k != "mf"}
-    exp = Experiment.of(store)
-    scen = _xmemo(store, "panel", [rules, seeds],
-                  ("_panel_build", "detect", "smooth", "episodes", "_peaks", "_slice", "_trunc", "_pre",
-                   "_cross", "pool", "_hosts_arr", "_run_meta_build", "_hosts_of"),
-                  lambda: _panel_build(exp, r, seeds))
-    return dict(kind="explore_panel", rules=r, seeds=seeds, scenarios=scen)
+    r, parts = _panel_parts(q)
+    scen = _xmemo(Experiment.of(store), "explore_panel", parts, (), None)
+    return dict(kind="explore_panel", rules=r, seeds=parts[1], scenarios=scen)

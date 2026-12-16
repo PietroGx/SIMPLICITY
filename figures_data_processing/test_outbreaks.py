@@ -2,7 +2,7 @@
 set) holds the page's outputs on made-up explore_panel answers; every case must
 match, floats to 1e-9 relative. Then the grid against the same cases, the memo
 (a second call is read from disk, explore_panel asked once) and the existing
-memo keys (panels' scoped hashes and explore's, unchanged since BASE_COMMIT).
+keys (every record kind keyed by the version of its digest, test_kinds.ledger_check).
 Works in a throwaway directory, never on Data/.
 
     python figures_data_processing/test_outbreaks.py [--full DIR] [--dir DIR]
@@ -10,7 +10,7 @@ Works in a throwaway directory, never on Data/.
 --full DIR: also the page's whole F x H x pick x gate grid, written by
 SIMPLICITY-suite `node tools/studio/checks/reference_outputs.js --out DIR`.
 """
-import argparse, importlib.util, json, math, os, shutil, subprocess, sys, tempfile, time
+import argparse, json, math, os, shutil, sys, tempfile, time
 
 import numpy as np
 
@@ -23,8 +23,6 @@ import outbreaks as ob                                            # noqa: E402
 from experiment import Experiment                                 # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
-BASE_COMMIT = "ab0d256"   # v2.6.34, before outbreaks.py
-RE_KEYED_SINCE = {"p2", "episodes"}   # v2.6.36, Figure 3's violin and intensity ratio (test_step5.py); v2.6.45 episodes means
 GATES = {"off": (False, "trunc"), "start": (True, "start"), "trunc": (True, "trunc")}
 MEASURES = {"breakouts": "outbreaks", "cryptic": "cryptic"}
 ok = fail = 0
@@ -587,31 +585,16 @@ def filtered(inp):
     check(n == t, f"filtered records equal the unfiltered answer's for the same runs: {n}/{t}")
 
 
-def base_module(top, path, name):
-    src = subprocess.run(["git", "-C", ROOT, "show", f"{BASE_COMMIT}:{path}"], capture_output=True, text=True)
-    if src.returncode:
-        return None
-    f = os.path.join(top, f"{name}.py")
-    open(f, "w").write(src.stdout)
-    spec = importlib.util.spec_from_file_location(name, f)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
-def explore_keys(mod):
-    import codehash as ch
-    deps = ob._panel_deps()
-    return {"panel": ch.names_hash(vars(mod), deps), "meta": ch.names_hash(vars(mod), ("_run_meta_build", "_hosts_of"))}
-
-
 def memo_and_keys(top, inp):
     print("\nmemo:")
     store = os.path.join(top, "test_outbreaks_store")
-    before = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
+    import kinds
+    import test_kinds as tk
+    before = kinds.digests()
     calls = []
-    real = ob._panel
+    real = ob._panel, ob._panel_content
     ob._panel = lambda s, q: calls.append(q) or inp
+    ob._panel_content = lambda s, q: "test"        # the made-up explore_panel answer is no saved record
     try:
         q = dict(k="7", mt="0.01", burnin="1", gate="start", seeds="50", brkF="0.05", brkH="60", pick="first")
         r1 = ob.outbreaks(store, q)
@@ -673,7 +656,7 @@ def memo_and_keys(top, inp):
         print("    a would_be:", json.dumps(next(c for r in r2["scenarios"]["control"]["runs"] for c in r["clades"]
                                                  if c["would_be"])))
     finally:
-        ob._panel = real
+        ob._panel, ob._panel_content = real
     re = explore.explore_panel
     seen = []
     explore.explore_panel = lambda s, q: seen.append(q) or dict(scenarios={})
@@ -684,20 +667,13 @@ def memo_and_keys(top, inp):
     check(seen == [dict(k="7")], "explore_panel is asked without scenario and seed")
 
     print("\nkeys:")
-    after = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
-    check(before == after, "panels' scoped hashes unchanged by using outbreaks")
-    bp = base_module(top, "figures_data_processing/panels.py", "test_panels_base")
-    be = base_module(top, "figures_data_processing/explore.py", "test_explore_base")
-    if bp is None or be is None:
-        check(False, f"git show {BASE_COMMIT} failed")
-        return
-    base = {t: bp.scoped_hash(t) for t in bp.MEMO_DEPS if t not in RE_KEYED_SINCE}
-    check(base == {t: after[t] for t in base},
-          f"every panels.scoped_hash as at {BASE_COMMIT} but {sorted(RE_KEYED_SINCE)}: {sorted(base.items())}")
-    eb, en = explore_keys(be), explore_keys(explore)
-    check(eb == en, f"explore's panel and meta deps hashes as at {BASE_COMMIT}: {en}")
-    check({"_panel_build", "detect", "_cross"} <= set(ob._panel_deps()),
-          f"outbreaks keys on explore_panel's deps, read off its source: {ob._panel_deps()}")
+    kinds.code.cache_clear()          # digests taken above had the stub in place
+    check(before == kinds.digests(), "every kind's digest unchanged by using outbreaks")
+    tk.ledger_check(check)
+    check(all(kinds.KINDS[k]["inputs"] == ("explore_panel",)
+              and not any(n.endswith("explore.py:_panel_build") for n in kinds.names(k))
+              for k in ("outbreaks", "outbreak_grid")),
+          "outbreaks and outbreak_grid read the explore_panel record: its content is in their key, its code is not in their digest")
 
 
 def main():

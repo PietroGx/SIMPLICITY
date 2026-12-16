@@ -23,9 +23,9 @@ together: the build is NAMED by m_T. So panels 1 and 3 are warmed at each
 build's own m_T, not at the cross product.
 
 Requests go through panels.panel() and the other server entry points, so this
-cannot warm a key the page does not ask for. A key is skipped only if its file
-exists, and the file name hashes the code that computes it (panels.scoped_hash),
-so an edit to panel1 re-warms p1 without being told to.
+cannot warm a key the page does not ask for. A key is skipped only if its
+saved record exists, and the key holds the record kind's version (kinds.py), so
+an edit that can change panel1's answer re-warms p1 without being told to.
 
     python figures_data_processing/warm_panels.py --stamp 2 --procs 4
     python figures_data_processing/warm_panels.py --stamp 2 --what p1,p3,daily
@@ -53,6 +53,7 @@ import compute
 import layout
 import panels
 import procpool
+import records
 import sweep
 from experiment import Experiment
 
@@ -144,7 +145,7 @@ STORE = None
 def _one(job):
     kind, q = job
     t0 = time.time()
-    n0 = len(panels.WRITE_FAILS)
+    n0 = _fails()
     try:
         if kind in ("p1", "p1c", "p1h", "p2", "p3"):
             panels.panel(STORE, q)
@@ -161,10 +162,16 @@ def _one(job):
         return kind, q, time.time() - t0, f"{type(exc).__name__}: {exc}"
 
 
+def _fails():
+    """How many saves failed so far: records' and panels.write_memo's."""
+    return len(records.WRITE_FAILS) + len(panels.WRITE_FAILS)
+
+
 def _unsaved(n0):
-    """None, or the memo writes that failed since WRITE_FAILS held n0: computed
-    but not saved is a failure, or a full disk passes as a finished warm."""
-    new = panels.WRITE_FAILS[n0:]
+    """None, or the saves that failed since _fails() was n0: computed but not
+    saved is a failure, or a full disk passes as a finished warm and the panel
+    job re-clusters every lost run (BIG #20261204-2137)."""
+    new = (records.WRITE_FAILS + panels.WRITE_FAILS)[-(_fails() - n0):] if _fails() > n0 else []
     return f"{len(new)} memo write(s) failed: {new[0]}" if new else None
 
 

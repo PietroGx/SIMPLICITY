@@ -5,6 +5,62 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.18 — 2026-12-16 — pietro gerletti
+
+### Every saved record is keyed by records.py (branch refactor-records, step 5)
+
+**Stores made by earlier code are not read by this code** until the one
+recomputation: clade builds carry another token and `.json` memos are ignored.
+
+- Key = record kind, the kind's version (`versions.version_of`; `dev-<digest>`
+  until the ledger is initialised), the parts, and the content digests of the
+  saved records it reads. No upstream code digest and no file time. `across`
+  reads every clade build of its set; `explore_panel` the `daily` and `anchors`
+  records of every run; `outbreaks` and `outbreak_grid` the `explore_panel`
+  record; `across_ci` and `across_size` the `across` record; `p2` and `p1h` the
+  transmission table; `run_clades` and `clade_counts` the per-seed export.
+- Each kind's entry is a top-level function called with the parts
+  (`panels._daily_build`, `_across_ci`, `_across_size`,
+  `outbreaks._grid_build`, `_outbreaks_build`, `clades._run_answer`,
+  `_counts_build`); the forwarding lambdas and nested `build`s that were in no
+  digest are gone.
+- `panels._memo(store, tag, parts, build)` and
+  `explore._xmemo(store, tag, parts, deps, build)` keep their shape for the
+  suite and go through `records.fetch`; `records.cached_only()` works through
+  both. `compute.code_hash()` returns the `clade_build` version token.
+- On disk: records are `<kind>_<key>.rec`; a clade build's `index.json`, the
+  transmission table's and the per-seed export's gain `kind`, `version` and
+  `content` (a digest per file, taken as it is written), the first two also
+  `seeds`. `cached` is not saved in a record, nor `mf` in the outbreak rules
+  (both added when served). The explore tags `meta` and `panel` are `anchors`
+  and `explore_panel`. `layout.prune` deletes builds at another token, `.json`
+  memos, and records at another kind version or keyed on a build no longer on
+  disk. Temp files of `panels.write_memo` and `prep/atomic_json.py` carry the
+  thread id.
+- Removed: `panels.MEMO_DEPS`, `MEMO_INFRA`, `_CONSTS`, `LEGACY`, `_deps`,
+  `scoped_hash`, `tx_stamp`, `_panel_cache_path`, `values_on_disk`;
+  `outbreaks.OWN_DEPS`, `_panel_deps`, `own_hash`, `_key_parts`;
+  `clades.OWN_DEPS`, `own_hash`, `_file_id`, `_run_path`;
+  `layout.READS_BUILDS`.
+- `test_record_keys.py` (47 ok) on the fixture: a second pass computes
+  nothing; a clade build recomputed to identical content moves no key; a
+  changed transmission table moves `p2` and `p1h` only; a changed build moves
+  its nine readers plus `across_ci` and `across_size`; a tar round trip keeps
+  every key. `test_fixture_answers.py` PASS (198 answers, 3 passes).
+- The checks in `test_across_ci.py`, `test_step5.py`, `test_episodes_means.py`,
+  `test_outbreaks.py`, `test_clades.py` and `test_codehash_notes.py` that
+  pinned code hashes "as at" an earlier commit are replaced by
+  `test_kinds.ledger_check`.
+- A corrupt or conflicting record raises (`CorruptRecord`, `RecordConflict`)
+  instead of being recomputed silently.
+- `test_procpool.py` failed once in three runs ("three killers",
+  `BrokenProcessPool`); neither it nor `procpool.py` was edited.
+- For the suite, later: `tools/studio/checks/check_censored_episodes.py:85`
+  reads `daily_*.json`; `check_outbreaks.py:93-96` must also patch
+  `outbreaks._panel_content`.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.17 — 2026-12-16 — pietro gerletti
 
 ### The experiment is an argument (branch refactor-records, step 4)

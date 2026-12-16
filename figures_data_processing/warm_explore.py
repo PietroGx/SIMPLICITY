@@ -4,11 +4,11 @@
 so a slider answers in seconds instead of re-clustering 250 runs.
 
 The clustering is the only expensive step, and it depends on k and m_T alone.
-Per run this fills two disk caches, both keyed on the code that writes them:
+Per run this saves two records (records.py):
 
-    daily   the run's per-clade daily record (panels._daily_series memo)
-    meta    both hidden-time anchors and each clade's long-born definer count
-            (explore.run_meta, <store>/cache/_explore/)
+    daily    the run's per-clade daily record (panels._daily_series)
+    anchors  both hidden-time anchors and each clade's long-born definer count
+             (explore.run_meta, <store>/cache/_explore/)
 
 about 4 s a run cold, 2 of them each. At the operating point each run's
 clades (clades.run_clades, the Clustering tab's /api/run_clades) are warmed
@@ -53,6 +53,7 @@ import panels                                                     # noqa: E402
 import sweep                                                      # noqa: E402
 import explore                                                    # noqa: E402
 import procpool                                                   # noqa: E402
+import records                                                    # noqa: E402
 import outbreaks                                                  # noqa: E402
 import clades                                                     # noqa: E402
 from experiment import Experiment                                 # noqa: E402
@@ -128,11 +129,16 @@ def panels_to_warm(pairs, k0, mt0, sets=None):
     return out
 
 
+def _fails():
+    """How many saves failed so far: records' and panels.write_memo's."""
+    return len(records.WRITE_FAILS) + len(panels.WRITE_FAILS)
+
+
 def _unsaved(n0):
-    """None, or the memo writes that failed since WRITE_FAILS held n0: computed
-    but not saved is a failure, or a full disk passes as a finished warm and
-    the panel job re-clusters every lost run (BIG #20261204-2137)."""
-    new = panels.WRITE_FAILS[n0:]
+    """None, or the saves that failed since _fails() was n0: computed but not
+    saved is a failure, or a full disk passes as a finished warm and the panel
+    job re-clusters every lost run (BIG #20261204-2137)."""
+    new = (records.WRITE_FAILS + panels.WRITE_FAILS)[-(_fails() - n0):] if _fails() > n0 else []
     return f"{len(new)} memo write(s) failed: {new[0]}" if new else None
 
 
@@ -159,7 +165,7 @@ def outbreak_queries(base, scenarios, seeds):
 def _one(job):
     exp, scen, seed, k, mt, *op = job
     store = exp.store
-    t0, n0 = time.time(), len(panels.WRITE_FAILS)
+    t0, n0 = time.time(), _fails()
     try:
         explore.pool(exp, scen, seed, k, mt)
         explore._POOL.clear(), explore._META.clear()      # the memos on disk are the product
@@ -219,7 +225,7 @@ def main():
         qs = panels_to_warm(pairs, a.k, a.mt)
         base = dict(FIG5_Q, k=str(a.k), mt=str(a.mt))
         for i, q in enumerate(qs, 1):
-            t1, n0 = time.time(), len(panels.WRITE_FAILS)
+            t1, n0 = time.time(), _fails()
             try:
                 ans = explore.explore_panel(store, dict(q, seeds=str(a.seeds)))
                 outbreaks.outbreak_grid(store, dict(q, seeds=str(a.seeds)))

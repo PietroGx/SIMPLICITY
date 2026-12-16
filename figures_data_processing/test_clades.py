@@ -3,9 +3,9 @@ the page's computeClades, cladeSeries and labelOf on made-up packed runs over
 k x m_T; every case must match exactly (series bit for bit in float32). Then
 base64 round trips, the memo (second call from disk, a re-exported run
 re-keys, clade_counts in /api/runs order), check_run_clades.py on a made-up
-store with one deliberately inconsistent build, and the existing memo keys
-(unchanged since BASE_COMMIT); series=0, fields, scenario_clades and its seeds, and
-run_clades' memo key (unchanged since KEY_COMMIT). Works in a throwaway
+store with one deliberately inconsistent build, and the keys (every record
+kind keyed by the version of its digest, test_kinds.ledger_check); series=0,
+fields, scenario_clades and its seeds, and run_clades' key parts. Works in a throwaway
 directory, never on Data/.
 
     python figures_data_processing/test_clades.py [--dir DIR] [--keep-store DIR]
@@ -21,7 +21,6 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ROOT]
-import codehash as ch                                             # noqa: E402
 import compute                                                    # noqa: E402
 import panels                                                     # noqa: E402
 import explore                                                    # noqa: E402
@@ -30,9 +29,6 @@ import clades                                                     # noqa: E402
 import check_run_clades as crc                                    # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
-BASE_COMMIT = "2aa96b9"   # v2.6.36, before clades.py
-KEY_COMMIT = "3278f4d"    # v2.6.39, before series=0, scenario_clades and fields
-RE_KEYED_2639 = {"across_size", "episodes"}   # v2.6.39: across_size's ref (test_step5.py); v2.6.45: episodes means (test_episodes_means.py)
 INFO = {"nl": "nl", "ns": "ns", "p": "p", "vote": "vote", "root": "root_host", "size": "size",
         "hosts": "hosts", "isRoot": "is_root", "ndef": "ndef"}
 ok = fail = 0
@@ -726,36 +722,21 @@ def fields_sel(top, store):
 
 
 def memo_key(top):
-    print(f"run_clades' memo key as at {KEY_COMMIT}:")
-    src = subprocess.run(["git", "-C", ROOT, "show", f"{KEY_COMMIT}:figures_data_processing/clades.py"],
-                         capture_output=True, text=True)
-    if src.returncode:
-        check(False, f"git show {KEY_COMMIT} failed")
-        return
-    f = os.path.join(top, "test_clades_clades_base.py")
-    open(f, "w").write(src.stdout)
-    spec = importlib.util.spec_from_file_location("test_clades_clades_base", f)
-    bc = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(bc)
-    check(bc.own_hash() != clades.own_hash(), f"clades.own_hash re-keyed in v2.6.43 (sib_rank, second root, total_tx): {clades.own_hash()}")
+    print("run_clades' key parts:")
     store = os.path.join(top, "test_clades_store")
     seen, real = [], explore._xmemo
-    explore._xmemo = lambda st, tag, parts, deps, build: seen.append(json.dumps([st, tag, parts, deps])) or dict(clades=[])
+    explore._xmemo = lambda st, tag, parts, deps, build, memo=None: seen.append(json.dumps([st, tag, parts, memo])) or dict(clades=[])
     try:
         for q in (dict(scenario="SOT", seed=1, k=7, mt=0.01), dict(scenario="control", seed=0, k=5, mt=0.0)):
-            for m in (bc, clades):
-                m.run_clades(store, q, memo="m")
+            clades.run_clades(store, q, memo="m")
             clades.run_clades(store, dict(q, series="0"), memo="m")
             clades.run_clades(store, dict(q, series="0", fields="root,is_root,p,labels"), memo="m")
             clades.run_clades(store, dict(q, fields="name"), memo="m")
     finally:
         explore._xmemo = real
-    own = {bc.own_hash(), clades.own_hash()}
-    strip = lambda k: (lambda j: json.dumps(j[:2] + [["OWN" if x in own else x for x in j[2]]] + j[3:]))(json.loads(k))
-    seen = [strip(k) for k in seen]
-    check(len(seen) == 10 and len(set(seen[:5])) == 1 and len(set(seen[5:])) == 1 and seen[0] != seen[5],
-          "the key _xmemo gets (store, tag, parts, deps), own_hash aside, is the same at 3278f4d, now, "
-          "now with series=0, and with fields")
+    check(len(seen) == 8 and len(set(seen[:4])) == 1 and len(set(seen[4:])) == 1 and seen[0] != seen[4],
+          "what _xmemo gets (store, kind, parts, memo) is the same for the full answer, with series=0 "
+          "and with fields")
 
 
 def checker(store):
@@ -785,75 +766,17 @@ def checker(store):
           f"compare counts the flags of the clades it finds differing: {ex}")
 
 
-def base_module(top, path, name):
-    src = subprocess.run(["git", "-C", ROOT, "show", f"{BASE_COMMIT}:{path}"], capture_output=True, text=True)
-    if src.returncode:
-        return None
-    f = os.path.join(top, f"{name}.py")
-    open(f, "w").write(src.stdout)
-    spec = importlib.util.spec_from_file_location(name, f)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
 def keys(top):
     print("keys:")
-    diff = subprocess.run(["git", "-C", ROOT, "diff", "--name-only", BASE_COMMIT, "--", "."],
-                          capture_output=True, text=True).stdout.split()
-    allowed = {"CHANGELOG", "setup.py", "BACKLOG.md", "figures_data_processing/clades.py",
-               "figures_data_processing/test_episodes_means.py",
-               "figures_data_processing/check_run_clades.py", "figures_data_processing/test_clades.py",
-               "figures_data_processing/outbreaks.py", "figures_data_processing/panels.py",
-               "figures_data_processing/test_outbreaks.py", "figures_data_processing/test_step5.py",
-               # v2.6.42, merged from r-switch: the exporter's sib_rank/total_tx, the runs/ refresh, fig1 daily
-               "BACKLOG.md", "figures_data_processing/README.md", "figures_data_processing/export_clade_explorer.py",
-               "figures_data_processing/slurm_refresh_runs.sh", "figures_data_processing/fig1.py",
-               "figures_data_processing/test_fig1_mirrors_pipeline.py",
-               # v2.6.44, merged from r-switch: one definition of defining mutations (re-keys every build)
-               "simplicity/clustering.py", "tests/test_clustering_defining.py",
-               # v2.6.50, merged from r-switch: loud memo writes, explore time limits (no key changes)
-               "figures_data_processing/explore.py", "figures_data_processing/warm_explore.py",
-               "figures_data_processing/warm_panels.py", "figures_data_processing/test_memo_unsaved.py",
-               "figures_data_processing/run_precompute.sh", "figures_data_processing/slurm_explore.sh",
-               # v2.6.51, merged from r-switch: explore after tx and runs, atomic exporter writes (tx alias, no key changes)
-               "figures_data_processing/codehash.py", "figures_data_processing/export_transmissions.py",
-               "figures_data_processing/prep/atomic_json.py", "figures_data_processing/prepare.py",
-               "figures_data_processing/slurm_tx.sh", "figures_data_processing/slurm_runs.sh",
-               "figures_data_processing/slurm_warm.sh", "figures_data_processing/test_codehash_notes.py",
-               "figures_data_processing/test_precompute_order.py",
-               # v2.6.53: warm_explore warms run_clades and the default outbreaks (no key changes)
-               "figures_data_processing/test_warm_answers.py",
-               # v2.6.54: in_daily, run_clades drops unseen clades as the build does (run_clades/clade_counts re-key only)
-               "figures_data_processing/README.md",
-               # v2.7.1: the global-clock diagnostic, standalone under tests/ (on no key)
-               "tests/global_clock_floor.py", "tests/global_clock_floor.sh"}
-    check(set(diff) <= allowed, f"tracked files changed since {BASE_COMMIT}: {sorted(diff)}")
-    bp = base_module(top, "figures_data_processing/panels.py", "test_clades_panels_base")
-    be = base_module(top, "figures_data_processing/explore.py", "test_clades_explore_base")
-    bo = base_module(top, "figures_data_processing/outbreaks.py", "test_clades_outbreaks_base")
-    if None in (bp, be, bo):
-        check(False, f"git show {BASE_COMMIT} failed")
-        return
-    now = {t: panels.scoped_hash(t) for t in panels.MEMO_DEPS}
-    base = {t: bp.scoped_hash(t) for t in bp.MEMO_DEPS}
-    check(set(base) == set(now) and {t for t in base if base[t] != now[t]} == RE_KEYED_2639,
-          f"every panels.scoped_hash as at {BASE_COMMIT} but {sorted(RE_KEYED_2639)}")
-    ek = lambda m: {"panel": ch.names_hash(vars(m), ob._panel_deps()),
-                    "meta": ch.names_hash(vars(m), ("_run_meta_build", "_hosts_of"))}
-    check(ek(be) == ek(explore), f"explore's panel and meta hashes as at {BASE_COMMIT}: {ek(explore)}")
-    check(bo.own_hash() != ob.own_hash(), f"outbreaks.own_hash re-keyed in v2.6.39: {ob.own_hash()}")
-    check(compute.code_hash() == ch.published("build", ch.files_hash(
-        [os.path.join(HERE, "compute.py"), compute.cl.__file__, compute.cp.__file__])),
-        f"compute.code_hash {compute.code_hash()}")
-    h = clades.own_hash()
-    real = clades.clade_names
-    try:
-        exec(compile("def clade_names(D, base, roots, pclade):\n    return []\n", "x", "exec"), clades.__dict__)
-        check(clades.own_hash() != h, "editing a function on run_clades' path re-keys it")
-    finally:
-        clades.clade_names = real
-    check(clades.own_hash() == h, f"clades.own_hash {h}")
+    import kinds
+    import test_kinds as tk
+    tk.ledger_check(check)
+    check(compute.code_hash() == kinds.token("clade_build"), f"compute.code_hash {compute.code_hash()}")
+    h = kinds.digests()
+    with tk.edited("clades", "clade_names", "code"):
+        got = kinds.digests()
+    check({k for k in h if got[k] != h[k]} == {"run_clades"}, "editing a function on run_clades' path re-keys it, and only it")
+    check(kinds.digests() == h, f"run_clades' digest {h['run_clades']}")
 
 
 def main():

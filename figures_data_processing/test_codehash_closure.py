@@ -163,12 +163,13 @@ def key_of(v):
 def real_cases():
     print("\nreal entries (report only):")
     import compute, panels, explore, outbreaks
+    import test_kinds as tk
     ns_out = dict(vars(outbreaks), _boot=panels._boot)
     cases = [
         (compute._one, None, "compute.code_hash files"),
-        (panels.panel1, {key_of(vars(panels)[n]) for n in panels._deps("p1")}, "panels.MEMO_DEPS['p1']"),
-        (explore._panel_build, {key_of(vars(explore)[n]) for n in outbreaks._panel_deps()}, "explore_panel's _xmemo deps"),
-        (outbreaks.grid_of, {key_of(ns_out[n]) for n in outbreaks.OWN_DEPS}, "outbreaks.OWN_DEPS"),
+        (panels.panel1, {key_of(vars(panels)[n]) for n in tk.DECLARED["p1"][1]}, "v2.7.17's panels.MEMO_DEPS['p1']"),
+        (explore._panel_build, {key_of(vars(explore)[n]) for n in tk._PANEL}, "v2.7.17's explore_panel _xmemo deps"),
+        (outbreaks.grid_of, {key_of(ns_out[n]) for n in tk.OUTBREAKS_OWN}, "v2.7.17's outbreaks.OWN_DEPS"),
     ]
     for fn, declared, label in cases:
         try:

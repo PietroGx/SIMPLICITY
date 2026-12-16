@@ -27,8 +27,6 @@ import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), 'prep'), ROOT]   # this checkout's simplicity/
-import codehash as ch
-
 import simplicity.dir_manager as dm
 import simplicity.output_manager as om
 import burnin as pre
@@ -42,9 +40,10 @@ JUMP_TYPES = ("long_shedder", "standard")  # individuals_data `type`, as fig3 fi
 
 
 def code_hash():
-    """Stamped into index.json so a table built by older code is visible as
-    such rather than silently trusted. AST, not bytes (codehash.py)."""
-    return ch.published("tx", ch.files_hash([os.path.abspath(__file__)]))
+    """The transmission table's version token (kinds.token), stamped into
+    index.json so a table exported at another version is visible as such."""
+    import kinds
+    return kinds.token("transmission_table")
 
 
 def onset_meta(exp_name, stamp):
@@ -204,14 +203,17 @@ def main():
                 meta[sc]["onset"] = on
     except Exception as exc:
         print(f"[tx] onset_meta unavailable, meta gets no onset: {exc}")
+    content = {}
     for sc in per_scen:
         per_scen[sc].sort(key=lambda r: r["seed"])
-        dump_atomic({"scenario": sc, "cells": CELLS, "runs": per_scen[sc]},
-                    os.path.join(a.out, f"tx_{sc}.json"))
+        content[f"tx_{sc}.json"] = dump_atomic({"scenario": sc, "cells": CELLS, "runs": per_scen[sc]},
+                                               os.path.join(a.out, f"tx_{sc}.json"))
 
+    import kinds
     idx = {"scenarios": [s for s in SCEN_ORDER if s in per_scen], "cells": CELLS,
-           "code": code_hash(),
-           "counts": {s: len(v) for s, v in per_scen.items()}, "meta": meta,
+           "code": code_hash(), "kind": "transmission_table", "version": kinds.version("transmission_table"),
+           "counts": {s: len(v) for s, v in per_scen.items()},
+           "seeds": {s: [r["seed"] for r in v] for s, v in per_scen.items()}, "content": content, "meta": meta,
            "failed": [{"scenario": s, "seed": d, "why": w} for s, d, w in failed]}
     dump_atomic(idx, os.path.join(a.out, "index.json"), indent=1)
 
