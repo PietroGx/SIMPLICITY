@@ -4,7 +4,7 @@
         exploration/            the store: panels.py and explore.py read it
             cache/<build>/      the clade grid, one build per parameter set
             cache/_explore/     saved records of EXPLORE_KINDS (explore.py, outbreaks.py, clades.py)
-            cache/_panels/      saved records of across, across_ci, across_size, daily
+            cache/_panels/      saved records of across_rows, across_ci, across_size, daily
             experiment.json     the experiment's name and stamp
             tx/                 the transmission table (export_transmissions.py)
             runs/               the per-seed export behind the Muller plots

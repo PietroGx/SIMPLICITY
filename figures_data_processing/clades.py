@@ -16,7 +16,9 @@ run's transmissions; a refused start folds into its parent clade.
     scenario_clades  chosen runs of a scenario at (k, m_T): run_clades without series
 
 run_clades and clade_counts are saved records through explore._xmemo, keyed on
-the request and the run files' content.
+the request and the run files' content. The notes, the origin rules' wording,
+the series' unit and the picking of fields and seeds are added when an answer
+is served (views.py).
 """
 import base64
 
@@ -25,20 +27,14 @@ import numpy as np
 import explore
 import outbreaks
 import panels
+import views
 
 TAG, COUNTS_TAG = "run_clades", "clade_counts"
-UNIT = "share of all virus that day"
 RULES = ("frac", "vote", "root")
-ORIGIN_RULES = {
-    "frac": "Ratio: p, the long-born share of the clade's defining mutations "
-            "(nl / (nl + ns), 0 when none), drawn as long mixed into standard at "
-            "p rounded to a whole percent; the label is the majority vote's; "
-            "founder for the founding clade",
-    "vote": "Majority: long when nl > ns, standard when ns > nl, mixed when equal; "
-            "founder for the founding clade",
-    "root": "Root: the host type of the clade's root lineage (long or standard); "
-            "founder for the founding clade",
-}
+# wording and selection, applied when an answer is served: views.py
+UNIT, ORIGIN_RULES, NOTES, UNSEEN_NOTE, FLOOR_RULE = (
+    views.UNIT, views.ORIGIN_RULES, views.CLADE_NOTES, views.UNSEEN_NOTE, views.FLOOR_RULE)
+CLADE_FIELDS, pick_fields, pick_seeds = views.CLADE_FIELDS, views.pick_fields, views.pick_seeds
 EDGE = ("egain_ptr", "egain", "eloss_ptr", "eloss")
 _DT = dict(parent="<i4", host="u1", nedge="u1", depth="<u2", tem="<u2", hosts="<u4",
            times="<u2", f_start="<i4", f_len="<u2", f_vals="<u2")
@@ -293,48 +289,16 @@ def _read(q):
     return k, mt
 
 
-NOTES = dict(
-    never_sampled="zero on every packed sample day: an approximation of the clade "
-                  "build's 'no row in lineage_frequency' (compute.run_context), which "
-                  "omits such clades; the packed series are downsampled, so a clade "
-                  "seen only between sample days is flagged too",
-    name_tie="set only for a record without sib_rank (exported before v2.6.42): the "
-             "clade's name, or an ancestor clade's, could swap with a same-day "
-             "sibling's: the clustering orders siblings by (Time_emergence, name), "
-             "such a record keeps only row order and whole-day tem, so it cannot "
-             "tell exact ties from same-day ones; a superset of the real swaps. "
-             "With sib_rank the names are the clustering's and none is flagged",
-    second_root="a parentless lineage other than the tree's root, and its "
-                "descendants, belong to no clade (lineage_clade -1) and are not "
-                "counted, as in the clustering, which walks one tree",
-    total_tx="the m_T floor's total: the record's total_tx (cl.transmission_total, "
-             "every transmission event, the clade build's) when present "
-             "(total_source 'record'), else the sum of the record's hosts "
-             "('sum_hosts', records exported before v2.6.42)",
-    defining_rule="which rule gave nl/ns/ndef: 'distinct_last_gain' (the record has "
-                  "egain/eloss, v2.6.46): a clade's defining mutations are its root's "
-                  "minus its parent clade root's, each once, credited to the host of "
-                  "its last gain on the segment, as the clustering since v2.6.44; "
-                  "'gain_count_legacy': every gain on the segment counted by nedge, "
-                  "which overcounts a mutation lost or regained there")
-UNSEEN_NOTE = ("set only for a record with in_daily (exported from v2.6.54): a clade none of whose "
-               "lineages has a row in lineage_frequency is dropped, as the clade build "
-               "(compute.run_context `seen`) drops it; n_unseen_dropped counts them. Its lineages "
-               "carry lineage_clade -1 and n_unseen_lineages counts them (n_no_clade counts only those "
-               "under a second root, so every -1 is n_no_clade + n_unseen_lineages); names are the clustering's, computed before the drop; a "
-               "clade whose parent clade is dropped keeps is_root false and gets parent -1, as the "
-               "build keeps it non-founding")
-
-
 def answer(obj, k, mt):
-    """run_clades' answer from one run_file object.
+    """run_clades' saved record from one run_file object: the answer less its
+    wording (views.run_clades_served adds origin_rules, notes and series.unit).
 
     never_sampled: zero on every packed sample day, an approximation of the
     build's "no row in lineage_frequency" (packed series are downsampled).
     With the record's in_daily the build's rule itself applies: unseen clades
-    are dropped (unseen, UNSEEN_NOTE).
+    are dropped (unseen, views.UNSEEN_NOTE).
     name_tie: the name could swap with a same-day sibling's (name_ties), a
-    superset of the real swaps. Both explained in `notes`."""
+    superset of the real swaps. Both explained in the served `notes`."""
     D = decode_run(obj)
     base, roots, pclade, stx, total, min_tx, n_base = designate(D, k, mt)
     info = clade_info(D, base, roots, pclade)
@@ -366,16 +330,14 @@ def answer(obj, k, mt):
                 floor=dict(mt=mt, total_tx=int(total), min_tx=min_tx,
                            total_source="record" if "total_tx" in D else "sum_hosts"),
                 n_lineages=D["n"], n_no_clade=int((base < 0).sum()), n_base=n_base, lineage_clade=b64(lc, "<i4"),
-                clades=clades, origin_rules=dict(ORIGIN_RULES),
+                clades=clades,
                 n_clades=len(clades), singletons=s, singleton_pct=spct,
                 n_never_sampled=int(zero.sum()), n_name_tie=int(sum(ties)), defining_rule=defining_rule(D),
-                notes=dict(NOTES),
-                series=dict(unit=UNIT, times=[int(t) for t in times],
+                series=dict(times=[int(t) for t in times],
                             same_days_as_run=bool(np.array_equal(times, _dec(obj["times"], "<u2"))),
                             f=b64(F, "<f4")))
     if drop is not None:
         a["n_unseen_dropped"], a["n_unseen_lineages"] = int(drop.sum()), n_unseen_lin
-        a["notes"]["unseen"] = UNSEEN_NOTE
     return a
 
 
@@ -419,22 +381,6 @@ def _counts_build(store, scen, k, mt):
     return dict(kind="clade_counts", scenario=scen, k=k, mt=mt, runs=rows)
 
 
-CLADE_FIELDS = ("id", "root", "name", "parent", "size", "hosts", "stx", "nl", "ns", "ndef", "p", "vote",
-                "root_host", "is_root", "group", "labels", "never_sampled", "name_tie")
-
-
-def pick_fields(fields):
-    """`fields`: comma-separated per-clade field names (CLADE_FIELDS); `id`
-    always kept. Empty or None: None, every field."""
-    want = {x.strip() for x in str(fields or "").split(",")} - {""}
-    if not want:
-        return None
-    bad = sorted(want - set(CLADE_FIELDS))
-    if bad:
-        raise ValueError(f"unknown clade field(s) {', '.join(bad)}: known {', '.join(CLADE_FIELDS)}")
-    return want | {"id"}
-
-
 def run_clades(store, q, memo=None):
     """One simulation's clades at (k, mt); q: scenario, seed (index), k, mt,
     series ("0"/"false": the answer without `series`), fields (pick_fields: each
@@ -444,40 +390,8 @@ def run_clades(store, q, memo=None):
     sel = pick_fields(q.get("fields"))
     scen = q.get("scenario") or panels.SCEN_ORDER[0]
     i = int(q.get("seed", 0))
-    a = explore._xmemo(store, TAG, [scen, i, k, mt], (), None, memo=memo)
-    if str(q.get("series", "1")).strip().lower() in ("0", "false"):
-        a.pop("series", None)
-    if sel:
-        a["clades"] = [{x: v for x, v in c.items() if x in sel} for c in a["clades"]]
-    return a
-
-
-FLOOR_RULE = ("a clade start is kept when m_T = 0, at the tree root, or when its subtree "
-              "carries at least m_T of the simulation's transmissions (stx >= min_tx, "
-              "min_tx = m_T x total_tx, inclusive); a refused start folds into its parent "
-              "clade. Each run's floor gives its own total_tx and min_tx")
-_TOP = ("kind", "scenario", "k", "mt", "origin_rules", "notes", "series")
-
-
-def pick_seeds(seeds, runs):
-    """`seeds`: comma-separated items, each a seed index (3), an inclusive index
-    range (0-9) or a seed name (seed_0003); empty or None: every run. Indices are
-    positions in /api/runs order. Returns the indices, ascending, each once."""
-    if seeds is None or not str(seeds).strip():
-        return list(range(len(runs)))
-    pos, out = {r["seed"]: i for i, r in enumerate(runs)}, set()
-    for it in (x.strip() for x in str(seeds).split(",")):
-        a, sep, b = it.partition("-")
-        if it.isdigit() or (sep and a.isdigit() and b.isdigit()):
-            lo, hi = int(a), int(b if sep else a)
-            if lo > hi or hi >= len(runs):
-                raise ValueError(f"seed {it!r} outside 0..{len(runs) - 1}")
-            out.update(range(lo, hi + 1))
-        elif it in pos:
-            out.add(pos[it])
-        else:
-            raise ValueError(f"unknown seed {it!r}: give an index 0..{len(runs) - 1}, a range a-b or a seed name")
-    return sorted(out)
+    a = views.run_clades_served(explore._xmemo(store, TAG, [scen, i, k, mt], (), None, memo=memo))
+    return views.run_clades_pick(a, q.get("series", "1"), sel)
 
 
 def scenario_clades(store, q, memo=None):
@@ -495,11 +409,9 @@ def scenario_clades(store, q, memo=None):
     for i in pick_seeds(q.get("seeds"), runs):
         a = run_clades(store, dict(scenario=scen, seed=i, k=k, mt=mt, series="0",
                                            fields=q.get("fields")), memo=memo)
-        out.append({x: v for x, v in a.items() if x not in _TOP})
+        out.append(views.scenario_run(a))
         del a
-    notes = dict(NOTES, unseen=UNSEEN_NOTE) if any("n_unseen_dropped" in r for r in out) else dict(NOTES)
-    return dict(kind="scenario_clades", scenario=scen, k=k, mt=mt, floor_rule=FLOOR_RULE, runs=out,
-                origin_rules=dict(ORIGIN_RULES), notes=notes)
+    return views.scenario_clades_of(scen, k, mt, out)
 
 
 def clade_counts(store, q, memo=None):

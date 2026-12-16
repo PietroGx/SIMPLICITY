@@ -11,6 +11,9 @@ code digest.
 An entry is a top-level function called with (store or Experiment, *parts), so
 every argument that can move its result is in the key. records.py keys a
 record on kind, version, parts and inputs.
+
+Derived values (views.py) are in no closure: no entry reaches a function of
+views.py, which test_record_keys.py and test_import_rules.py hold.
 """
 import functools
 import os
@@ -50,10 +53,9 @@ OUTSIDE = {
     "panel_content": "key-making: an explore_panel record's content digest",
     "_panel_content": "the same, from outbreaks",
     **{n: "key-making: a kind's inputs by content" for n in (
-        "_in_build", "_in_build_tx", "_in_tx", "_in_builds", "_in_across", "_in_runs", "_in_panel",
+        "_in_build", "_in_build_tx", "_in_tx", "_in_across", "_in_runs", "_in_panel",
         "_in_run", "_in_scenario")},
     "dump_atomic": "atomic file write (exports)",
-    "_served": "attaches NOTES and the cached flag when served",
     "code_hash": "the clade build's directory token",
     "compute.code_hash": "the same, through compute",
     "TAG": "record kind's name (clades)",
@@ -65,7 +67,6 @@ OUTSIDE = {
     "explore.read_params": "the same, from outbreaks",
     "read_rules": "request parser (outbreaks)",
     "_read": "request parser (clades)",
-    "pick_fields": "request parser, applied to the saved record",
     "_build_dir": "location of a clade build",
     "compute.params_key": "location: a clade build's folder name",
     "ssod_for": "location: a simulation's output folder",
@@ -88,9 +89,10 @@ KINDS = {
     "p2": dict(entry=panels.panel2, inputs=("transmission_table",), reads=panels._in_tx),
     "p3": dict(entry=panels.panel3, inputs=("clade_build",), reads=panels._in_build),
     "p3b": dict(entry=panels.panel3_breakouts, inputs=("clade_build",), reads=panels._in_build),
-    "across": dict(entry=panels.across_the_set, inputs=("clade_build",), reads=panels._in_builds),
-    "across_ci": dict(entry=panels._across_ci, inputs=("across",), reads=panels._in_across),
-    "across_size": dict(entry=panels._across_size, inputs=("across",), reads=panels._in_across),
+    # one per clade build; the across answer is a derived value over them (panels.across)
+    "across_rows": dict(entry=panels.across_rows, inputs=("clade_build",), reads=panels._in_build),
+    "across_ci": dict(entry=panels._across_ci, inputs=("across_rows",), reads=panels._in_across),
+    "across_size": dict(entry=panels._across_size, inputs=("across_rows",), reads=panels._in_across),
     # the seed list is in the key as the inputs' names
     "explore_panel": dict(entry=explore._panel_build, inputs=("daily", "anchors"), reads=explore._in_runs,
                           outside={"panels._daily_series": "input record kind daily",

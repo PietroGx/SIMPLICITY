@@ -141,7 +141,7 @@ def a17(top):
     store = os.path.join(top, "test_step5_store")
     real = panels._across, panels._in_across
     ans, calls = {}, []
-    panels._in_across = lambda s, p: {"across": "test"}      # the made-up across answers are no saved records
+    panels._in_across = lambda s, p: {"across_rows:m0": "test"}      # the made-up across answers have no saved rows
     for k, (name, a) in enumerate(j["inputs"].items()):
         panels._across = lambda s, p, a=a: calls.append(p) or dict(a, params=p)
         ans[name] = panels.across_size(f"{store}_{k}", {"k": "7"})
@@ -233,8 +233,9 @@ def keys(top):
     import kinds
     import test_kinds as tk
     tk.ledger_check(check)
-    check(kinds.KINDS["across_size"]["inputs"] == ("across",) and kinds.digest("across_size") != kinds.digest("across"),
-          "across_size is its own kind, keyed on the across record it reads")
+    check(kinds.KINDS["across_size"]["inputs"] == ("across_rows",)
+          and kinds.digest("across_size") != kinds.digest("across_rows"),
+          "across_size is its own kind, keyed on the across_rows records it reads")
 
 
 def main():

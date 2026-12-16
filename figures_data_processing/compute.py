@@ -119,8 +119,7 @@ def run_context(ssod, k, window, mt=0.0):
     except Exception as exc:
         return None, f"read: {exc}"
 
-    cutoff = (phi if phi is not None else float("inf")) \
-        if window == "post" else float("-inf")
+    cutoff = post_cutoff(phi) if window == "post" else float("-inf")
 
     # frame: times x clades, mirroring export_fig2_builder.py:190-209
     lin_code, lin_names = pd.factorize(lf["Lineage_name"], sort=False)
@@ -213,6 +212,19 @@ def run_context(ssod, k, window, mt=0.0):
     ), None
 
 
+def post_cutoff(phi):
+    """The post window's first day: the burn-in day, never for a simulation that does not reach it."""
+    return phi if phi is not None else float("inf")
+
+
+def tem_trunc(c, tem_of, phi, cutoff, y):
+    """A clade's first appearance, and whether it is truncated: already above a
+    trace frequency at the burn-in day (`y`: its series from `cutoff` on), so
+    its first appearance is outside the window and its latency is unmeasurable."""
+    tem = float(tem_of.get(c, 0) or 0)
+    return tem, bool(phi is not None and tem < cutoff and len(y) and y[0] > 1e-4)
+
+
 MAX_DAILY_CLADES = 200
 
 
@@ -275,6 +287,12 @@ def run_daily(ssod, p, mt=None, max_clades=MAX_DAILY_CLADES):
     ys = {r["c"]: np.nan_to_num(F[r["col"]].to_numpy(float))[post] for r in kept}
     kept.sort(key=lambda r: -(float(ys[r["c"]].max()) if len(ys[r["c"]]) else 0.0))
     kept = kept[:max_clades]
+    # first appearance and truncation as _one records them in a post-window
+    # build, on the unrounded burn-in day, so a daily answer needs no build
+    cut = post_cutoff(ctx["phi"])
+    after = ctx["t_all"] >= cut
+    tt = {r["c"]: tem_trunc(r["col"], ctx["tem_of"], ctx["phi"], cut,
+                            np.nan_to_num(F[r["col"]].to_numpy(float))[after]) for r in kept}
 
     return dict(
         t=[round(float(v), 2) for v in t_post],
@@ -286,7 +304,8 @@ def run_daily(ssod, p, mt=None, max_clades=MAX_DAILY_CLADES):
         capped=bool(len(kept) == max_clades),
         clades=[dict(c=r["c"], name=r["name"], ndef=r["ndef"], ntx=r["ntx"],
                      founding=bool(r["founding"]), root=r["root"],
-                     y=[float(v) for v in ys[r["c"]]])
+                     y=[float(v) for v in ys[r["c"]]],
+                     tem=tt[r["c"]][0], trunc=tt[r["c"]][1])
                 for r in kept]), None
 
 
@@ -343,10 +362,7 @@ def _one(job):
         burden_all = float(np.trapezoid(y_all, t_all)) if len(t_all) > 1 else 0.0
         y = y_all[post]
         burden = float(np.trapezoid(y, t_post)) if len(t_post) > 1 else 0.0
-        tem = float(tem_of.get(c, 0) or 0)
-        # truncated: already above a trace frequency at the burn-in day, so its
-        # first appearance is outside the window and its latency is unmeasurable
-        trunc = bool(phi is not None and tem < cutoff and len(y) and y[0] > 1e-4)
+        tem, trunc = tem_trunc(c, tem_of, phi, cutoff, y)
 
         crec.append(dict(c=ci, name=str(c), ndef=nd, nlong=nlong, ntx=ntx,
                          ntx_post=ntx_post,

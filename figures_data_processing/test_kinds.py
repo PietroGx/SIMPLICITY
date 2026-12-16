@@ -29,10 +29,13 @@ ok = fail = 0
 SCRATCH_NAME = "test_kinds_scratch"
 # The hand-declared dependency lists as at v2.7.17 (panels.MEMO_DEPS with @across
 # resolved, the _xmemo deps, outbreaks.OWN_DEPS, clades.OWN_DEPS), less the
-# key-making names v2.7.18 removed (values_on_disk, _file_id, _run_path).
+# key-making names v2.7.18 removed (values_on_disk, _file_id, _run_path). The
+# across record kind became across_rows (one per clade build) and a derived
+# value: across_the_set is across_rows and _across_of, _doubling_bins is
+# _bin_counts and _bins_out.
 _P = ("_load_builds", "_build_dir", "_prev", "_dur")
-_ACROSS = ("across", "across_the_set", "_load_builds", "_build_dir", "_doubling_bins", "_median_per_value",
-           "_median")
+_ACROSS = ("across", "across_rows", "_across_of", "_load_builds", "_build_dir", "_bin_counts", "_bins_out",
+           "_median_per_value", "_median")
 _PANEL = ("_panel_build", "detect", "smooth", "episodes", "_peaks", "_slice", "_trunc", "_pre", "_cross",
           "pool", "_hosts_arr", "_run_meta_build", "_hosts_of")
 DECLARED = {
@@ -42,7 +45,7 @@ DECLARED = {
     "p1h": ("panels", ("panel1_hosts", "_boot") + _P),
     "p2": ("panels", ("panel2", "_boot", "_jump_summary", "_violin", "_intensity_ratio")),
     "p3": ("panels", ("panel3", "classes_for", "class_of", "emergence_of", "_boot") + _P),
-    "across": ("panels", _ACROSS),
+    "across_rows": ("panels", ("across_rows", "_load_builds", "_build_dir", "_bin_counts")),
     "across_ci": ("panels", _ACROSS + ("across_ci", "_across_ci_of", "_boot")),
     "across_size": ("panels", _ACROSS + ("across_size", "_across_size_of")),
     "daily": ("panels", ("run_daily", "_daily_series", "_load_builds", "_build_dir")),
@@ -61,7 +64,7 @@ REQUEST_SIDE = {"figures_data_processing/panels.py:" + n for n in
                 ("run_daily", "_daily_series", "across", "across_ci", "across_size")} \
     | {"figures_data_processing/explore.py:explore_panel", "figures_data_processing/clades.py:_read"}
 FIG_MODULES = ("panels", "explore", "outbreaks", "clades", "compute", "export_transmissions",
-               "export_clade_explorer")
+               "export_clade_explorer", "views", "detection")
 
 
 def check(cond, what):

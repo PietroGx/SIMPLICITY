@@ -13,9 +13,10 @@ Measured cold, run #2, 168 builds:
     panel 1h  not timed  key [build, burn-in]             336 keys  (Figure 4; S2 reads it at every build)
     panel 2        ~0 s  key [burn-in]                      2 keys
     panel 3     0.18 s   key [build, m_T, m_F]           1,344 keys
-    across      1.0 s    key [build, present]              168 keys
-    across_ci not timed  key [build, present]              168 keys  (S6's band, from across)
-    across_size not timed key [build, present]             168 keys  (the m_T tab's size curve and table)
+    across_rows 1.0 s    key [build]                       168 keys  (per-simulation values; the across
+                                                                     answer is aggregated from them on request)
+    across_ci not timed  key [build, its m_T set's rows]   168 keys  (S6's band)
+    across_size not timed key [build, its m_T set's rows]  168 keys  (the m_T tab's size curve and table)
     daily       0.8-3.3s key [k, scenario, seed, m_T]    one per seed the build holds
 
 m_T is both a build parameter and an argument, and the two always move
@@ -32,6 +33,12 @@ an edit that can change panel1's answer re-warms p1 without being told to.
     python figures_data_processing/warm_panels.py --stamp 2 --dry-run
     python figures_data_processing/warm_panels.py --stamp 2 --shard 3/16   # 4th of 16
     python figures_data_processing/warm_panels.py --stamp 2 --shard 0/32 --list  # jobs per shard
+    python figures_data_processing/warm_panels.py --stamp 2 --missing    # only jobs whose record is absent
+
+--missing drops from the plan every job whose saved record exists (absent): a
+stat per job on the record's file, from the builds' index.json files; no
+record's data is read, no build is loaded and nothing is computed. Without it
+a job whose record exists reads that record back.
 
 --shard I/N takes the jobs whose key hashes to I mod N (shard_of), so no
 shard gets every value of one axis; within a shard the plan's order stands.
@@ -67,7 +74,8 @@ BURNIN = (True, False)
 BASE = {"k": "7", "win": "15", "prom": "0.1", "lo": "0.1", "hi": "0.9",
         "window": "post"}
 
-KINDS = ("p2", "p1", "p1c", "p1h", "p3", "across", "across_ci", "across_size", "daily")
+KINDS = ("p2", "p1", "p1c", "p1h", "p3", "across_rows", "across_ci", "across_size", "daily")
+ALIASES = {"across": "across_rows"}      # --what across, as before the across answer became a derived value
 
 
 def builds_on_disk(store):
@@ -96,8 +104,9 @@ def _q(p, **extra):
     return q
 
 
-def plan(store, kinds):
-    """Every job, cheapest kind first, so the studio becomes usable early."""
+def plan(store, kinds, missing=False):
+    """Every job, cheapest kind first, so the studio becomes usable early.
+    missing: only the jobs whose saved record is absent."""
     ps = builds_on_disk(store)
     mts = sorted({float(p["mt"]) for p in ps})
     ks = sorted({int(p["k"]) for p in ps})
@@ -112,20 +121,47 @@ def plan(store, kinds):
         jobs += [("p1h", _q(p, n="1h", burnin=int(b))) for p in ps for b in BURNIN]
     if "p3" in kinds:
         jobs += [("p3", _q(p, n=3, mf=mf)) for p in ps for mf in MF_VALUES]
-    if "across" in kinds:
-        jobs += [("across", _q(p)) for p in ps]
+    if "across_rows" in kinds:
+        jobs += [("across_rows", _q(p)) for p in ps]
     if "across_ci" in kinds:
         jobs += [("across_ci", _q(p)) for p in ps]
     if "across_size" in kinds:
         jobs += [("across_size", _q(p)) for p in ps]
     if "daily" in kinds and ps:
         n_seeds = {sc: len(r) for sc, r in
-                   panels._load_builds(store, panels.clean_params(ps[0]))[1].items()}
+                   panels._build_seeds(store, panels.clean_params(ps[0])).items()}
         jobs += [("daily", dict(BASE, k=str(k), scenario=sc, seed=str(i),
                                 mt=str(mt)))
                  for k in ks for mt in mts
                  for sc in panels.SCEN_ORDER for i in range(n_seeds.get(sc, 0))]
+    if missing:
+        jobs = [j for j in jobs if absent(store, j)]
     return ps, jobs
+
+
+def job_record(store, job):
+    """(record kind, parts) of the saved record a job makes, as its door keys it."""
+    kind, q = job
+    if kind in ("p1", "p1c", "p1h", "p2", "p3"):
+        return panels._panel_parts(q)
+    if kind == "daily":
+        p, scen, _i, seed, mt = panels._daily_request(store, q)
+        return "daily", [int(p["k"]), scen, seed, mt]
+    return kind, [panels.clean_params(q)]
+
+
+def absent(store, job):
+    """Whether the job's saved record is missing: its key, then a stat. The key
+    reads index.json files and, for a kind keyed on other records, their line 1;
+    no record's data, no build's scenario file, and nothing is computed. A job
+    whose inputs are missing (no build, an input record not saved) is absent."""
+    try:
+        with records.cached_only():
+            kind, parts = job_record(store, job)
+            key = records.key_of(store, kind, parts)[0]
+    except (records.NotCached, FileNotFoundError):
+        return True
+    return not records.exists(store, kind, key)
 
 
 def shard_of(job, n):
@@ -149,8 +185,8 @@ def _one(job):
     try:
         if kind in ("p1", "p1c", "p1h", "p2", "p3"):
             panels.panel(STORE, q)
-        elif kind == "across":
-            panels.across(STORE, q)
+        elif kind == "across_rows":
+            panels._memo(STORE, "across_rows", [panels.clean_params(q)], None)
         elif kind == "across_ci":
             panels.across_ci(STORE, q)
         elif kind == "across_size":
@@ -192,6 +228,8 @@ def main():
                     help="comma-separated: " + ", ".join(KINDS))
     ap.add_argument("--shard", default="0/1",
                     help="I/N: warm only every N-th job from I")
+    ap.add_argument("--missing", action="store_true",
+                    help="plan only the jobs whose saved record is absent (a stat each, nothing loaded)")
     ap.add_argument("--dry-run", action="store_true",
                     help="say what would be warmed, warm nothing")
     ap.add_argument("--list", action="store_true",
@@ -203,7 +241,7 @@ def main():
     if not os.path.isdir(os.path.join(store, "cache")):
         print(f"[warm] no cache at {store}/cache", file=sys.stderr)
         return 1
-    kinds = [k.strip() for k in a.what.split(",") if k.strip()]
+    kinds = [ALIASES.get(k.strip(), k.strip()) for k in a.what.split(",") if k.strip()]
     bad = [k for k in kinds if k not in KINDS]
     if bad:
         print(f"[warm] unknown kind(s): {', '.join(bad)}", file=sys.stderr)
@@ -217,16 +255,16 @@ def main():
               file=sys.stderr)
         return 1
 
-    ps, jobs = plan(store, kinds)
+    ps, jobs = plan(store, kinds, a.missing)
     if a.list:
         ks = [k for k in KINDS if any(j[0] == k for j in jobs)]
         print(f"[warm] {len(ps)} builds, {len(jobs)} jobs over {sn} shard(s)")
-        print("shard " + " ".join(f"{k:>8s}" for k in ks) + "    total")
+        print("shard " + " ".join(f"{k:>11s}" for k in ks) + "    total")
         for i in range(sn):
             sh = shard(jobs, i, sn)
-            print(f"{i:5d} " + " ".join(f"{sum(j[0] == k for j in sh):8d}" for k in ks)
+            print(f"{i:5d} " + " ".join(f"{sum(j[0] == k for j in sh):11d}" for k in ks)
                   + f" {len(sh):8d}")
-        print("total " + " ".join(f"{sum(j[0] == k for j in jobs):8d}" for k in ks)
+        print("total " + " ".join(f"{sum(j[0] == k for j in jobs):11d}" for k in ks)
               + f" {len(jobs):8d}")
         return 0
     jobs = shard(jobs, si, sn)
@@ -235,8 +273,9 @@ def main():
     for k in KINDS:
         n = sum(1 for j in jobs if j[0] == k)
         if n:
-            print(f"[warm]   {k:9s} {n:6d} jobs")
-    print(f"[warm] {len(jobs)} jobs, {a.procs} processes, shard {si}/{sn}")
+            print(f"[warm]   {k:11s} {n:6d} jobs")
+    print(f"[warm] {len(jobs)} jobs{' whose record is absent' if a.missing else ''}, "
+          f"{a.procs} processes, shard {si}/{sn}")
     if a.dry_run:
         return 0
     Experiment(a.exp_name, str(a.stamp), store).write()

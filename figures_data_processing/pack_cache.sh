@@ -168,7 +168,8 @@ fi
 # 168-build grid. Warming here, where the data already is, costs one core-hour
 # of a compute node and saves that wait on every machine the archive reaches.
 # Under run_precompute.sh the slurm_warm.sh array has already done it, so this
-# pass reads every answer from disk and computes only what a failed shard left.
+# pass plans only the jobs whose saved record is absent (--missing: a stat per
+# job) and computes only what a failed shard left.
 WARMED=no
 if [ "$WARM" -eq 1 ]; then
     echo "[pack] warming panels before packing"
@@ -178,7 +179,7 @@ if [ "$WARM" -eq 1 ]; then
     # is no experiment 1
     if python -I figures_data_processing/warm_panels.py --store "$EXP_STORE" \
              --stamp "$STAMP" ${EXP_NAME:+--exp-name "$EXP_NAME"} \
-             --procs "${SLURM_CPUS_PER_TASK:-4}" 2>&1 | sed -u 's/^/[pack] /'; then
+             --procs "${SLURM_CPUS_PER_TASK:-4}" --missing 2>&1 | sed -u 's/^/[pack] /'; then
         WARMED=yes
     else
         echo "[pack] WARNING: the warm-up failed; packing the grid anyway" >&2

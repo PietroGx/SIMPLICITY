@@ -15,6 +15,7 @@ import pandas as pd
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import explore
+import views
 
 ok = fail = 0
 
@@ -58,8 +59,8 @@ def main():
     p = [0, [int(v) for v in H["A"]]]
     check(np.array_equal(explore._hosts_arr([0, 0, 0, 0, False, p], 200), H["A"]), "packing round-trips")
 
-    src = inspect.getsource(explore)
-    calls = re.findall(r"= _cross\(([^,]+), t, tem", src)
+    src = inspect.getsource(explore) + inspect.getsource(views)      # explore_panel's entry; views.explore
+    calls = re.findall(r"= (?:dt\.)?_cross\(([^,]+), t, tem", src)
     check(len(calls) == 2 and set(calls) == {'c["n"][j0:]', "n_all[j0:]"},
           f"both callers pass _hosts_of's counts: {calls}")
     print(f"\n{ok} passed, {fail} failed")

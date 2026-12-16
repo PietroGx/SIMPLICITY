@@ -19,7 +19,8 @@ The pure core works on explore_panel's `scenarios` dict:
                     control-only family (the page's pC)
 `outbreaks` and `outbreak_grid` wrap it with explore.explore_panel, as saved
 records through explore._xmemo, keyed on the request without m_F and on the
-content of the explore_panel record they read.
+content of the explore_panel record they read. A record holds the scenarios and
+the tests; the request's rules and the notes are added when served (views.py).
 """
 import math
 
@@ -28,34 +29,17 @@ from scipy.stats import kruskal, mannwhitneyu
 
 import explore
 import panels
+import views
 
 BRK_F = [round(i * 0.05, 2) for i in range(19)]
 BRK_H = [0, 7, 15, 30, 45, 60, 90, 120, 180, 270, 365]
 PICKS = ("first", "largest")
 DEFAULTS = dict(F=0.05, H=60, pick="first")          # the studio's settings.js
 GROUPS = ("founding", "standard", "mostly_std", "mostly_long", "only_long")
-GROUP_RULE = "ndef <= 0 founding; nlong <= 0 standard; nlong >= ndef only_long; 2*nlong > ndef mostly_long; else mostly_std"
 MEDIANS = ("hidden", "hidden_intra", "hidden_between", "time_to_peak", "rise", "launch")
 ALPHA = 0.05                                          # tab_sweep.js swVerdict
-HOLM = ("Figure 5's stars use p_holm_all: Holm over ALL scenario pairs (the owner's decision); "
-        "p_holm_control is the control-only family (the page's pC)")
-NOTES = dict(
-    would_be="a clade without an outbreak: the episode the same pick takes among all its episodes with F "
-             "ignored, [a_day, top, amp, days, pre, b_day]; top against F shows how close it came",
-    dropped="clades whose outbreak starts on or before gate_day under the start gate: in no count",
-    medians="per run, the median over its outbreaks of each field's non-null values; null when none",
-    by_group="per group, the mean over kept runs of each run's outbreaks (cryptic outbreaks) in clades of "
-             "that group, zeros included; the groups' means sum to the scenario's",
-    seed_index="the run's position in explore_panel's runs (explore._seed_names order), skipped runs included",
-    verdict="per pair: null without p_holm_all, ns when p_holm_all >= alpha, else hi/lo/eq by mean(a) vs mean(b)",
-    holm=HOLM,
-    pooled_medians="summary.pooled_medians: per field of medians, {median, n} over every outbreak of every kept "
-                   "run of the scenario pooled (not a median of run medians), the same non-null values as "
-                   "medians; median null when n is 0; in outbreaks() only, not the grid",
-    episode_list="per clade record, its episodes in time order as parallel arrays: start (a_day, not clamped to "
-                 "tem), peak_day (b_day, null if none), top (peak frequency), reaches_f (top >= F, the outbreak "
-                 "rule's comparison); picked is the outbreak's index in them, null without an outbreak. "
-                 "dropped entries carry it too, picked null")
+# wording, added when an answer is served: views.py
+GROUP_RULE, HOLM, NOTES = views.GROUP_RULE, views.HOLM, views.OUTBREAK_NOTES
 
 
 def _num(v):
@@ -384,14 +368,13 @@ def _in_panel(store, r):
 
 
 def _rules_out(r):
-    return dict(r, group_rule=GROUP_RULE, alpha=ALPHA, stars="p_holm_all", holm=HOLM)
+    return views.outbreak_rules(r, ALPHA)
 
 
 def _outbreaks_build(store, r):
     sc, tests = outbreaks_of(_panel(store, r), r["F"], r["H"], r["pick"], r["burnin"], r["gate"],
                              r["scenario"], r["seed"])
-    notes = dict(NOTES, **({"tests": "null: only one scenario is returned"} if tests is None else {}))
-    return dict(kind="outbreaks", rules=_rules_out(r), scenarios=sc, tests=tests, notes=notes)
+    return dict(kind="outbreaks", scenarios=sc, tests=tests)
 
 
 def outbreaks(store, q):
@@ -399,12 +382,11 @@ def outbreaks(store, q):
     `pick`) on explore_panel's answer for the rest of `q`. `scenario`, and
     `seed` (a seed_index) with it, restrict the runs; then tests is null."""
     r = read_rules(q)
-    a = explore._xmemo(store, "outbreaks", [_rules(r)], (), None)
-    return dict(a, rules=_rules_out(r))
+    return views.outbreaks_served(explore._xmemo(store, "outbreaks", [_rules(r)], (), None), r, ALPHA)
 
 
 def _grid_build(store, r):
-    return dict(kind="outbreak_grid", rules=_rules_out(r), F=BRK_F, H=BRK_H, picks=list(PICKS),
+    return dict(kind="outbreak_grid", F=BRK_F, H=BRK_H, picks=list(PICKS),
                 gate=r["gate_name"], cells=grid_of(_panel(store, r), r["burnin"], r["gate"]))
 
 
@@ -417,5 +399,4 @@ def outbreak_grid(store, q):
     Figure 5's stars use p_holm_all (Holm over ALL scenario pairs, the
     owner's decision); p_holm_control is the control-only family."""
     r = read_rules(q, grid=True)
-    a = explore._xmemo(store, "outbreak_grid", [_rules(r)], (), None)
-    return dict(a, rules=_rules_out(r))
+    return views.outbreak_grid_served(explore._xmemo(store, "outbreak_grid", [_rules(r)], (), None), r, ALPHA)

@@ -12,6 +12,7 @@ and the content of what they read. On scratch copies of the refactoring fixture
   again    the same store: no entry is called (and under cached_only)
   edits    a statement added to a function moves the keys of the kinds holding
            it in their closure and no other (the key recomputed from line 1)
+  views    a statement added to any function of views.py moves no kind's digest
   same     the operating-point clade build recomputed by compute.py to the
            same content, and explore_panel recomputed under another version to
            the same content: no downstream key moves, nothing downstream computed
@@ -35,14 +36,17 @@ SCRATCH = os.path.join(tfa.FIXTURE, "test_record_keys_scratch")
 os.environ.update(SIMPLICITY_SMOKE="1", SIMPLICITY_EXPERIMENT_SETTINGS=tfa.SETTINGS)
 PY = sys.executable
 LINE1 = ("kind", "version", "code", "parts", "inputs", "content", "experiment", "package", "git", "libs", "host", "time")
-DOOR_KINDS = ("daily", "anchors", "p1", "p1c", "p1h", "p2", "p3", "p3b", "across", "across_ci", "across_size",
+DOOR_KINDS = ("daily", "anchors", "p1", "p1c", "p1h", "p2", "p3", "p3b", "across_rows", "across_ci", "across_size",
               "explore_panel", "outbreak_grid", "outbreaks", "run_clades", "clade_counts")
 BY_EXPERIMENT = ("daily", "anchors", "explore_panel")             # their entry takes the Experiment
-BUILD_READERS = {"p1", "p1c", "p1h", "p3", "p3b", "across"}
+BUILD_READERS = {"p1", "p1c", "p1h", "p3", "p3b", "across_rows"}
 # (module, function) -> the kinds whose keys a statement added there moves
 EDITS = {("panels", "panel2"): {"p2"}, ("clades", "clade_names"): {"run_clades"},
          ("outbreaks", "grid_of"): {"outbreak_grid"}, ("explore", "_panel_build"): {"explore_panel"},
-         ("panels", "across_the_set"): {"across"}, ("compute", "_one"): {"clade_build"},
+         ("panels", "across_rows"): {"across_rows"}, ("panels", "_across_of"): {"across_ci", "across_size"},
+         ("compute", "_one"): {"clade_build"}, ("compute", "tem_trunc"): {"clade_build", "daily"},
+         ("detection", "detect"): {"explore_panel"}, ("panels", "across"): set(), ("panels", "run_daily"): set(),
+         ("explore", "explore"): set(),
          ("panels", "_boot"): {"across_ci", "outbreak_grid", "outbreaks", "p1", "p1h", "p2", "p3"},
          ("panels", "index"): set(), ("panels", "_memo"): set(), ("explore", "_xmemo"): set(),
          ("panels", "_in_build"): set(), ("records", "fetch"): set(), ("layout", "prune"): set()}
@@ -283,6 +287,27 @@ def edits(rr):
     check(all(key(p) == name_key(rel) for rel, p in rr.items()), "edits undone: every key as on disk")
 
 
+def views_edits():
+    print("views (derived values are in no closure):")
+    import ast
+    import kinds, views, test_kinds as tk
+    base = kinds.digests()
+    with open(views.__file__) as fh:
+        names = [n.name for n in ast.parse(fh.read()).body if isinstance(n, ast.FunctionDef)]
+    moved = {}
+    for name in names:
+        with tk.edited("views", name, "code"):
+            d = kinds.digests()
+        mv = sorted(k for k in base if d[k] != base[k])
+        if mv:
+            moved[name] = mv
+    check(len(names) >= 15 and not moved, f"a statement added to each of the {len(names)} functions of views.py: "
+          f"no kind's digest moves" + (f"; MOVED {moved}" if moved else ""))
+    held = sorted(n for k in kinds.KINDS for n in kinds.names(k) if "/views.py:" in n)
+    check(not held, "no kind's closure holds a name of views.py" + (f"; HELD {held}" if held else ""))
+    check(kinds.digests() == base, "digests back to the original after the edits")
+
+
 def same(bare, fresh, rr):
     print("same (inputs recomputed to the same content):")
     import compute, panels
@@ -357,15 +382,15 @@ def changed(bare, rr, calls):
     rewrite(os.path.join(d, "index.json"), lambda j: j["content"].update({"clades_SOT.json": c}))
     mv, n = moved(store, rr, calls)
     direct = reads(old)
-    across = {rr[r]["content"] for r in direct if rr[r]["kind"] == "across"}
-    second = {rel for rel, q in rr.items() if q["inputs"].get("across") in across}
+    rows = {rr[r]["content"] for r in direct if rr[r]["kind"] == "across_rows"}
+    second = {rel for rel, q in rr.items() if rows & set(q["inputs"].values())}
     if mv != direct | second:
         print("    moved, not expected:", sorted(mv - direct - second), "expected, not moved:", sorted((direct | second) - mv))
     check(mv == direct | second and kinds_of(direct) == BUILD_READERS
           and kinds_of(second) == {"across_ci", "across_size"},
           f"one clade build (SOT's clade sizes): {len(direct)} keys of its readers move ({sorted(kinds_of(direct))}) "
-          f"and {len(second)} of across_ci and across_size, whose across record changed; "
-          f"{len(rr) - len(mv)} unmoved; across recomputed {n}x to find its new content")
+          f"and {len(second)} of across_ci and across_size, which read its across_rows record; "
+          f"{len(rr) - len(mv)} unmoved; across_rows recomputed {n}x to find its new content")
     shutil.rmtree(os.path.dirname(os.path.dirname(store)))
 
 
@@ -413,6 +438,7 @@ def main():
         rr = provenance(bare, fresh)
         again(bare, fresh, rr)
         edits(rr)
+        views_edits()
         same(bare, fresh, rr)
         changed(bare, rr, calls)
         tar(bare, fresh, rr)

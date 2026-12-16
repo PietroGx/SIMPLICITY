@@ -26,6 +26,7 @@ import panels                                                     # noqa: E402
 import explore                                                    # noqa: E402
 import outbreaks as ob                                            # noqa: E402
 import clades                                                     # noqa: E402
+import views                                                      # noqa: E402
 import check_run_clades as crc                                    # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
@@ -58,7 +59,7 @@ def a1():
     for c in ref["cases"]:
         s, o = c["settings"], c["output"]
         tag = f"{s['run']} k={s['k']} mt={s['mt']}"
-        a = clades.answer(runs[s["run"]], s["k"], s["mt"])
+        a = views.run_clades_served(clades.answer(runs[s["run"]], s["k"], s["mt"]))
         cc, by_root = o["computeClades"], {x["root"]: x for x in a["clades"]}
         lc = dec(a["lineage_clade"], "<i4")
         field("clade", [a["clades"][j]["root"] for j in lc] == cc["clade"], f"{tag} clade")
@@ -195,8 +196,8 @@ def flags():
                              fl=[2, 0, 1, 0, 1], fv=[3, 3, 0, 0]), 5, 0.0)
     check(flag(a, "never_sampled") == {"Clade_0": False, "Clade_0.0": True, "Clade_0.1": True}
           and a["n_never_sampled"] == 2, "never_sampled: clade 1 has no series, clade 2's values are all 0")
-    a = clades.answer(packed([-1, 0, 0, 1, 2], [0, 5, 6, 9, 9], [0, 1, 2],
-                             fl=[0, 0, 1, 1, 0], fv=[0, 4]), 5, 0.0)
+    a = views.run_clades_served(clades.answer(packed([-1, 0, 0, 1, 2], [0, 5, 6, 9, 9], [0, 1, 2],
+                                                     fl=[0, 0, 1, 1, 0], fv=[0, 4]), 5, 0.0))
     check(flag(a, "never_sampled") == {"Clade_0": True, "Clade_0.0": False, "Clade_0.1": True},
           "never_sampled: clade 1 sampled through lineage 3, Clade_0 and clade 2 not")
     F = dec(a["series"]["f"], "<f4").reshape(a["n_clades"], -1)
@@ -436,7 +437,7 @@ def daily(top):
                 ctx, err = compute.run_context(seed, k, "post", mt)
                 a, b = clades.answer(o, k, mt), clades.answer(bare, k, mt)
                 eq_ctx += sorted(map(str, ctx["cols"])) == sorted(c["name"] for c in a["clades"])
-                eq_old += json.dumps(b) == json.dumps(sc_.answer(bare, k, mt)) \
+                eq_old += json.dumps(views.run_clades_served(b)) == json.dumps(sc_.answer(bare, k, mt)) \
                     and json.dumps(clades.counts_of(bare, k, mt)) == json.dumps(sc_.counts_of(bare, k, mt))
                 gone = {c["name"] for c in b["clades"]} - {c["name"] for c in a["clades"]}
                 sup += gone <= {c["name"] for c in b["clades"] if c["never_sampled"]} \
@@ -486,8 +487,8 @@ def daily(top):
     #        0   1  2  3  4  5     clades 0, 1, 2, 3 (under 1); 4 in 2, 5 in 3
     run = packed([-1, 0, 0, 1, 2, 3], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3],
                  fl=[1, 0, 1, 1, 1, 1], fv=[1, 2, 3, 4, 5], in_daily=clades.b64([1, 0, 1, 1, 0, 1], "u1"))
-    a = clades.answer(run, 5, 0.0)
-    b = clades.answer({x: v for x, v in run.items() if x != "in_daily"}, 5, 0.0)
+    a = views.run_clades_served(clades.answer(run, 5, 0.0))
+    b = views.run_clades_served(clades.answer({x: v for x, v in run.items() if x != "in_daily"}, 5, 0.0))
     F, G = (dec(x["series"]["f"], "<f4").reshape(x["n_clades"], -1) for x in (a, b))
     check([c["name"] for c in b["clades"]] == ["Clade_0", "Clade_0.0", "Clade_0.1", "Clade_0.0.0"]
           and [(c["id"], c["name"], c["parent"], c["is_root"]) for c in a["clades"]]
@@ -626,7 +627,7 @@ def no_series(top, store):
                 check(set(a) == top_keys and a["kind"] == "scenario_clades" and (a["scenario"], a["k"], a["mt"]) == (sc, k, mt)
                       and a["floor_rule"] == clades.FLOOR_RULE and "m_T" in a["floor_rule"]
                       and all(set(r) == run_keys for r in a["runs"])
-                      and all(r == {x: v for x, v in p_.items() if x not in clades._TOP} for r, p_ in zip(a["runs"], per))
+                      and all(r == {x: v for x, v in p_.items() if x not in views._TOP} for r, p_ in zip(a["runs"], per))
                       and all((p_["scenario"], p_["k"], p_["mt"], p_["origin_rules"], p_["notes"])
                               == (sc, k, mt, a["origin_rules"], a["notes"]) for p_ in per),
                       f"{sc} k={k} mt={mt}: scenario_clades' {len(a['runs'])} runs equal run_clades' minus series and the top fields")

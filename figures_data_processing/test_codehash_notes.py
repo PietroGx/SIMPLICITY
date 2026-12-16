@@ -113,8 +113,9 @@ def scoped_cases(top):
     now = kinds.digests()
     with tk.edited("panels", "panel2", "prose"):
         check(kinds.digests() == now, "a comment and panel2's docstring reworded: every kind unchanged")
-    check(not any(n.endswith("panels.py:NOTES") for k in kinds.KINDS for n in kinds.names(k)),
-          "panels.NOTES is in no kind's closure: rewording a note moves no digest")
+    check(not any(n.endswith(("panels.py:NOTES", "views.py:PANEL_NOTES")) or "/views.py:" in n
+                  for k in kinds.KINDS for n in kinds.names(k)),
+          "panels.NOTES (views.PANEL_NOTES) is in no kind's closure: rewording a note moves no digest")
     with tk.edited("panels", "panel2", "code"):
         got = kinds.digests()
     check(got["p2"] != now["p2"], f"one statement in panel2: p2 {now['p2']} -> {got['p2']}")
@@ -145,8 +146,8 @@ def served_cases(top):
         check(c["note"] == panels.NOTES["p2"] and list(c) == list(a),
               "a record holding a note serves the current one in its place")
         for miss, tail in (([], ""), ([0.1], " -- 1 of 7 values are not built yet")):
-            data["across"] = dict(kind="across", values_missing=miss, values_full=compute.MT_VALUES, scenarios={})
-            d = panels._memo(store, "across", ["test", miss], None)
+            d = panels._served("across", dict(kind="across", values_missing=miss, values_full=compute.MT_VALUES,
+                                              scenarios={}), True)       # a derived value: no record of its own
             check(d["note"].endswith("designation" + tail), f"across note with {len(miss)} missing")
         data["p3b"] = dict(kind="panel3_breakouts")
         e = panels._memo(store, "p3b", ["test"], None)

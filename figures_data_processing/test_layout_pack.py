@@ -56,8 +56,8 @@ def store(base):
     put(f"{r}/fig4/cache/p1_old.rec", rec("p1", clade_build="test_gone"), age=500)
     put(f"{r}/fig4/cache/p1_new.rec", rec("p1", clade_build=b1), age=500)
     put(f"{r}/exploration/cache/_panels/daily_old.rec", rec("daily"), age=500)
-    put(f"{r}/exploration/cache/_panels/across_old.rec", rec("across", "dev-test_other", **{"clade_build:m0": b1}), age=500)
-    put(f"{r}/exploration/cache/_panels/across_ok.rec", rec("across", **{"clade_build:m0": b1}), age=500)
+    put(f"{r}/exploration/cache/_panels/across_rows_old.rec", rec("across_rows", "dev-test_other", clade_build=b1), age=500)
+    put(f"{r}/exploration/cache/_panels/across_rows_ok.rec", rec("across_rows", clade_build=b1), age=500)
     put(f"{r}/exploration/fig1/leak.json")
     put(f"{r}/supplementary/S1/cache/x.json")
     put(f"{r}/fig1/fig1.json", '{"local": true}')
@@ -91,11 +91,11 @@ def main():
         t = tree(root)
         check(not any("oldhash" in p for p in t), "build at another hash deleted")
         check("fig4/cache/p1_old.rec" not in t, "record keyed on a clade build that is gone deleted")
-        check("exploration/cache/_panels/across_old.rec" not in t, "record at another version of its kind deleted")
+        check("exploration/cache/_panels/across_rows_old.rec" not in t, "record at another version of its kind deleted")
         check("exploration/cache/_explore/old.json" not in t and "fig3/cache/p2_old.json" not in t,
               "memos from before records.py deleted")
         check({"fig4/cache/p1_new.rec", "fig3/cache/p2_a.rec", "exploration/cache/_explore/anchors_new.rec",
-               "exploration/cache/_panels/daily_old.rec", "exploration/cache/_panels/across_ok.rec"} <= set(t),
+               "exploration/cache/_panels/daily_old.rec", "exploration/cache/_panels/across_rows_ok.rec"} <= set(t),
               "records that can still be read kept, older than the builds or not")
         check(not os.path.exists(f"{root}/supplementary"), "stray section deleted")
         check("fig1/fig1.json" in t, "local fig1 kept")

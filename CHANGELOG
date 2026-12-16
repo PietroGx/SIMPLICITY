@@ -5,6 +5,58 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.19 — 2026-12-16 — pietro gerletti
+
+### Derived values in views.py; a daily answer never opens the clade build (branch refactor-records, steps 6 and 7)
+
+**`compute.py` is edited, so the clade-build token moves**; covered by the one
+recomputation.
+
+- `views.py` (new): what an answer computes on request from saved records and
+  serves without saving. Notes and rules text of `panels`, `outbreaks` and
+  `clades`, prevalence, field picking, the request-side assembly of
+  `run_daily` and the whole of `explore.explore`. It is in no record kind's
+  closure: a statement added to each of its 17 functions moves no digest
+  (`test_record_keys.py`, 56 ok). `detection.py` (new) holds the detection
+  rules cut from `explore.py`, shared by the `explore_panel` kind and
+  `views.explore`.
+- No longer saved inside a record, added when served: `rules` and `notes` of
+  `outbreaks`, `rules` of `outbreak_grid`, `origin_rules`, `notes` and
+  `series.unit` of `run_clades`.
+- `across` is no longer a record kind. `across_rows` (new): one record per
+  clade build with one row per simulation, simulations without clades
+  included. `panels.across(store, q)` aggregates the rows on request, with the
+  same answer; `across_ci` and `across_size` read the rows records.
+- `p1`, `p1h` and `p3` records also keep their per-simulation values (`sims`),
+  stripped when served, so a later share, interval or test needs no clade
+  build. On the 2-seed fixture they grow 1.10x, 1.29x and 1.73x; scaled to 50
+  seeds that is about 3x, 8x and 19x (about 70 MB for `p3`), not measured.
+- The `daily` record carries each clade's `tem` and `trunc`, from
+  `compute.tem_trunc` on the unrounded burn-in day, the helper `compute._one`
+  now uses too. `panels.run_daily` reads the build's `index.json` and one
+  record. `test_daily_without_build.py` (9 ok): 12,200 clades equal to their
+  builds' values; 30 answers equal to their pins with `panels._load_builds`
+  raising.
+- `warm_panels.py --missing` plans only the jobs whose record is absent (a
+  stat per key, counts and seeds from the index, no record opened);
+  `pack_cache.sh` passes it. On the fixture a second pass leaves 0 of 3,068
+  jobs.
+- `test_import_rules.py` (25 ok): `views.py` writes no record and opens no raw
+  output; record kinds read raw output only in the `daily` and `anchors`
+  entries and the seed list. `test_views.py` (18 ok).
+  `test_fixture_answers.py` PASS (198 answers, 3 passes), no pin rewritten.
+- Behaviour: `across`'s `cached` means every rows record was saved already; a
+  clade build with a corrupt scenario file makes `across` raise instead of
+  listing that m_T as missing.
+- Removed: `panels.across_the_set`, `_in_builds`, `_doubling_bins`,
+  `panel1_cached`, `panel3_cached`.
+- For the suite, later: `tools/studio/checks/check_across_ci.py:97-99` and
+  `check_step5_answers.py:101-121` stub `panels.across` and must stub
+  `panels._across`; `check_clades.py:181-186` gets `clades.answer` without
+  `notes`, `origin_rules` and `series.unit`.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.18 — 2026-12-16 — pietro gerletti
 
 ### Every saved record is keyed by records.py (branch refactor-records, step 5)

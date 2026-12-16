@@ -1,6 +1,6 @@
 """panels.across_ci: S6's band is panels._boot over the simulations' per-seed
-values in the across answer, saved as its own record kind, keyed on the across
-record it reads. The across answer it reads (`panels._across`) is stubbed with
+values in the across answer, saved as its own record kind, keyed on the
+across_rows records it reads. The across answer it reads (`panels._across`) is stubbed with
 a made-up one; works in a throwaway directory, never on Data/.
 
     python figures_data_processing/test_across_ci.py [--dir DIR]
@@ -52,7 +52,7 @@ def main():
     calls = []
     real = panels._across, panels._in_across
     panels._across = lambda s, p: calls.append(p) or fake_across(p)
-    panels._in_across = lambda s, p: {"across": "test"}      # the made-up across answer is no saved record
+    panels._in_across = lambda s, p: {"across_rows:m0": "test"}      # the made-up across answer has no saved rows
     try:
         q = {"k": "7"}
         r = panels.across_ci(store, q)
@@ -100,12 +100,13 @@ def main():
         shutil.rmtree(top)
     print("keys:")
     kinds.code.cache_clear()          # the digests above were taken with the stub in place
-    check(kinds.KINDS["across_ci"]["inputs"] == ("across",)
+    check(kinds.KINDS["across_ci"]["inputs"] == ("across_rows",)
           and any(n.endswith("panels.py:_boot") for n in kinds.names("across_ci"))
-          and not any(n.endswith("panels.py:across_the_set") for n in kinds.names("across_ci")),
-          "across_ci reads the across record (its content is in the key) and its code holds _boot, not across_the_set")
-    tk.ledger_check(check, ["across", "across_ci"])
-    check(kinds.digest("across_ci") != kinds.digest("across"), f"across_ci has its own digest: {kinds.digest('across_ci')}")
+          and not any(n.endswith(("panels.py:across_rows", "panels.py:_load_builds")) for n in kinds.names("across_ci")),
+          "across_ci reads the across_rows records (their content is in the key) and its code holds _boot, "
+          "not across_rows nor _load_builds")
+    tk.ledger_check(check, ["across_rows", "across_ci"])
+    check(kinds.digest("across_ci") != kinds.digest("across_rows"), f"across_ci has its own digest: {kinds.digest('across_ci')}")
     print(f"\n{ok} ok, {fail} failed")
     sys.exit(1 if fail else 0)
 

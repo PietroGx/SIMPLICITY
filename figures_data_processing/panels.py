@@ -20,6 +20,7 @@ import codehash as ch
 import compute
 import layout
 import records
+import views
 import simplicity.clustering as cl
 from experiment import Experiment
 
@@ -34,27 +35,9 @@ def code_hash():
     return ch.files_hash([os.path.abspath(__file__)])
 
 
-# Display text, attached by _served on every answer and never saved or keyed:
-# rewording a note neither discards a record nor is hidden by one.
-NOTES = {
-    "p1": "fractions are of the simulation's clades as defined; the founding clade "
-          "is the `wt` class, so the classes sum to 1",
-    "p1h": "hosts: long shedders among infected individuals, whole "
-           "simulation; frequency AUC: shares of each simulation's frequency AUC",
-    "p2": "the starting infected have no transmitter and are excluded; "
-          "they are counted separately per simulation",
-    "p3": "rise and latency have different denominators: a clade already "
-          "rising at the burn-in day keeps its rise time and loses its "
-          "latency. The counts are of CLADES, over the simulations that produced a "
-          "rise, and they reconcile: n_with_rise = n_with_latency + "
-          "n_truncated + n_latency_before_start. The intervals bootstrap over "
-          "SIMULATIONS, so their n is a simulation count, not a clade count.",
-    "across": lambda o: (
-        "each m_T value is its own clade build, because rule B makes m_T part "
-        "of designation" + (f" -- {len(o['values_missing'])} of "
-                            f"{len(o['values_full'])} values are not built yet"
-                            if o["values_missing"] else "")),
-}
+# display text and what is added when an answer is served: views.py
+NOTES = views.PANEL_NOTES
+_served = views.served
 
 
 def tx_code_hash():
@@ -64,25 +47,13 @@ def tx_code_hash():
     return kinds.token("transmission_table")
 
 
-def _served(tag, out, cached):
-    """The answer as served: the current note, then the cache flag, in the
-    order the payload always had."""
-    out.pop("note", None)
-    out.pop("cached", None)
-    n = NOTES.get(tag)
-    if n is not None:
-        out["note"] = n(out) if callable(n) else n
-    out["cached"] = cached
-    return out
-
-
 def _memo(store, tag, parts, build):
     """The saved record of kind `tag` at `parts` (records.py), as served: the
     kind's entry is called with (store, *parts) when it is absent. `store`: the
     store, or an Experiment. `build`: None, or a callable run first on a miss
     (the suite's server passes one that refuses)."""
     out, cached = records.of_kind(store, tag, parts, build)
-    return _served(tag, out, cached)
+    return views.served(tag, out, cached)
 
 
 def _content(store, tag, parts):
@@ -193,18 +164,8 @@ def _in_tx(store, *_):
     return {"transmission_table": c}
 
 
-def _in_builds(store, p):
-    out = {}
-    for m in MT_VALUES:
-        try:
-            out[f"clade_build:m{m:g}"] = _build_content(store, dict(p, mt=m))
-        except Exception:                                        # noqa: BLE001  across_the_set reports it missing
-            pass
-    return out
-
-
 def _in_across(store, p):
-    return {"across": _content(store, "across", [p])}
+    return {f"across_rows:m{m:g}": _content(store, "across_rows", [pm]) for m, pm in _built(store, p)}
 
 
 def index(store):
@@ -241,6 +202,20 @@ def _load_builds(store, p):
         if os.path.exists(f):
             out[sc] = json.load(open(f))["runs"]
     return idx, out
+
+
+def _build_seeds(store, p):
+    """{scenario: its seed names in the build's order} from the clade build's
+    index.json alone, for the scenarios whose file is there: what _load_builds
+    gives as [r["seed"] for r in runs], without opening a scenario file."""
+    d = _build_dir(store, p)
+    idx_f = os.path.join(d, "index.json")
+    if not os.path.exists(idx_f):
+        raise FileNotFoundError(compute.params_key(p))
+    with open(idx_f) as fh:
+        idx = json.load(fh)
+    return {sc: idx["seeds"][sc] for sc in idx["scenarios"]
+            if os.path.exists(os.path.join(d, f"clades_{sc}.json"))}
 
 
 def _boot(vals, lo=2.5, hi=97.5):
@@ -286,6 +261,11 @@ def panel1(store, p, mt, burnin):
     Classes are "j long of 7" for j = 0..7, plus `wt` for the founding clade,
     which has zero defining mutations -- its long-born ratio is 0/0 and
     undefined, so it is labelled, never merged into j = 0.
+
+    Each scenario also keeps `sims` (not served, views.PER_SIMULATION): per
+    simulation its seed, total frequency AUC `burden`, clade count `clades` and
+    per non-empty class [frequency AUC, clades]; classes None for a simulation
+    left out of every share.
     """
     idx, data = _load_builds(store, p)
     bkey = "burden" if burnin else "burden_all"
@@ -296,13 +276,14 @@ def panel1(store, p, mt, burnin):
         runs = data.get(sc) or []
         per = {c: dict(frac_burden=[], frac_clades=[], per_clade=[])
                for c in classes}
-        tot_b, tot_n = [], []
+        tot_b, tot_n, sims = [], [], []
         for r in runs:
             ks = cl.keep_designated_clades(r["clades"])
             tb = sum(c[bkey] for c in ks)
             # no frequency AUC in the window (the simulation never reaches the burn-in):
             # out of every share, so %AUC and %clades average the same simulations
             if not ks or tb <= 0:
+                sims.append(dict(seed=r["seed"], burden=tb, clades=len(ks), classes=None))
                 continue
             tn = len(ks)
             tot_b.append(tb)
@@ -310,19 +291,23 @@ def panel1(store, p, mt, burnin):
             byc = {}
             for c in ks:
                 byc.setdefault(class_of(c, k), []).append(c)
+            mine = {}
             for cls in classes:
                 sel = byc.get(cls, [])
                 b = sum(c[bkey] for c in sel)
+                if sel:
+                    mine[cls] = [b, len(sel)]
                 per[cls]["frac_burden"].append(b / tb)
                 per[cls]["frac_clades"].append(len(sel) / tn if tn else None)
                 per[cls]["per_clade"].append(b / len(sel) if sel else None)
+            sims.append(dict(seed=r["seed"], burden=tb, clades=tn, classes=mine))
         out[sc] = dict(
             runs=len(tot_b),
             total_burden=_boot(tot_b), total_clades=_boot(tot_n),
             classes={c: {m: _boot(v[m]) for m in
                          ("frac_burden", "frac_clades", "per_clade")}
                      for c, v in per.items()},
-            prevalence=_prev(idx, sc), duration=_dur(idx, sc))
+            prevalence=_prev(idx, sc), duration=_dur(idx, sc), sims=sims)
     return dict(kind="panel1", params=p, mt=mt, burnin=burnin,
                 classes=classes, scenarios=out)
 
@@ -365,7 +350,13 @@ def panel1_hosts(store, p, burnin):
     one of the clade's lineages, the starting infected excluded since v2.5.24
     (clustering.transmitted_lineages) -- or by `ntx_post`, those on or after
     the burn-in day, when the build has it (pending patch) and the burn-in is
-    excluded."""
+    excluded.
+
+    Each scenario also keeps `sims` (not served): per simulation its seed, its
+    `hosts` share (None without a row in the transmission table), and the
+    shares of `burden` and of `infections` by origin in the order founding,
+    standard, mostly_std, mostly_long, only_long; burden None for a simulation
+    left out, infections None when it has no transmission."""
     idx, data = _load_builds(store, p)
     bkey = "burden" if burnin else "burden_all"
     tx = os.path.join(store, "tx")
@@ -377,7 +368,7 @@ def panel1_hosts(store, p, burnin):
                  if os.path.exists(f) else {})
         G = ("founding", "standard", "mostly_std", "mostly_long", "only_long", "any_long")
         per, pin = {g: [] for g in G}, {g: [] for g in G}
-        hs = []
+        hs, sims = [], []
         runs = data.get(sc) or []
         nkey = ("ntx_post" if burnin and runs and all(
             "ntx_post" in c for r in runs for c in r["clades"]) else "ntx")
@@ -385,6 +376,7 @@ def panel1_hosts(store, p, burnin):
             ks = cl.keep_designated_clades(r["clades"])
             tb = sum(c[bkey] for c in ks)
             if not ks or tb <= 0 or r["seed"] not in hosts:
+                sims.append(dict(seed=r["seed"], hosts=hosts.get(r["seed"]), burden=None, infections=None))
                 continue
             tn = sum(int(c[nkey]) for c in ks)
             b = dict.fromkeys(G[:5], 0.0)
@@ -396,6 +388,8 @@ def panel1_hosts(store, p, burnin):
                 b[g] += c[bkey] / tb
                 if tn:
                     n[g] += int(c[nkey]) / tn
+            sims.append(dict(seed=r["seed"], hosts=hosts[r["seed"]], burden=[b[g] for g in G[:5]],
+                             infections=[n[g] for g in G[:5]] if tn else None))
             b["any_long"] = b["mostly_std"] + b["mostly_long"] + b["only_long"]
             n["any_long"] = n["mostly_std"] + n["mostly_long"] + n["only_long"]
             for g in G:
@@ -407,7 +401,7 @@ def panel1_hosts(store, p, burnin):
                        burden={g: _boot(v) for g, v in per.items()},
                        infections={g: _boot(v) for g, v in pin.items()},
                        infections_window="post" if nkey == "ntx_post" else "whole",
-                       prevalence=_prev(idx, sc), duration=_dur(idx, sc))
+                       prevalence=_prev(idx, sc), duration=_dur(idx, sc), sims=sims)
     return dict(kind="panel1_hosts", params=p, burnin=burnin, scenarios=out)
 
 
@@ -419,58 +413,9 @@ def _prev(idx, sc):
     return None if v is None else float(v)
 
 
-_prevs = {}
-
-
-def total_prevalence(shares):
-    """Total prevalence over a scenario's simulations: the mean of the
-    per-simulation shares and the 2.5-97.5 percentile range OF THE SIMULATIONS
-    (their spread, not an interval on the mean); no range below 3."""
-    v = np.asarray([x for x in shares if x is not None and np.isfinite(x)], float)
-    ok = len(v) >= 3
-    return dict(n=int(len(v)), mean=float(v.mean()) if len(v) else None,
-                lo=float(np.percentile(v, 2.5)) if ok else None,
-                hi=float(np.percentile(v, 97.5)) if ok else None)
-
-
-def prevalence(store):
-    """{scenario: design prevalence, its scope, the onset, total prevalence},
-    from the transmission table: total is n_long / n_infected per simulation.
-    `scope` is "after_onset" or "whole"; None when the table predates the onset
-    record (meta has no `onset`). {} without a table."""
-    f = os.path.join(store, "tx", "index.json")
-    if not os.path.exists(f):
-        return {}
-    st = os.stat(f)
-    key = (os.path.realpath(f), st.st_mtime_ns, st.st_size)
-    if key not in _prevs:
-        idx = json.load(open(f))
-        out = {}
-        for sc in idx.get("scenarios", []):
-            m = (idx.get("meta") or {}).get(sc) or {}
-            tf = os.path.join(store, "tx", f"tx_{sc}.json")
-            runs = json.load(open(tf))["runs"] if os.path.exists(tf) else []
-            out[sc] = dict(
-                design=m.get("ratio"),
-                scope=(None if "onset" not in m else
-                       "after_onset" if m["onset"] else "whole"),
-                onset=m.get("onset"),
-                total=total_prevalence([r["n_long"] / r["n_infected"]
-                                        for r in runs if r.get("n_infected")]))
-        _prevs[key] = out
-    return _prevs[key]
-
-
-def _with_prevalence(store, out):
-    """Per scenario of a served answer: prevalence_scope, onset, prevalence_total.
-    Outside every memo, so a re-exported table is never served stale."""
-    pv = prevalence(store)
-    for sc, d in (out.get("scenarios") or {}).items():
-        x = pv.get(sc)
-        if isinstance(d, dict) and x:
-            d.update(prevalence_scope=x["scope"], onset=x["onset"],
-                     prevalence_total=x["total"])
-    return out
+total_prevalence = views.total_prevalence
+prevalence = views.prevalence
+_with_prevalence = views.with_prevalence
 
 
 def _dur(idx, sc):
@@ -656,13 +601,17 @@ def panel3(store, p, mt, mf=0.0):
     A clade already rising at the burn-in day keeps its rise time and loses its
     latent interval, so the two metrics have DIFFERENT denominators and both
     counts are reported.
+
+    Each scenario also keeps `sims` (not served): per simulation its seed, its
+    mean `rise` and `latent` days (None without one), the clade counts behind
+    them and those without a latency, and its per-class means.
     """
     idx, data = _load_builds(store, p)
     out = {}
     for sc in SCEN_ORDER:
         runs = data.get(sc) or []
         rise, lat, nrise, nlat, ntrunc, nbefore, ncens = [], [], [], [], [], [], []
-        by_cls_rise, by_cls_lat = {}, {}
+        by_cls_rise, by_cls_lat, sims = {}, {}, []
         for r in runs:
             ks = {c["c"]: c for c in cl.keep_designated_clades(r["clades"])}
             emg = emergence_of(r, ks, mf)
@@ -715,6 +664,12 @@ def panel3(store, p, mt, mf=0.0):
                 by_cls_rise.setdefault(j, []).append(float(np.mean(v)))
             for j, v in ll_cls.items():
                 by_cls_lat.setdefault(j, []).append(float(np.mean(v)))
+            sims.append(dict(seed=r["seed"], rise=float(np.mean(rr)) if rr else None, n_with_rise=len(rr),
+                             latent=float(np.mean(ll)) if ll else None, n_with_latency=len(ll),
+                             n_truncated=ntr, n_latency_before_start=nbef,
+                             n_censored=sum(1 for e in emg.values() if e.get("cens")),
+                             by_class_rise={j: float(np.mean(v)) for j, v in rr_cls.items()},
+                             by_class_latent={j: float(np.mean(v)) for j, v in ll_cls.items()}))
         out[sc] = dict(
             runs=len(rise),
             rise_days=_boot(rise), latent_days=_boot(lat),
@@ -724,7 +679,7 @@ def panel3(store, p, mt, mf=0.0):
             n_censored=int(sum(ncens)),
             by_class_rise={j: _boot(v) for j, v in sorted(by_cls_rise.items())},
             by_class_latent={j: _boot(v) for j, v in sorted(by_cls_lat.items())},
-            prevalence=_prev(idx, sc), duration=_dur(idx, sc))
+            prevalence=_prev(idx, sc), duration=_dur(idx, sc), sims=sims)
     return dict(kind="panel3", params=p, mt=mt, scenarios=out)
 
 
@@ -738,15 +693,6 @@ def _median(v):
 
 
 # ------------------------------------------------------------------ dispatch
-
-def panel1_cached(store, p, mt, burnin):
-    """Panel 1 through the cache."""
-    return _memo(store, "p1", [p, mt, burnin], None)
-
-
-def panel3_cached(store, p, mt, mf=0.0):
-    return _memo(store, "p3", [p, mt, mf], None)
-
 
 def read_mf(q):
     """m_F: the smallest peak frequency an episode must reach to be counted.
@@ -762,10 +708,11 @@ def read_mf(q):
 
 
 def panel(store, q):
-    return _with_prevalence(store, _panel(store, q))
+    return views.with_prevalence(store, _panel(store, q))
 
 
-def _panel(store, q):
+def _panel_parts(q):
+    """(record kind, parts) of the saved record a /api/panel request reads."""
     which = q.get("n", "1")
     mt = float(q.get("mt", compute.DEFAULTS["mt"]))
     if not 0.0 <= mt <= 1.0:
@@ -773,22 +720,23 @@ def _panel(store, q):
     burnin = str(q.get("burnin", "1")) not in ("0", "false", "")
     mf = read_mf(q)
     if which == "3b":
-        p = clean_params(q)
-        return _memo(store, "p3b", [p], None)
+        return "p3b", [clean_params(q)]
     if which == "1h":
-        p = clean_params(q)
-        return _memo(store, "p1h", [p, burnin], None)
+        return "p1h", [clean_params(q), burnin]
     if which == "1c":
-        p = clean_params(q)
-        return _memo(store, "p1c", [p, burnin], None)
+        return "p1c", [clean_params(q), burnin]
     if which == "2":
-        return _memo(store, "p2", [burnin], None)
+        return "p2", [burnin]
     p = clean_params(q)
     if which == "1":
-        return panel1_cached(store, p, mt, burnin)
+        return "p1", [p, mt, burnin]
     if which == "3":
-        return panel3_cached(store, p, mt, mf)
+        return "p3", [p, mt, mf]
     raise ValueError(f"no panel {which}")
+
+
+def _panel(store, q):
+    return _memo(store, *_panel_parts(q), None)
 
 
 def episode_view(store, q):
@@ -908,20 +856,69 @@ def run_file(store, q):
     return obj
 
 
-def _doubling_bins(sizes):
-    """Clade sizes as a histogram over doubling bins: 1, 2-3, 4-7, 8-15, ...
-    A linear axis is useless here -- most clades hold one lineage and the
-    largest hold thousands."""
+def _bin_counts(sizes):
+    """Clade sizes as a histogram over doubling bins, {bin: clades}: 1, 2-3,
+    4-7, 8-15, ... A linear axis is useless here -- most clades hold one
+    lineage and the largest hold thousands."""
     out = {}
     for n in sizes:
         b = 0 if n <= 1 else int(n).bit_length() - 1
         out[b] = out.get(b, 0) + 1
-    return [dict(bin=b, lo=1 << b, hi=(1 << (b + 1)) - 1, n=out[b])
-            for b in sorted(out)]
+    return out
 
 
-def across_the_set(store, p):
-    """The clustering's shape along the m_T axis of the build grid.
+def _bins_out(counts):
+    return [dict(bin=b, lo=1 << b, hi=(1 << (b + 1)) - 1, n=counts[b]) for b in sorted(counts)]
+
+
+def across_rows(store, p):
+    """One clade build's per-simulation values for the across-the-set tab: per
+    scenario, per simulation of the build in its order, the seed, n_tx_run,
+    run_max_div, the ACROSS_METRICS of its designated clades (clades = 0 for a
+    simulation without any) and size_bins, its clade sizes as [doubling bin,
+    clades] pairs. `p` names the build, m_T included."""
+    idx, data = _load_builds(store, p)
+    out = {}
+    for sc in SCEN_ORDER:
+        out[sc] = []
+        for r in (data.get(sc) or []):
+            kept = cl.keep_designated_clades(r["clades"])
+            n = len(kept)
+            nlin = np.array([c["nlin"] for c in kept], float)
+            ntx = np.array([c["ntx"] for c in kept], float)
+            mdiv = np.array([c.get("max_div", 0) for c in kept], float)
+            out[sc].append(dict(
+                seed=r["seed"], n_tx_run=r["n_tx_run"], run_max_div=int(r.get("max_div", 0)),
+                clades=n,
+                singleton_frac=float((nlin <= 1).sum() / max(n, 1)),
+                median_size=float(np.median(nlin)) if n else 0.0,
+                max_div=float(mdiv.max()) if n else 0.0,
+                never_tx_frac=float((ntx <= 0).sum() / max(n, 1)),
+                size_bins=sorted(_bin_counts(nlin.tolist()).items())))
+    return dict(kind="across_rows", params=p, scenarios=out)
+
+
+def _built(store, p):
+    """[(m, the build's params)] for the m_T values of the grid with a clade build at `p`'s other axes."""
+    out = []
+    for m in MT_VALUES:
+        try:
+            _build_content(store, dict(p, mt=m))
+        except Exception:                                        # noqa: BLE001  the across answer reports it missing
+            continue
+        out.append((m, dict(p, mt=m)))
+    return out
+
+
+def _across_rows(store, p):
+    """([(m, its across_rows record)], every record was already saved), for the builds on disk."""
+    rows = [(m, _memo(store, "across_rows", [pm], None)) for m, pm in _built(store, p)]
+    return rows, all(r["cached"] for _, r in rows)
+
+
+def _across_of(p, rows):
+    """The clustering's shape along the m_T axis of the build grid, from the
+    across_rows records `rows` ([(m, record)] in MT_VALUES order).
 
     This is the across-the-set tab's data. The artifact drew it from a
     precomputed (seed x k x m) grid, `runs/formation.json`; it reads clade
@@ -931,8 +928,9 @@ def across_the_set(store, p):
     Until v2.5.5 it swept them by FILTERING one build, which was right
     while the studio designated on divergence and dropped clades under m_T.
     Under rule B, m_T is part of designation: each value is a different
-    partition, not the same one filtered, so each needs its own build. A
-    value with no build on disk is reported as missing rather than guessed --
+    partition, not the same one filtered, so each needs its own build and its
+    own across_rows record. A value with no build on disk is reported as
+    missing rather than guessed --
     `figures_data_processing/slurm_precompute.sh` is what fills the grid.
 
     m_T = 0 means no transmission minimum, so it is the value where the
@@ -941,45 +939,28 @@ def across_the_set(store, p):
     its descendants have split off, which is why `never_tx_pct` is reported at
     every value.
     """
-    out = {sc: dict(runs=0, seeds={}, size_bins=[], median=[])
-           for sc in SCEN_ORDER}
-    values_present, values_missing = [], []
-    sizes_by_value = {sc: [] for sc in SCEN_ORDER}
-
-    for m in MT_VALUES:
-        try:
-            idx, data = _load_builds(store, dict(p, mt=m))
-        except Exception:
-            values_missing.append(m)
-            continue
-        values_present.append(m)
+    seeds = {sc: {} for sc in SCEN_ORDER}
+    bins = {sc: [] for sc in SCEN_ORDER}
+    values_present = [m for m, _ in rows]
+    for m, rec in rows:
         for sc in SCEN_ORDER:
-            sizes_by_value[sc].append([])
-            for r in (data.get(sc) or []):
-                kept = cl.keep_designated_clades(r["clades"])
-                n = len(kept)
-                nlin = np.array([c["nlin"] for c in kept], float)
-                ntx = np.array([c["ntx"] for c in kept], float)
-                mdiv = np.array([c.get("max_div", 0) for c in kept], float)
-                sizes_by_value[sc][-1].extend(nlin.tolist())
-                out[sc]["seeds"].setdefault(r["seed"], dict(
-                    seed=r["seed"], per_value=[], n_tx_run=r["n_tx_run"],
-                    run_max_div=int(r.get("max_div", 0))))
-                out[sc]["seeds"][r["seed"]]["per_value"].append(dict(
-                    m=m, clades=n,
-                    singleton_frac=float((nlin <= 1).sum() / max(n, 1)),
-                    median_size=float(np.median(nlin)) if n else 0.0,
-                    max_div=float(mdiv.max()) if n else 0.0,
-                    never_tx_frac=float((ntx <= 0).sum() / max(n, 1)),
-                ))
+            pooled = {}
+            for x in rec["scenarios"].get(sc) or []:
+                for b, n in x["size_bins"]:
+                    pooled[b] = pooled.get(b, 0) + n
+                seeds[sc].setdefault(x["seed"], dict(
+                    seed=x["seed"], per_value=[], n_tx_run=x["n_tx_run"],
+                    run_max_div=x["run_max_div"]))["per_value"].append(
+                        dict(m=m, **{key: x[key] for key in ACROSS_METRICS}))
+            bins[sc].append(_bins_out(pooled))
 
+    out = {}
     for sc in SCEN_ORDER:
-        series = list(out[sc]["seeds"].values())
-        out[sc] = dict(runs=len(series), seeds=series,
-                       size_bins=[_doubling_bins(z) for z in sizes_by_value[sc]],
+        series = list(seeds[sc].values())
+        out[sc] = dict(runs=len(series), seeds=series, size_bins=bins[sc],
                        median=_median_per_value(series, values_present))
     return dict(kind="across", params=p, values=values_present,
-                values_missing=values_missing, values_full=MT_VALUES,
+                values_missing=[m for m in MT_VALUES if m not in values_present], values_full=MT_VALUES,
                 metrics=ACROSS_METRICS, scenarios=out)
 
 
@@ -1001,14 +982,16 @@ def _median_per_value(series, values=None):
 
 
 def _across(store, p):
-    return _memo(store, "across", [p], None)
+    """The across answer, unserved: what across_ci and across_size read."""
+    return _across_of(p, _across_rows(store, p)[0])
 
 
 def across(store, q):
-    """The across-the-set answer, saved like a panel: it reads one clade
-    build per m_T value, tens of MB of JSON each, so it must not be recomputed
-    per redraw. Its key holds the content of every build it found."""
-    return _across(store, clean_params(q))
+    """The across-the-set answer, a derived value: aggregated on every request
+    from one across_rows record per clade build, so no build is read here."""
+    p = clean_params(q)
+    rows, cached = _across_rows(store, p)
+    return views.served("across", _across_of(p, rows), cached)
 
 
 def _across_ci_of(a):
@@ -1031,7 +1014,7 @@ def _across_ci(store, p):
 
 def across_ci(store, q):
     """The across answer's confidence band, built from that answer so the two
-    cannot disagree, and keyed on its content."""
+    cannot disagree, and keyed on the content of the across_rows records."""
     return _memo(store, "across_ci", [clean_params(q)], None)
 
 
@@ -1072,7 +1055,7 @@ def _across_size(store, p):
 
 def across_size(store, q):
     """The m_T tab's size curve and table, built from the across answer and
-    keyed on its content, as across_ci."""
+    keyed as across_ci."""
     return _memo(store, "across_size", [clean_params(q)], None)
 
 
@@ -1121,77 +1104,33 @@ def run_daily(store, q):
     `compute.rise_of` the clade build calls, and the browser draws what it is
     given. The series is memoised on the clustering alone, so a slider move
     costs a peak-finding pass over a few hundred points, not a re-cluster.
+
+    It opens the clade build's index.json (for the seed's name) and the daily
+    record, never a scenario file of the build: the daily record carries each
+    clade's `tem` and `trunc` (compute.run_daily), and views.run_daily
+    assembles the answer.
     """
+    p, scen, i, seed, mt = _daily_request(store, q)
+    mf = read_mf(q)
+    burnin = str(q.get("burnin", "1")) not in ("0", "", "false", "False")
+    ser = _daily_series(Experiment.of(store), int(p["k"]), scen, seed, mt)
+    return views.run_daily(p, scen, i, seed, mt, mf, burnin, ser)
+
+
+def _daily_request(store, q):
+    """(p, scenario, seed index, seed name, m_T) of a run_daily request, the
+    seed's name from the clade build's index."""
     p = clean_params(q)
     scen = q.get("scenario") or SCEN_ORDER[0]
     if scen not in SCEN_ORDER:
         raise ValueError(f"unknown scenario {scen!r}")
-    idx, data = _load_builds(store, p)
-    runs = data.get(scen) or []
-    if not runs:
+    seeds = _build_seeds(store, p).get(scen) or []
+    if not seeds:
         raise FileNotFoundError(f"{scen} is not in this build")
     i = int(q.get("seed", 0))
-    if not 0 <= i < len(runs):
-        raise ValueError(f"seed index {i} outside 0..{len(runs) - 1}")
-    seed = runs[i]["seed"]
-    mt = float(q.get("mt", compute.DEFAULTS["mt"]))
-    mf = read_mf(q)
-    burnin = str(q.get("burnin", "1")) not in ("0", "", "false", "False")
-
-    ser = _daily_series(Experiment.of(store), int(p["k"]), scen, seed, mt)
-    # first appearance and truncation from the build, for the breakout metric;
-    # added here rather than in compute.run_daily so the daily memos stand
-    bc = {str(c.get("name", "")): c for c in runs[i]["clades"]}
-    t_all = np.asarray(ser["t"], float)
-    phi = ser.get("phi")
-    j0 = 0
-    if burnin and phi is not None:
-        j0 = int(np.searchsorted(t_all, float(phi), side="left"))
-    t = t_all[j0:]
-
-    out = []
-    for c in ser["clades"]:
-        y = np.asarray(c["y"], float)[j0:]
-        bld = bc.get(str(c.get("name", "")), {})
-        rec = dict(c, y=c["y"], j0=j0, eps=[], main=None, h=0.0,
-                   peak=float(y.max()) if len(y) else 0.0,
-                   tem=bld.get("tem"), trunc=bool(bld.get("trunc", False)))
-        if len(t) >= 3:
-            ys = compute.smooth(y, t, float(p["win"]))
-            h, eps = compute.episodes_of(ys, float(p["prom"]))
-            rs = [dict(r, cens=c) for r, c in
-                  ((compute.rise_of(ys, t, a, b, float(p["lo"]), float(p["hi"])), c)
-                   for a, b, c in eps) if r is not None]
-            # before m_F, so the tab can say WHY a clade has no episode
-            rec["n_found"] = len(rs)
-            # m_F drops an episode that never reaches that share of the viral
-            # population, before the emergence pick, so the headline episode is
-            # chosen among the ones that count.
-            rs = [r for r in rs if r["top"] >= mf]
-            rec["h"] = round(float(h), 6)
-            if rs:
-                imax = int(np.argmax(ys))
-                emg = min(rs, key=lambda r: (not (r["a"] <= imax <= r["b"]),
-                                             -r["amp"]))
-                # indices are relative to the slice, and `j0` travels with
-                # them, so the browser slices where this did rather than
-                # recomputing the burn-in index and landing one sample off
-                rec["eps"] = [dict(a=int(r["a"]), b=int(r["b"]),
-                                   ia=int(r["ia"]), ib=int(r["ib"]),
-                                   days=round(float(r["days"]), 4),
-                                   amp=round(float(r["amp"]), 6),
-                                   top=round(float(r["top"]), 6),
-                                   emg=bool(r is emg),
-                                   cens=bool(r["cens"])) for r in rs]
-                rec["main"] = next(j for j, r in enumerate(rs) if r is emg)
-        out.append(rec)
-
-    return dict(kind="run_daily", params=p, scenario=scen, seed_index=i,
-                seed=seed, mt=mt, burnin=bool(burnin), j0=j0,
-                t=ser["t"], phi=phi, end=ser.get("end"),
-                n_tx_run=ser.get("n_tx_run"), n_groups=ser.get("n_groups"),
-                n_kept=ser.get("n_kept"), capped=ser.get("capped"),
-                clades=out)
+    if not 0 <= i < len(seeds):
+        raise ValueError(f"seed index {i} outside 0..{len(seeds) - 1}")
+    return p, scen, i, seeds[i], float(q.get("mt", compute.DEFAULTS["mt"]))
 
 
 def build_run(store, q):
