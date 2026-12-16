@@ -5,6 +5,38 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.14 — 2026-12-16 — pietro gerletti
+
+### Records, ledger and experiment modules (branch refactor-records, step 2)
+
+New files in `figures_data_processing/`; nothing uses them yet, no key moves
+(`test_codehash_notes.py` 25 ok).
+
+- `records.py`: the reader and writer of saved records. A record is two
+  lines: provenance (stage, version, code digest, parts, inputs with their
+  content digests, own content digest, experiment, package version, git commit,
+  library versions, host, time), then the data. The key is over stage, version,
+  parts and the input content digests by name; no code digest and no mtime.
+  `save` publishes by hard link and raises `RecordConflict` when two writers
+  disagree; `load` checks the content digest; `cached_only()` makes a miss
+  raise instead of compute. Files are `<stage>_<key>.rec`.
+- `versions.py`, `versions.json`: the ledger of code digests per stage version.
+  `prove` appends a digest to the current version when the fixture output is
+  byte-identical and every changed line ran, refuses when a changed line did
+  not run, opens a new version when the output differs. An unledgered digest
+  is keyed `dev-<digest>`. `marker()` gives package version, `api`, stage
+  versions and a digest of the ledger.
+- `experiment.py`: `Experiment(name, stamp, store)`, `Experiment.of(store)`,
+  `.ssod`, `.seeds`, with no module globals.
+- `test_records.py` (25 ok), `test_versions.py` (22 ok), `test_experiment.py`
+  (6 ok).
+- Found on the way: a temp file named by host and pid only is shared by
+  threads of one process (measured in `records.py`, fixed there with the
+  thread id). `panels.write_memo` and `prep/atomic_json.py` name theirs the
+  same way; not changed here.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.13 — 2026-12-16 — pietro gerletti
 
 ### A code digest from the call graph (branch refactor-records, step 1)
