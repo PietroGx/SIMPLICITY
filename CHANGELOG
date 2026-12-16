@@ -5,6 +5,33 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.13 — 2026-12-16 — pietro gerletti
+
+### A code digest from the call graph (branch refactor-records, step 1)
+
+First step of the restructuring of `figures_data_processing/` approved on
+2026-12-16: one full recomputation of saved records is accepted, after which a
+code edit recomputes only the records whose result can change.
+
+- `codehash.closure_digest(entry, outside=())`: the AST digest of a function,
+  every repository function and class it reaches (scope analysis by `symtable`,
+  so a locally rebound global is not followed) and the value of every module
+  constant those read. Fails closed (`ClosureError`) on a name it cannot
+  resolve unless listed in `outside`. `closure_names` lists the members;
+  `called_functions` runs a function under `sys.setprofile` so a test can
+  require that what ran is inside the static closure.
+- Additions only. Nothing uses it yet and no key moves:
+  `test_codehash_notes.py` 25 ok before and after.
+- `test_codehash_closure.py` (17 ok). Measured on today's code: the closure of
+  `compute._one` reaches `prep/burnin.py` and 11 readers of
+  `simplicity/output_manager.py`, which `compute.code_hash()` does not hash;
+  every name in `panels.MEMO_DEPS['p1']` and in the explore panel's deps is in
+  its closure.
+- Known limits: dispatch through `getattr`/`globals()` and methods of objects
+  passed in as arguments are not seen statically.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.12 — 2026-12-16 — pietro gerletti
 
 ### The pack job skips its warm pass after the warm array
