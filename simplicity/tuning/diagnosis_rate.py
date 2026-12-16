@@ -22,7 +22,9 @@ Created on Fri Jul 29 13:26:33 2022
 @author: pi
 """
 import numpy as np
-import scipy 
+import scipy
+import scipy.linalg
+import scipy.optimize
 
 def get_B(tau_1, tau_2, tau_3, tau_4, k_d):
     '''
@@ -73,59 +75,27 @@ def get_diagnosis_rate_in_percent(tau_1, tau_2, tau_3, tau_4, k_d):
     prob_t = np.matmul(Bt,p_t0) 
     return prob_t[-1]    
 
+K_D_RULE = "brentq-v1"  # replaces "linear-search-v0" (step 1e-4, tolerance 1e-3, rounded)
+K_D_MAX = 10.0
+
+
 def get_k_d_from_diagnosis_rate(target_diagnosis_rate_in_percent, tau_1, tau_2, tau_3, tau_4):
     """
-    linear search to find k_d value that correspond to desired diagnosis rate 
-    in percent (0.00-1)
-
-    :param diagnosis_rate_percent: Target value
-    :return: value of k_d corresponding to diagnosis_rate_in_percent
+    k_d whose diagnosis rate (0-1) equals the target: brentq on the rate minus
+    the target, which is monotone in k_d from 0 (k_d=0) towards 1. Not rounded.
+    A target of 0 gives k_d 0 exactly. Raises ValueError for a target that
+    cannot be bracketed in (0, K_D_MAX].
     """
-    max_iter=10000
-    step = 0.0001
-    k_d = 0.0001
-    diagnosis_rate_in_percent = get_diagnosis_rate_in_percent(tau_1, tau_2, tau_3, tau_4, k_d)
-    iter_count = 0
-
-    # Loop until output is close to the target or max iterations reached
-    while abs(diagnosis_rate_in_percent - target_diagnosis_rate_in_percent) > 0.001 and iter_count < max_iter:  # 0.001 is the tolerance
-        # Adjust input_value depending on whether output is greater or smaller than the target
-        if diagnosis_rate_in_percent < target_diagnosis_rate_in_percent:
-            k_d += step
-        else:
-            k_d -= step
-        
-        diagnosis_rate_in_percent = get_diagnosis_rate_in_percent(tau_1, tau_2, tau_3, tau_4, k_d)
-        iter_count += 1
-
-    return round(k_d,4)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    target = float(target_diagnosis_rate_in_percent)
+    f = lambda k_d: get_diagnosis_rate_in_percent(tau_1, tau_2, tau_3, tau_4, k_d) - target
+    if target == 0.0:
+        return 0.0
+    if not 0.0 < target < 1.0:
+        raise ValueError(f"diagnosis rate target {target} is outside [0, 1)")
+    hi = 1e-3
+    while f(hi) <= 0:
+        if hi >= K_D_MAX:
+            raise ValueError(f"diagnosis rate target {target} not reached at k_d={K_D_MAX} "
+                             f"(tau_3={tau_3}): above the rate's upper limit")
+        hi = min(hi * 10, K_D_MAX)
+    return float(scipy.optimize.brentq(f, 0.0, hi, xtol=1e-15, rtol=1e-14, maxiter=200))

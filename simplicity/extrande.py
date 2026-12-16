@@ -176,6 +176,8 @@ def get_helpers(phenotype_model, parameters, rng1, rng2):
         parameters["tau_4"]
     )
     
+    k_d_record = {"k_d_standard": k_ds, "k_d_long": k_dl, "k_d_rule": dr.K_D_RULE}
+
     k_v = parameters["IH_virus_emergence_rate"]
     NSR = parameters["nucleotide_substitution_rate"]
     L = len(ref.get_reference())
@@ -282,6 +284,7 @@ def get_helpers(phenotype_model, parameters, rng1, rng2):
     "mutation_step": mutation_step,
     "reaction_step": reaction_step,
     "betas": betas,
+    "k_d_record": k_d_record,
     }
 
 def extrande_core_loop(parameters, population, helpers, sim_id, progress_file_path=None):
@@ -373,6 +376,8 @@ def extrande_factory(phenotype_model, parameters, sim_id, rng1, rng2, progress_f
 
     def extrande_generic(population):
         helpers = get_helpers(phenotype_model, parameters, rng1, rng2)
+        population.k_d_record = helpers["k_d_record"]
+        print(f'[k_d] {sim_id}: {json.dumps(helpers["k_d_record"])}', flush=True)
         return extrande_core_loop(parameters, population, helpers, sim_id,
                                   progress_file_path=progress_file_path)
 

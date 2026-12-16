@@ -5,6 +5,45 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.21 — 2026-12-16 — pietro gerletti
+
+### The diagnosis rate constant k_d is found by a root finder
+
+**Recalibration required.** Simulation results change: every run so far used
+the old k_d, so calibration and experiment are rerun together for the final
+figures. The present stores (N3000, BIG, #20261211-1730) stay as they are.
+
+- `simplicity/tuning/diagnosis_rate.py`, `get_k_d_from_diagnosis_rate`: the
+  search in steps of 0.0001 with a tolerance of 0.001 on the diagnosis rate is
+  replaced by `scipy.optimize.brentq` on the rate minus the target; the result
+  is not rounded. `K_D_RULE = "brentq-v1"`; every earlier run is
+  `"linear-search-v0"`. A target of 0 returns 0.0 (the settings allow it and
+  the old search returned it); a negative target, one of 1 or more, or one
+  that cannot be bracketed raises.
+- Measured, target 0.1, tau_1 2.86, tau_2 3.91, tau_4 8:
+
+  | tau_3 | old k_d | rate it gives | new k_d | change | old time | new time |
+  |---|---|---|---|---|---|---|
+  | 7.5 | 0.0055 | 0.10014 | 0.005492 | -0.15% | 40 ms | 5 ms |
+  | 48.23 | 0.0017 | 0.09685 | 0.001759 | +3.44% | 4.1 s | 3 ms |
+  | 94.23 | 0.0010 | 0.10036 | 0.000996 | -0.38% | 3 ms | 2 ms |
+  | 350.23 | 0.0003 | 0.10257 | 0.000292 | -2.65% | 7.3 s | 2 ms |
+
+  For 48.23 and 350.23 one step moved the rate by more than the tolerance, so
+  the old loop ran all 10,000 steps (10,001 `expm` calls) and returned a value
+  outside its own tolerance, at every simulation start.
+- `simplicity/extrande.py`: the simulation keeps the values it used as
+  `population.k_d_record` (`k_d_standard`, `k_d_long`, `k_d_rule`) and prints
+  them once as a `[k_d]` line. Not yet written to the run's output folder:
+  that needs `simplicity/simulation.py`.
+- `tests/test_diagnosis_rate.py` (49 ok, 1 pending on that file): the rate
+  hits the target within 2.3e-14 for six tau_3 and four targets and agrees
+  with an independent bisection; 7 to 13 `expm` calls per search; one real
+  simulation of 300 people and 365 days completes and carries the values.
+- No record kind's digest moved (`versions.py check`: 19 of 19 ledgered).
+
+------------------------------------------------------------------------
+
 ## Version 2.7.20 — 2026-12-16 — pietro gerletti
 
 ### The ledger is initialised; version marker; the drivers check the ledger (branch refactor-records, step 9)

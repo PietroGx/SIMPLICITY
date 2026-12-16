@@ -11,6 +11,14 @@ it invalidates output produced before it.
 
 ## Blockers (before next production rerun)
 
+- [x] (2026-12-16, v2.7.21) **k_d came from a search that did not converge.**
+  `get_k_d_from_diagnosis_rate` returned k_d off by +3.4% (tau_3 48.23) and
+  -2.7% (tau_3 350.23) and outside its own tolerance; now a root finder
+  (`K_D_RULE = "brentq-v1"`). **Recalibration required**: every run so far is
+  `linear-search-v0`; the final rerun redoes calibration and experiment.
+  - [ ] each run writes `k_d.json` to its output folder (needs
+    `simplicity/simulation.py`), and the figure store's `experiment.json`
+    carries `k_d_rule`.
 - [ ] **UNCONFIRMED: cal_2's global clock is mostly not NSR x t (Test_R_switch
   #20261208-1819).** Mean OSR 0.000597 at NSR 4.8e-6 (about 125x NSR), power
   exponent 0.40, target 0.0013 crossed at NSR 1.22e-4, where NSR alone would
