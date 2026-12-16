@@ -5,6 +5,47 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.20 — 2026-12-16 — pietro gerletti
+
+### The ledger is initialised; version marker; the drivers check the ledger (branch refactor-records, step 9)
+
+- `versions.json`: all 19 record kinds at version 1 (digests computed under
+  Python 3.11.15, the interpreter recorded beside each). Keys carry `1`; a
+  clade build's folder ends in `__v1`.
+- `versions.py prove [KIND ...]` recomputes on the fixture
+  (`kinds.fixture_pass`, about 88 s) against
+  `test_reference_refactor/_record_digests.json`: identical records keep the
+  version, different records open a new one, and a changed closure member
+  that was never called while its kind was computed refuses the alias (per
+  function; a function served from an in-process cache counts as not run,
+  which errs on the safe side). Prove upstream kinds first.
+  `versions.py digests` and `add --from FILE` register another interpreter's
+  digests for the same commit; `check`, `files`, `marker`, `surface`.
+- `panels.index` gains `versions` (the version marker: `package`, `api`, each
+  kind's version, `ledger`) and `n_seeds` per scenario. The only pin changed
+  is `test_reference_refactor/index.json`, by these two fields. `api` must go
+  up when the surface moves (parameter order of the functions the suite
+  calls, key paths of the pinned answers); `test_versions.py` fails otherwise.
+- `run_precompute.sh`, `pack_cache.sh` and
+  `scripts/launchers/run_pipeline_and_grid.sh` run `versions.py check` and
+  refuse on an unledgered digest; they require the 13 files of
+  `versions.py files` plus `versions.json` tracked and clean, where they
+  watched 3 hashed files. So `prepare.py --local` on a tree being edited needs
+  `--skip check`. `layout.manifest` writes the marker; `layout.unpack` warns
+  when the unpacking checkout's kind versions differ.
+- `test_versions.py` (52 ok) on the real registry: a statement added to
+  `panels.across_rows` fails `check` for that kind alone; a no-op edit stays
+  at version 1; an edit changing the k=5 records opens version 2 for
+  `across_rows` only and moves `across_ci`/`across_size` keys exactly where
+  their inputs moved; an edit to a function that never runs for `anchors` is
+  refused. `test_fixture_answers.py` PASS; its scrub of code identity is now
+  by place, not by substring.
+- Not done here: `GLOSSARY.md` and `CLAUDE.md` are not tracked, so their new
+  text is applied in the working copy at the merge.
+- Skipped: the optional step 8 (one clustering pass writing several kinds).
+
+------------------------------------------------------------------------
+
 ## Version 2.7.19 — 2026-12-16 — pietro gerletti
 
 ### Derived values in views.py; a daily answer never opens the clade build (branch refactor-records, steps 6 and 7)

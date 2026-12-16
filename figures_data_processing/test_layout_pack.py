@@ -8,7 +8,7 @@ section packs a patient file. Runs on a throwaway store, never on Data/.
 
     python -I figures_data_processing/test_layout_pack.py [--dir DIR]
 """
-import argparse, io, json, os, shutil, sys, tarfile, tempfile, time
+import argparse, contextlib, io, json, os, shutil, sys, tarfile, tempfile, time
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import kinds
@@ -158,6 +158,21 @@ def main():
         msg = refused(lambda: layout.unpack(mf, base2))
         check(msg and "build hash" in msg and tree(root2) == before, "foreign build hash refused")
         layout._code_hash = lambda: H
+        packed = layout.read_marker(mf)
+        here = layout._marker()
+        check(packed == here and set(packed) == {"package", "api", "kinds", "ledger"},
+              f"the manifest records this checkout's version marker (api {packed and packed.get('api')})")
+        other = dict(packed, kinds=dict(packed["kinds"], p2="test_9"))
+        check(layout.marker_differences(other, here) == [f"p2: packed test_9, here {here['kinds']['p2']}"]
+              and layout.marker_differences(packed, here) == [], "unpack names each kind at another version")
+        err = io.StringIO()
+        real, layout._marker = layout._marker, lambda: dict(here, kinds=dict(here["kinds"], p2="test_9"))
+        try:
+            with contextlib.redirect_stderr(err):
+                layout.unpack(mf, base2)
+        finally:
+            layout._marker = real
+        check("WARNING" in err.getvalue() and "p2: packed" in err.getvalue(), "and unpacks anyway, warning")
 
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as t:

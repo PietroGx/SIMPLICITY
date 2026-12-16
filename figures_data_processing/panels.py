@@ -184,10 +184,16 @@ def index(store):
     txi = _shown(json.load(open(tx))) if os.path.exists(tx) else None
     if txi is not None:
         txi["code_now"] = tx_code_hash()
+    import kinds
+    import versions
+    # simulations per scenario a run index can name: the most any build or the tx table holds
+    n_seeds = {sc: max([b.get("counts", {}).get(sc, 0) for b in built]
+                       + [(txi or {}).get("counts", {}).get(sc, 0)]) for sc in SCEN_ORDER}
     return dict(store=store, code=compute.code_hash(), panels_code=code_hash(),
                 defaults=dict(compute.DEFAULTS, window="post"),
                 builds=built, transmissions=txi, prevalence=prevalence(store),
-                scen_order=SCEN_ORDER)
+                scen_order=SCEN_ORDER, n_seeds=n_seeds,
+                versions=versions.marker({k: kinds.code(k) for k in kinds.KINDS}))
 
 
 def _load_builds(store, p):

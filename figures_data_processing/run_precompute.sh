@@ -163,9 +163,6 @@ QOS=(); [ -n "$SIMPLICITY_SLURM_QOS" ] && QOS=(--qos="$SIMPLICITY_SLURM_QOS")
 # shadowed, not just skipped: no path below can submit under --dry-run
 [ "$DRY_RUN" -eq 1 ] && sbatch() { echo "[dry-run] sbatch blocked" >&2; exit 9; }
 
-HASHED=(figures_data_processing/compute.py simplicity/clustering.py
-        figures_data_processing/prep/clade_preprocess.py)
-
 if [ "${CONDA_DEFAULT_ENV:-}" != "simplicity" ]; then
     echo "[env] activating the simplicity env"
     source "$(conda info --base)/etc/profile.d/conda.sh"
@@ -210,29 +207,39 @@ PY
 )
 note "build hash" "$HASH"
 
-# A build records the hash of the three files that produced it, so the studio
-# can refuse a build computed by different code. Building from an uncommitted
-# tree gives a hash nobody can reproduce from the repo.
-# "unmodified" is not enough: an UNTRACKED hashed file is not in the repo at
-# all, so the hash cannot be reproduced from a clone and the cluster cannot
-# even get the file by pulling. git status says nothing about ignored files,
-# which is exactly how that would pass unnoticed.
+# Every saved record is keyed by its record kind's version from the ledger
+# (versions.json). An unledgered digest would key every record of its kind as
+# dev-<digest>, which no other checkout reproduces: refused here. The files in
+# any kind's closure (versions.py files) and the ledger must also be tracked
+# and clean, or the cluster's records come from code nobody can check out.
+# "unmodified" is not enough: an UNTRACKED file is not in the repo at all, and
+# git status says nothing about ignored files.
+if VCHECK=$(python -I figures_data_processing/versions.py check 2>&1); then
+    note "record kinds (versions.py check)" "$(printf '%s\n' "$VCHECK" | tail -1 | sed 's/^\[versions\] //')"
+else
+    bad "record kinds (versions.py check)" "UNLEDGERED -- records would key as dev-<digest>"
+    printf '%s\n' "$VCHECK" | sed 's/^/      /'
+fi
+CLOSURE=()
+if FILES=$(python -I figures_data_processing/versions.py files); then
+    mapfile -t CLOSURE <<<"$FILES"
+fi
+CLOSURE+=(figures_data_processing/versions.json)
 UNTRACKED=()
-for f in "${HASHED[@]}"; do
+for f in "${CLOSURE[@]}"; do
     git ls-files --error-unmatch "$f" >/dev/null 2>&1 || UNTRACKED+=("$f")
 done
-DIRTY=$(git status --porcelain -- "${HASHED[@]}" | wc -l)
-if [ "${#UNTRACKED[@]}" -gt 0 ]; then
-    bad "the 3 hashed files" "${#UNTRACKED[@]} NOT IN THE REPO"
+DIRTY=$(git status --porcelain -- "${CLOSURE[@]}" | wc -l)
+if [ "${#CLOSURE[@]}" -lt 2 ]; then
+    bad "files in the record kinds' closures" "versions.py files printed nothing"
+elif [ "${#UNTRACKED[@]}" -gt 0 ]; then
+    bad "files in the record kinds' closures" "${#UNTRACKED[@]} NOT IN THE REPO"
     for f in "${UNTRACKED[@]}"; do echo "      untracked: $f"; done
-    echo "      A build's hash covers these files. One that is not tracked"
-    echo "      cannot be pulled onto the cluster, and the hash it produces"
-    echo "      cannot be reproduced from the repo."
 elif [ "$DIRTY" -ne 0 ]; then
-    bad "the 3 hashed files" "$DIRTY MODIFIED -- this hash is not reproducible"
-    git status --short -- "${HASHED[@]}" | sed 's/^/      /'
+    bad "files in the record kinds' closures" "$DIRTY MODIFIED -- not reproducible from the repo"
+    git status --short -- "${CLOSURE[@]}" | sed 's/^/      /'
 else
-    note "the 3 hashed files" "tracked and clean at $(git rev-parse --short HEAD)"
+    note "files in the record kinds' closures" "${#CLOSURE[@]}, tracked and clean at $(git rev-parse --short HEAD)"
 fi
 
 # --- is the run output there, and complete? -----------------------------

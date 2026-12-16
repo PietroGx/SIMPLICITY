@@ -198,7 +198,7 @@ def prune(store, apply, log):
                 if apply:
                     shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
     if names and not cur:
-        log.append(f"keep   {cache}  (no build at {h}: edited hashed files? nothing deleted)")
+        log.append(f"keep   {cache}  (no build at {h}: a new clade_build version? nothing deleted)")
         return freed
     for n in names:
         p = os.path.join(cache, n)
@@ -341,7 +341,18 @@ def _sha256(p):
     return s.hexdigest()
 
 
-def manifest(h, dest, made, stamp, exp_name, extra):
+def _marker():
+    sys.path[:0] = [p for p in (HERE, ROOT) if p not in sys.path]
+    import kinds
+    import versions
+    return versions.marker({k: kinds.code(k) for k in kinds.KINDS})
+
+
+def manifest(h, dest, made, stamp, exp_name, extra, marker=None):
+    """Write the set's manifest; `marker` (versions.marker(), this checkout's by
+    default) goes on its `versions` line as one-line JSON."""
+    import json
+    marker = _marker() if marker is None else marker
     tag, day = exp_tag(stamp, exp_name), datetime.date.today().strftime("%Y%m%d")
     rows = []
     for section, p, n in made:
@@ -356,6 +367,7 @@ def manifest(h, dest, made, stamp, exp_name, extra):
         f"packed       {datetime.datetime.now().isoformat(timespec='seconds')}",
         f"build hash   {h}",
         f"commit       {commit}",
+        f"versions     {json.dumps(marker, sort_keys=True, separators=(',', ':'))}",
         *[f"{k:<12} {v}" for k, v in extra],
         f"sections     {', '.join(sorted({m[0] for m in made}, key=SECTIONS.index))}",
         f"absent       {', '.join(missing) or 'none'}",
@@ -399,6 +411,22 @@ def read_manifest(path):
     return name, stamp, h, rows
 
 
+def read_marker(path):
+    """The version marker a manifest records, or None (packed before v2.7.20)."""
+    import json
+    for line in open(path):
+        if line.startswith("versions "):
+            return json.loads(line.split(None, 1)[1])
+    return None
+
+
+def marker_differences(packed, here):
+    """['kind: packed X, here Y'] for every record kind whose version differs."""
+    a, b = (packed or {}).get("kinds", {}), here.get("kinds", {})
+    return [f"{k}: packed {a.get(k, '-')}, here {b.get(k, '-')}" for k in sorted(set(a) | set(b))
+            if a.get(k) != b.get(k)]
+
+
 def unpack(mpath, base, force=False):
     """Check every archive a manifest lists, then replace each section whole.
 
@@ -409,6 +437,11 @@ def unpack(mpath, base, force=False):
     name, stamp, h, rows = read_manifest(mpath)
     if not (name and stamp and h and rows):
         raise SystemExit(f"[unpack] {mpath}: not a pack manifest")
+    diff = marker_differences(read_marker(mpath), _marker())
+    if diff:
+        print("[unpack] WARNING: record kinds at another version here than in the pack; their "
+              "records are recomputed on request, not served from the pack:\n  " + "\n  ".join(diff),
+              file=sys.stderr)
     here = _code_hash()
     if h != here and not force:
         raise SystemExit(f"[unpack] REFUSING: packed at build hash {h}, this checkout computes "

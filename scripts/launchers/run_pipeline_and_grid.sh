@@ -76,8 +76,6 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 PIPELINE="scripts/experiments_pipeline/run_impact_long_shedders_pipeline.py"
-HASHED=(figures_data_processing/compute.py simplicity/clustering.py
-        figures_data_processing/prep/clade_preprocess.py)
 DEFAULT_STORE="$ROOT/Data/figures"
 
 # empty = take it from the settings file
@@ -303,8 +301,8 @@ if [ -n "$SBATCH" ]; then note "sbatch" "$SBATCH"; else bad "sbatch" "not on PAT
 # --- the tree that will produce the output ------------------------------
 # Tracked modifications are refused: an overnight run whose code is not in the
 # repo cannot be attributed afterwards. Untracked files are counted, not
-# refused -- they are not on any read path here, and the three files whose
-# content IS baked into a build are checked for tracking separately below.
+# refused -- they are not on any read path here, and the files whose content
+# keys a saved record are checked for tracking separately below.
 HEAD_SHA="$(git rev-parse --short HEAD)"
 MODIFIED=$(git status --porcelain --untracked-files=no | wc -l)
 TREE="clean"
@@ -333,20 +331,31 @@ else
     bad "HEAD vs pushed commit" "this branch has no upstream"
 fi
 
-# --- the three hashed files, spelled as run_precompute.sh spells them ----
-MISSING_HASHED=()
-for f in "${HASHED[@]}"; do
-    git ls-files --error-unmatch "$f" >/dev/null 2>&1 || MISSING_HASHED+=("$f")
-done
-DIRTY=$(git status --porcelain -- "${HASHED[@]}" | wc -l)
-if [ "${#MISSING_HASHED[@]}" -gt 0 ]; then
-    bad "the 3 hashed files" "${#MISSING_HASHED[@]} NOT IN THE REPO"
-    for f in "${MISSING_HASHED[@]}"; do more "      untracked: $f"; done
-elif [ "$DIRTY" -ne 0 ]; then
-    bad "the 3 hashed files" "$DIRTY MODIFIED -- this hash is not reproducible"
-    while read -r l; do more "      $l"; done < <(git status --short -- "${HASHED[@]}")
+# --- the record kinds' closures and the ledger, as run_precompute.sh checks them ----
+if VCHECK=$(python -I figures_data_processing/versions.py check 2>&1); then
+    note "record kinds (versions.py check)" "$(printf '%s\n' "$VCHECK" | tail -1 | sed 's/^\[versions\] //')"
 else
-    note "the 3 hashed files" "tracked and clean at $HEAD_SHA"
+    bad "record kinds (versions.py check)" "UNLEDGERED -- records would key as dev-<digest>"
+    while read -r l; do more "      $l"; done <<<"$VCHECK"
+fi
+CLOSURE=()
+if FILES=$(python -I figures_data_processing/versions.py files); then mapfile -t CLOSURE <<<"$FILES"; fi
+CLOSURE+=(figures_data_processing/versions.json)
+MISSING_CLOSURE=()
+for f in "${CLOSURE[@]}"; do
+    git ls-files --error-unmatch "$f" >/dev/null 2>&1 || MISSING_CLOSURE+=("$f")
+done
+DIRTY=$(git status --porcelain -- "${CLOSURE[@]}" | wc -l)
+if [ "${#CLOSURE[@]}" -lt 2 ]; then
+    bad "files in the record kinds' closures" "versions.py files printed nothing"
+elif [ "${#MISSING_CLOSURE[@]}" -gt 0 ]; then
+    bad "files in the record kinds' closures" "${#MISSING_CLOSURE[@]} NOT IN THE REPO"
+    for f in "${MISSING_CLOSURE[@]}"; do more "      untracked: $f"; done
+elif [ "$DIRTY" -ne 0 ]; then
+    bad "files in the record kinds' closures" "$DIRTY MODIFIED -- not reproducible from the repo"
+    while read -r l; do more "      $l"; done < <(git status --short -- "${CLOSURE[@]}")
+else
+    note "files in the record kinds' closures" "${#CLOSURE[@]}, tracked and clean at $HEAD_SHA"
 fi
 
 HASH=$(python - <<'PY' || true

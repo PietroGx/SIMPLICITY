@@ -63,6 +63,45 @@ digests of the records it reads. No file time and no upstream code is in it: a
 build recomputed to the same content keeps every record that reads it, and an
 edit re-keys only the kinds whose own functions changed.
 
+### Versions
+
+A record kind's version comes from the ledger, `versions.json`: each version
+holds the code digests (`codehash.closure_digest` of the kind's entry, with the
+Python version beside each) that compute the same records. An edit inside a
+kind's closure moves its digest; until it is ledgered the kind's records key as
+`dev-<digest>` and are recomputed, never served from an older version.
+
+```bash
+python -I figures_data_processing/versions.py check          # which kinds are unledgered; the drivers run it
+python -I figures_data_processing/versions.py prove [KIND]   # here, on the fixture; none: every unledgered kind
+python -I figures_data_processing/versions.py files          # the repository files in any kind's closure
+```
+
+`prove` recomputes every record kind on the refactoring fixture
+(`make_test_refactor_fixture.py`) and compares each record's content with the
+reference in `test_reference_refactor/_record_digests.json`. Identical records,
+and every changed closure function called on the fixture: the digest joins the
+kind's version, nothing is recomputed. Identical records but a changed function
+that never ran: refused. Different records: a new version; only that kind's
+records, and those that read content that changed, are recomputed.
+`run_precompute.sh`, `pack_cache.sh` and `scripts/launchers/run_pipeline_and_grid.sh`
+refuse an unledgered digest and modified or untracked closure files.
+
+The AST dump behind a digest can differ between Python versions. If the
+cluster's interpreter is not the one `prove` ran under, `versions.py check`
+fails there; on the cluster, at the same clean commit,
+`python -I figures_data_processing/versions.py digests > F`, then here
+`python -I figures_data_processing/versions.py add --from F` and commit the ledger.
+
+`/api/index` (`panels.index`) serves the version marker (`versions.marker()`:
+package version, `api`, each kind's version, the ledger's digest) as `versions`,
+and the simulations per scenario as `n_seeds`. The pack manifest records the
+marker; `layout.py unpack` warns when this checkout's kind versions differ.
+`api` in `versions.json` goes up when the surface the suite relies on moves
+(the parameters of the functions it calls, the key paths of the pinned fixture
+answers): `versions.py surface` says whether it moved, `--record` stores it,
+and `test_versions.py` fails while it has moved and `api` has not.
+
 **`runs/` is not good enough for episodes.** It is downsampled to 120 time
 points about 9 days apart; episode rise times land at 30-39 days, so a whole
 rise would be 3-4 samples. The clade pass therefore reads the raw run output at
@@ -179,8 +218,8 @@ in any section and any file in `fig1_model/` other than `fig1_model.FILES`.
 The pack job (`layout.py pack`) writes `Data_Export/<name>_#<stamp>/figures/`
 (`Data_Export/figures/<name>_<stamp>/` until v2.6.33, still `--out`):
 one `.tar.gz` per section (exploration, fig2..fig5, fig1_model), only
-builds at the current hash, split into `_partNN` files of at most 1 GB that each
-unpack on their own, plus a manifest with checksums and the extract line. A
+builds at the current clade_build version, split into `_partNN` files of at most 1 GB that each
+unpack on their own, plus a manifest with checksums, the version marker and the extract line. A
 missing `tx/` or `runs/` is a warning, a partial grid is a refusal (exit 3).
 The warm pass skips a saved record only if its file exists, and the key in the
 file name holds the version of its record kind, so a changed panel re-warms itself.

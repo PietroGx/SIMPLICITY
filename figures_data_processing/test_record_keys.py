@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ROOT]
 import test_fixture_answers as tfa                                # noqa: E402
+import versions                                                   # noqa: E402
 
 SCRATCH = os.path.join(tfa.FIXTURE, "test_record_keys_scratch")
 os.environ.update(SIMPLICITY_SMOKE="1", SIMPLICITY_EXPERIMENT_SETTINGS=tfa.SETTINGS)
@@ -219,7 +220,7 @@ def provenance(bare, fresh):
                                          and p["experiment"] == dict(name=tfa.EXP_NAME, stamp=tfa.STAMP)
                                          and p["package"] and p["libs"] and p["host"])
         bad["file name"] += not os.path.basename(rel).startswith(kind + "_")
-        bad["version or code"] += not (p["version"] == kinds.version(kind) == f"dev-{p['code']}"
+        bad["version or code"] += not (p["version"] == kinds.version(kind) == versions.version_of(kind, p["code"])
                                        and p["code"] == kinds.code(kind))
         bad["key from line 1"] += records.key(kind, p["version"], p["parts"], p["inputs"]) != k
         bad["key from the store"] += now[rel] != k
@@ -310,7 +311,7 @@ def views_edits():
 
 def same(bare, fresh, rr):
     print("same (inputs recomputed to the same content):")
-    import compute, panels
+    import panels
     store = copy_of(bare, "test_same")
     p = panels.clean_params(dict(tfa.OP))
     d = panels._build_dir(store, p)
@@ -396,7 +397,7 @@ def changed(bare, rr, calls):
 
 def tar(bare, fresh, rr):
     print("tar (layout.pack, layout.unpack):")
-    import layout
+    import kinds, layout
     base, out, base2 = os.path.dirname(layout.root_of(bare)), os.path.join(SCRATCH, "test_export"), \
         os.path.join(SCRATCH, "test_unpacked")
     with contextlib.redirect_stdout(io.StringIO()):
@@ -405,7 +406,7 @@ def tar(bare, fresh, rr):
         root2, _, _ = layout.unpack(mf, base2)
     store2 = os.path.join(root2, "exploration")
     r2 = recs(store2)
-    check(h.startswith("dev-") and all(f"_{h}_" in os.path.basename(p) for _, p, _ in made),
+    check(h == kinds.token("clade_build") and all(f"_{h}_" in os.path.basename(p) for _, p, _ in made),
           f"packed at the clade build's version token {h}: {len(made)} archives")
     check(r2 == rr, f"the same {len(r2)} record files, line 1 unchanged")
     now = keys_now(store2, r2)

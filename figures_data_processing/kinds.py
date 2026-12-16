@@ -157,5 +157,209 @@ def inputs(kind, where, parts):
     return getattr(sys.modules[r.__module__], r.__name__)(where, *parts) if r else {}
 
 
-def fixture_run(kind):
-    raise NotImplementedError("fixture_run arrives when the record keys move to records.py")
+# ------------------------------------------------------------------ the fixture proof
+# The reference: per kind, the content digest of each of its records on the
+# fixture as the ledgered code computed them, and the digest of each closure
+# member of that code. Written by `versions.py prove --init` and by each proof.
+REFERENCE = os.path.join(HERE, "test_reference_refactor", "_record_digests.json")
+SCRATCH = "test_fixture_run"
+EXPORTS = ("clade_build", "transmission_table", "per_seed_export")
+SCOPE = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=2G"]
+
+
+def members(kind):
+    """{closure key: digest of its behaviour string} for the kind's code now."""
+    import hashlib
+    out, _ = ch._closure(KINDS[kind]["entry"], outside(kind))
+    return {k: hashlib.sha256(s.encode()).hexdigest()[:12] for k, s in sorted(out.items())}
+
+
+def _ran(key, behaviour, called):
+    """A function or class ran if one of its code objects was called; a module
+    constant if a function that ran names it (by `id=` or `attr=` in its dump)."""
+    if key in called:
+        return True
+    if not behaviour[key].startswith(("= ", "state ")):
+        return False
+    name = key.split(":", 1)[1]
+    return any(f"id='{name}'" in behaviour[c] or f"attr='{name}'" in behaviour[c]
+               for c in called if c in behaviour)
+
+
+def fixture_pass(report=None):
+    """Every record kind computed on the fixture, in a process of its own under
+    a 2 GB scope: {kind: {"records": {identity: {content, key, inputs}}, "called": [closure keys]}}.
+    The scratch store is deleted after; `report` keeps the JSON there."""
+    import json
+    import shutil
+    import subprocess
+    import test_fixture_answers as tfa
+    if not os.path.isdir(tfa.STORE_ROOT):
+        raise FileNotFoundError(f"no fixture store at {tfa.STORE_ROOT}: "
+                                f"python -I figures_data_processing/make_test_refactor_fixture.py")
+    dest = os.path.join(tfa.FIXTURE, SCRATCH)
+    out = report or os.path.join(dest, "test_fixture_run_report.json")
+    try:
+        store = tfa.scratch_copy(os.path.join(dest, "test_store"), memos=False)
+        env = dict(os.environ, SIMPLICITY_SMOKE="1", SIMPLICITY_EXPERIMENT_SETTINGS=tfa.SETTINGS)
+        scope = SCOPE if shutil.which("systemd-run") else []
+        subprocess.run(scope + [sys.executable, "-I", os.path.abspath(__file__), "--fixture-pass", store, out],
+                       cwd=ROOT, env=env, check=True)
+        with open(out) as fh:
+            return json.load(fh)
+    finally:
+        shutil.rmtree(dest, ignore_errors=True)
+
+
+def _body(o):
+    import json
+    return json.dumps(o, sort_keys=True, separators=(",", ":"), default=repr)
+
+
+def _fixture_pass_here(store, out):
+    """In its own process: tfa.queries() on `store` with each kind's entry
+    recorded, then the three export kinds on every fixture simulation and every
+    clade-build group of the grid."""
+    import hashlib
+    import json
+    import tempfile
+    import test_fixture_answers as tfa
+    import records
+    import sweep
+    import simplicity.dir_manager as dm
+    from _scenarios import one_sod
+    os.chdir(ROOT)
+    store_abs = os.path.abspath(store)
+    rep = {k: dict(records={}, called=set()) for k in KINDS}
+    stack = []
+
+    def prof(frame, event, arg):
+        if event == "call":
+            stack[-1][1].add(frame.f_code)
+
+    def run(kind, fn):
+        stack.append((kind, set()))
+        if len(stack) == 1:
+            sys.setprofile(prof)
+        try:
+            res = fn()
+        finally:
+            k, codes = stack.pop()
+            if stack:
+                stack[-1][1].update(codes)
+            else:
+                sys.setprofile(None)
+            rep[k]["called"] |= {x for x in map(ch._code_key, codes) if x}
+        return res
+
+    def norm(s):
+        return s.replace(store_abs, "<store>").replace(ROOT, "<root>")
+
+    def put(kind, ident, body, extra=None):
+        rep[kind]["records"][norm(_body(ident))] = dict(
+            content=hashlib.sha256(norm(body).encode()).hexdigest(), **(extra or {}))
+
+    real = entry
+
+    def recorded(kind):
+        fn = real(kind)
+
+        def call(where, *parts):
+            res = run(kind, lambda: fn(where, *parts))
+            data = json.loads(records._body(res))
+            ins = inputs(kind, where, parts)
+            put(kind, list(parts), records._body(data).decode(),
+                dict(key=records.key(kind, version(kind), list(parts), ins), inputs=ins))
+            return res
+        return call
+    globals()["entry"] = recorded
+    try:
+        for name, mod, fn, q in tfa.queries():
+            f = getattr(__import__(mod), fn)
+            try:
+                f(store) if q is None else f(store, dict(q))
+            except Exception:                                          # noqa: BLE001  pinned as raising
+                pass
+    finally:
+        globals()["entry"] = real
+    groups = {}
+    for b in sweep.grid():
+        groups.setdefault((b["k"], b["mt"]), []).append(b)
+    with tempfile.TemporaryDirectory(prefix="test_fixture_run_", dir=os.path.dirname(store_abs)) as tmp:
+        for sc in tfa.SCEN:
+            for ssod in dm.get_seeded_simulation_output_dirs(one_sod(tfa.EXP_NAME, sc, tfa.STAMP)):
+                seed = os.path.basename(ssod)
+                for (k, m), bs in sorted(groups.items()):
+                    pairs = [(b["win"], b["prom"]) for b in bs]
+                    sc_, sd, recs, err = run("clade_build", lambda: real("clade_build")((sc, ssod, bs[0], pairs)))
+                    body = [sc_, sd, err, sorted(([list(wp), r] for wp, r in (recs or {}).items()), key=str)]
+                    put("clade_build", [sc, seed, k, m], _body(body))
+                put("transmission_table", [sc, seed],
+                    _body(run("transmission_table", lambda: real("transmission_table")((sc, ssod)))))
+                d = os.path.join(tmp, f"{sc}__{seed}")
+                os.makedirs(d)
+                res = run("per_seed_export", lambda: real("per_seed_export")((sc, ssod, d)))
+                files = {}
+                for p, _, fs in os.walk(d):
+                    for n in fs:
+                        with open(os.path.join(p, n), "rb") as fh:
+                            files[os.path.relpath(os.path.join(p, n), d)] = hashlib.sha256(fh.read()).hexdigest()
+                put("per_seed_export", [sc, seed], _body([res, sorted(files.items())]).replace(d, "<out>"))
+    with open(out, "w") as fh:
+        json.dump({k: dict(records=v["records"], called=sorted(v["called"])) for k, v in rep.items()}, fh)
+
+
+def fixture_run(kind, report=None, reference_path=None):
+    """What versions.prove_with needs for `kind`: (records as the ledgered code
+    saved them, records now, every changed closure member ran, those that did not).
+
+    Records are compared as {identity: content digest} over everything the
+    fixture computes of the kind: every answer of test_fixture_answers.queries()
+    for the saved-record kinds, every simulation (and every clade-build group)
+    for the export kinds. "Ran" is at function granularity: a closure member
+    whose digest differs from the reference's (or is new) must have been called
+    while the kind was computed; a line inside a function that ran is taken as
+    run. A kind whose inputs changed content is compared on the new inputs,
+    so prove upstream kinds first; downstream ones then differ and open a
+    version of their own."""
+    import json
+    rep = report or fixture_pass()
+    with open(reference_path or REFERENCE) as fh:
+        ref = json.load(fh)["kinds"]
+    if kind not in ref:
+        raise LookupError(f"{kind}: no reference in {REFERENCE} (versions.py prove --init)")
+    got = rep[kind]
+    if not got["records"]:
+        raise RuntimeError(f"{kind}: never computed on the fixture")
+    old = _body(ref[kind]["records"]).encode()
+    new = _body({i: r["content"] for i, r in got["records"].items()}).encode()
+    behaviour = ch._closure(KINDS[kind]["entry"], outside(kind))[0]
+    now, then = members(kind), ref[kind]["members"]
+    changed = [k for k in now if then.get(k) != now[k]]
+    not_ran = sorted(k for k in changed if not _ran(k, behaviour, set(got["called"])))
+    return old, new, not not_ran, not_ran
+
+
+def write_reference(rep, which, path=None):
+    """Store the fixture records of `which` kinds from pass `rep`, and their members now."""
+    import json
+    import versions
+    path = path or REFERENCE
+    ref = dict(kinds={})
+    if os.path.exists(path):
+        with open(path) as fh:
+            ref = json.load(fh)
+    for k in which:
+        ref["kinds"][k] = dict(records={i: r["content"] for i, r in sorted(rep[k]["records"].items())},
+                               members=members(k), python=versions.interpreter())
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w") as fh:
+        json.dump(ref, fh, indent=0, sort_keys=True)
+        fh.write("\n")
+    os.replace(tmp, path)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--fixture-pass"]:
+        import kinds                    # the module records.py imports, not __main__
+        kinds._fixture_pass_here(*sys.argv[2:4])

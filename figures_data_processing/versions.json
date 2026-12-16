@@ -1,4 +1,161 @@
 {
   "api": 1,
-  "kinds": {}
+  "kinds": {
+    "across_ci": [
+      {
+        "digests": {
+          "90d264bd520b": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "across_rows": [
+      {
+        "digests": {
+          "f66907199894": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "across_size": [
+      {
+        "digests": {
+          "ba66c40d12d1": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "anchors": [
+      {
+        "digests": {
+          "54d2d66fde50": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "clade_build": [
+      {
+        "digests": {
+          "d21151110d88": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "clade_counts": [
+      {
+        "digests": {
+          "7236e8b3c43d": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "daily": [
+      {
+        "digests": {
+          "5ba96d5eeaf2": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "explore_panel": [
+      {
+        "digests": {
+          "98c7f195aabf": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "outbreak_grid": [
+      {
+        "digests": {
+          "ac26adbab81e": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "outbreaks": [
+      {
+        "digests": {
+          "82a0301a1d8a": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "p1": [
+      {
+        "digests": {
+          "53473fa573b6": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "p1c": [
+      {
+        "digests": {
+          "08a208d94914": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "p1h": [
+      {
+        "digests": {
+          "79d9b1165936": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "p2": [
+      {
+        "digests": {
+          "814a70d0b38b": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "p3": [
+      {
+        "digests": {
+          "076a4d586c89": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "p3b": [
+      {
+        "digests": {
+          "f34e043e8f1f": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "per_seed_export": [
+      {
+        "digests": {
+          "7d68e5699cbc": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "run_clades": [
+      {
+        "digests": {
+          "a6c305f4e5e0": "3.11.15"
+        },
+        "version": 1
+      }
+    ],
+    "transmission_table": [
+      {
+        "digests": {
+          "5d8b69a793e2": "3.11.15"
+        },
+        "version": 1
+      }
+    ]
+  },
+  "surface": {
+    "api": 1,
+    "digest": "e2bc455d057e"
+  }
 }

@@ -219,7 +219,7 @@ def tripwire_pass(store, out):
     """In its own process: run everything and record what each kind's entry called."""
     import importlib
     import test_fixture_answers as tfa
-    import panels, explore, compute, export_transmissions as et, export_clade_explorer as ece
+    import compute, export_transmissions as et, export_clade_explorer as ece
     import simplicity.dir_manager as dm
     from _scenarios import one_sod
     seen, dispatch = {}, {}
@@ -438,13 +438,17 @@ def registry_table():
                            env=dict(PYTHONHASHSEED="4321", PATH=os.environ.get("PATH", "")))
     last = (other.stdout.strip().splitlines() or ["{}"])[-1]
     check(other.returncode == 0 and json.loads(last) == kinds.digests(),
-          f"same digests in another process, another hash seed and working directory"
+          "same digests in another process, another hash seed and working directory"
           + ("" if other.returncode == 0 else f": {other.stderr[-300:]}"))
-    try:
-        kinds.fixture_run("p1")
-        check(False, "fixture_run raises NotImplementedError")
-    except NotImplementedError:
-        check(True, "fixture_run raises NotImplementedError (arrives when keys move)")
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="test_kinds_") as d:
+        ref = os.path.join(d, "test_record_digests.json")
+        rep = {"p2": dict(records={"[1]": dict(content="c1")}, called=[])}
+        kinds.write_reference(rep, ["p2"], ref)
+        same = kinds.fixture_run("p2", rep, ref)
+        moved = kinds.fixture_run("p2", {"p2": dict(records={"[1]": dict(content="c2")}, called=[])}, ref)
+    check(same[0] == same[1] and same[2] and moved[0] != moved[1],
+          "fixture_run on an injected pass: same records equal, other records differ, nothing changed ran")
     print("    constants in closures:")
     consts = {}
     for k, spec in kinds.KINDS.items():

@@ -101,6 +101,14 @@ fi
 source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate simplicity
 
+# records keyed by an unledgered digest (dev-<digest>) are packed by no one
+if ! python -I figures_data_processing/versions.py check 2>&1 | sed -u 's/^/[pack] /'; then
+    echo "[pack] REFUSING: a record kind's digest is not ledgered (above); nothing packed." >&2
+    exit 1
+fi
+mapfile -t CLOSURE < <(python -I figures_data_processing/versions.py files)
+CLOSURE+=(figures_data_processing/versions.json)
+
 HASH=$(python - <<'PY'
 import sys
 sys.path.insert(0, "figures_data_processing")
@@ -200,4 +208,4 @@ python -I figures_data_processing/layout.py prune --base "$STORE" --stamp "$STAM
 python -I figures_data_processing/layout.py pack --base "$STORE" --stamp "$STAMP" --exp-name "$EXP_NAME" \
     ${DEST:+--dest "$DEST"} --note "builds=$HAVE of $WANT finished (sweep.py done(), not a directory count)" \
     --note "panels=$WARMED" \
-    --note "dirty=$(git status --porcelain -- figures_data_processing/compute.py simplicity/clustering.py figures_data_processing/prep/clade_preprocess.py | wc -l) of the 3 hashed files"
+    --note "dirty=$(git status --porcelain -- "${CLOSURE[@]}" | wc -l) of the ${#CLOSURE[@]} files in the record kinds' closures and the ledger"

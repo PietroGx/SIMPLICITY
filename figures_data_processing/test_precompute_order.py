@@ -33,6 +33,8 @@ case " $* " in
   *" --missing-groups "*|*" --groups "*) echo 0 ;;
   *" --missing "*|*" --list "*) echo test_build_0 ;;
   *check_clustering_module*) echo "test ok" ;;
+  *"versions.py check"*) echo "[versions] 19 of 19 record kinds ledgered (test)" ;;
+  *"versions.py files"*) echo figures_data_processing/compute.py ;;
   *) [ "$1" = "-" ] && { cat >/dev/null; if [ $# -gt 1 ]; then echo "gate-exp $4 $2"; else echo test_hash; fi; } ;;
 esac
 """

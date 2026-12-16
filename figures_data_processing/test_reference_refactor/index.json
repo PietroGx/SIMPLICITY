@@ -8411,6 +8411,13 @@
   "win": 15.0,
   "window": "post"
  },
+ "n_seeds": {
+  "HIV_high": 2,
+  "HIV_low": 2,
+  "SOT": 2,
+  "control": 2,
+  "edge_case": 2
+ },
  "panels_code": "<panels_hash>",
  "prevalence": {
   "HIV_high": {
@@ -8527,5 +8534,31 @@
    "HIV_high",
    "edge_case"
   ]
+ },
+ "versions": {
+  "api": 1,
+  "kinds": {
+   "across_ci": "<version>",
+   "across_rows": "<version>",
+   "across_size": "<version>",
+   "anchors": "<version>",
+   "clade_build": "<version>",
+   "clade_counts": "<version>",
+   "daily": "<version>",
+   "explore_panel": "<version>",
+   "outbreak_grid": "<version>",
+   "outbreaks": "<version>",
+   "p1": "<version>",
+   "p1c": "<version>",
+   "p1h": "<version>",
+   "p2": "<version>",
+   "p3": "<version>",
+   "p3b": "<version>",
+   "per_seed_export": "<version>",
+   "run_clades": "<version>",
+   "transmission_table": "<version>"
+  },
+  "ledger": "<ledger>",
+  "package": "<package>"
  }
 }

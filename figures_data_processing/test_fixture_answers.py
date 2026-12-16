@@ -30,18 +30,23 @@ Normalised before comparing (STRIPPED):
   cached            every answer's top-level flag: which pass computed it
   index.store       the store's absolute path
   <store>           any other string holding the store's absolute path
-  code hashes       compute.code_hash (the clade build's version token),
+  code hashes       compute.code_hash (the clade build's version token, v<n>),
                     panels.code_hash and panels.tx_code_hash (and the tx
-                    table's recorded code), wherever they occur inside a
-                    string, become <build_hash>, <panels_hash>, <tx_hash>.
+                    table's recorded code) become <build_hash>, <panels_hash>,
+                    <tx_hash> where they stand: a `code` field equal to one
+                    (`code`/`code_now` under `transmissions` for the tx table),
+                    `panels_code`, and a build key's `__<token>` suffix.
                     They identify the code, so a refactor moves them by design;
                     their values today, and every record kind's version
                     (kinds.version, in no answer), are in
                     test_reference_refactor/_code_hashes.json and a difference
                     there is reported, not failed.
+  index.versions    the version marker: package, ledger and each kind's
+                    version become <package>, <ledger>, <version>; api and the
+                    kind names stay. The marker itself is in _code_hashes.json.
 Plus a JSON round trip (what the server sends), then json.dumps(sort_keys=True, indent=1).
 """
-import argparse, json, os, shutil, subprocess, sys, time
+import argparse, json, os, re, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -53,7 +58,7 @@ TAG = f"{EXP_NAME}_{STAMP}"
 STORE_ROOT = os.path.join(FIXTURE, "figures", TAG)
 SCRATCH = os.path.join(FIXTURE, "test_answers_scratch")
 PY = sys.executable
-STRIPPED = ("cached", "index.store", "<store>", "code hashes")
+STRIPPED = ("cached", "index.store", "<store>", "code hashes", "index.versions")
 
 SCEN = ["control", "SOT", "HIV_low", "HIV_high", "edge_case"]
 RUNS = [(s, i) for s in SCEN for i in (0, 1)]
@@ -137,20 +142,26 @@ def compute_pass(store, out, only):
         tx_recorded = json.load(fh).get("code")
     hashes = {"build_hash": compute.code_hash(), "panels_hash": panels.code_hash(),
               "tx_hash": panels.tx_code_hash(), "tx_hash_recorded": tx_recorded}
-    subs = sorted(((v, "<tx_hash>" if k.startswith("tx_hash") else f"<{k}>") for k, v in hashes.items() if v),
-                  key=lambda kv: -len(kv[0]))
     hashes.update({f"kind:{t}": kinds.version(t) for t in sorted(kinds.KINDS)})
+    build_h, tx_hs = hashes["build_hash"], {hashes["tx_hash"], tx_recorded} - {None}
     store_abs = os.path.abspath(store)
+    at_build = re.compile(rf"__{re.escape(build_h)}(?=$|/)")
 
-    def scrub(o):
+    def scrub(o, key=None, tx=False):
+        """By place, not by substring: a version token can be as short as v1."""
         if isinstance(o, dict):
-            return {k: scrub(v) for k, v in o.items()}
+            return {k: scrub(v, k, tx or k == "transmissions") for k, v in o.items()}
         if isinstance(o, list):
-            return [scrub(v) for v in o]
+            return [scrub(v, key, tx) for v in o]
         if isinstance(o, str):
             o = o.replace(store_abs, "<store>")
-            for h, lab in subs:
-                o = o.replace(h, lab)
+            if tx and key in ("code", "code_now") and o in tx_hs:
+                return "<tx_hash>"
+            if key == "code" and o == build_h:
+                return "<build_hash>"
+            if key == "panels_code" and o == hashes["panels_hash"]:
+                return "<panels_hash>"
+            return at_build.sub("__<build_hash>", o)
         return o
 
     res, times = {}, {}
@@ -166,6 +177,11 @@ def compute_pass(store, out, only):
                 ans.pop("cached", None)
                 if name == "index":
                     ans.pop("store", None)
+                    m = ans.get("versions")
+                    if isinstance(m, dict):
+                        hashes["marker"] = m
+                        ans["versions"] = dict(m, package="<package>", ledger="<ledger>",
+                                               kinds={k: "<version>" for k in m.get("kinds", {})})
         except Exception as exc:                                    # noqa: BLE001
             ans = {"raises": type(exc).__name__, "message": str(exc)}
         times[name] = round(time.time() - t0, 3)
