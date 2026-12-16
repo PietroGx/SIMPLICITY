@@ -5,6 +5,26 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.12 — 2026-12-16 — pietro gerletti
+
+### The pack job skips its warm pass after the warm array
+
+Run #20261211-1730 (N=10000): after all 32 fig2_warm tasks had completed
+with 0 failed writes, the pack job (pack_cache.sh) repeated the warm over
+all 8108 jobs. One worker was killed at 32G, and the 5250 daily jobs then
+went at about 50 per 6 min on 4 processes: about 10 h against the 8 h limit
+(421 GB read in the first 26 min; each daily job loads its build before it
+reaches the saved record). The job was cancelled and resubmitted by hand with
+--no-warm: packed in 26 min, stage 2 PASS, export PASS.
+run_precompute.sh now passes --no-warm to the pack job whenever it submitted
+the warm array (--warm-shards > 0); the archive's manifest then says
+panels=no although the array warmed them. A lost warm shard still fails the
+stage 2 check. Not fixed: why a daily job that only re-reads costs that much.
+Checked: bash -n, tests/test_run_export.py. Not run on the cluster through
+run_precompute.sh.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.11 — 2026-12-15 — pietro gerletti
 
 ### Calibration data deletion: three gates, and the N=10000 file's memory

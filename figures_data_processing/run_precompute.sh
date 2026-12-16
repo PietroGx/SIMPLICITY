@@ -502,7 +502,9 @@ echo "  fig1_model $F1J   (Figure 1's model frames, alongside the grid)"
 DEP="$DEP:$F1J"; JOBS+=("$F1J")
 PACKJ=""
 if [ "$PACK" -eq 1 ]; then
-    PACKJ=$(sub pack --dependency="$DEP" figures_data_processing/pack_cache.sh)
+    # after the warm array the pack job's own warm pass only re-reads; at N=10000
+    # that re-read was ~10 h (CHANGELOG 2.7.12). The stage 2 check fails on a lost shard.
+    PACKJ=$(sub pack --dependency="$DEP" figures_data_processing/pack_cache.sh ${WARMJ:+--no-warm})
     echo "  pack       $PACKJ  (afterany: runs even if tasks fail, and says which)"
 fi
 echo
