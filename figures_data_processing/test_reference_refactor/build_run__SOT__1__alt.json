@@ -1,0 +1,43 @@
+{
+ "kind": "build_run",
+ "params": {
+  "hi": 0.9,
+  "k": 5,
+  "lo": 0.1,
+  "mt": 0.0,
+  "prom": 0.2,
+  "win": 7.0,
+  "window": "post"
+ },
+ "run": {
+  "clades": [
+   {
+    "burden": 0.0,
+    "burden_all": 91.1167,
+    "c": 0,
+    "founding": true,
+    "lab_root": 0,
+    "lab_vote": 3,
+    "max_div": 2,
+    "name": "Clade_0",
+    "ndef": 0,
+    "nlin": 7,
+    "nlong": 0,
+    "ntx": 72,
+    "ntx_post": 0,
+    "tem": 0.0,
+    "trunc": false
+   }
+  ],
+  "end": 91.12,
+  "episodes": [],
+  "max_div": 2,
+  "n_infected": 102,
+  "n_long_hosts": 0,
+  "n_tx_run": 72,
+  "phi": null,
+  "seed": "seed_0001"
+ },
+ "scenario": "SOT",
+ "seed_index": 1
+}

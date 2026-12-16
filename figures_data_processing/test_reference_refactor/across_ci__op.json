@@ -1,0 +1,1308 @@
+{
+ "kind": "across_ci",
+ "params": {
+  "hi": 0.9,
+  "k": 7,
+  "lo": 0.1,
+  "mt": 0.01,
+  "prom": 0.1,
+  "win": 15.0,
+  "window": "post"
+ },
+ "scenarios": {
+  "HIV_high": {
+   "clades": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 155.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 10.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 6.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 5.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 4.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 4.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 2.5,
+     "n": 2
+    }
+   ],
+   "max_div": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 6.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 11.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 11.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 11.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 11.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 12.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 12.5,
+     "n": 2
+    }
+   ],
+   "median_size": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 1.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 9.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 52.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 65.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 67.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 68.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 511.25,
+     "n": 2
+    }
+   ],
+   "never_tx_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.8927835868187579,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ],
+   "singleton_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.5967601394169835,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.1,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.125,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.125,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ]
+  },
+  "HIV_low": {
+   "clades": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 22.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 4.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 3.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 3.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 3.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 2.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 2.0,
+     "n": 2
+    }
+   ],
+   "max_div": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 6.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 8.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 9.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 9.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 9.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 9.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 9.5,
+     "n": 2
+    }
+   ],
+   "median_size": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 1.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 7.25,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 10.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 10.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 10.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 112.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 112.0,
+     "n": 2
+    }
+   ],
+   "never_tx_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.6634920634920636,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ],
+   "singleton_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.6047619047619047,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.125,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.16666666666666666,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.16666666666666666,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.16666666666666666,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ]
+  },
+  "SOT": {
+   "clades": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 11.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 2.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 2.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 2.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 2.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 2.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 1.5,
+     "n": 2
+    }
+   ],
+   "max_div": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 4.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 5.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 5.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 5.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 5.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 5.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 6.0,
+     "n": 2
+    }
+   ],
+   "median_size": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 4.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 19.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 29.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 29.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 29.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 29.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 63.5,
+     "n": 2
+    }
+   ],
+   "never_tx_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.36363636363636365,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ],
+   "singleton_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.36363636363636365,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.125,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ]
+  },
+  "control": {
+   "clades": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 6.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 3.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 3.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 3.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 2.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 2.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 1.0,
+     "n": 2
+    }
+   ],
+   "max_div": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 6.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 7.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 7.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 7.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 7.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 7.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 8.0,
+     "n": 2
+    }
+   ],
+   "median_size": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 2.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 67.25,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 67.25,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 67.25,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 67.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 67.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 108.0,
+     "n": 2
+    }
+   ],
+   "never_tx_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ],
+   "singleton_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.5555555555555556,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.08333333333333333,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.08333333333333333,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.08333333333333333,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ]
+  },
+  "edge_case": {
+   "clades": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 5.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 2.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 1.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 1.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 1.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 1.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 1.0,
+     "n": 2
+    }
+   ],
+   "max_div": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 6.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 7.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 7.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 7.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 7.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 7.5,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 7.5,
+     "n": 2
+    }
+   ],
+   "median_size": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 34.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 68.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 88.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 88.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 88.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 88.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 88.0,
+     "n": 2
+    }
+   ],
+   "never_tx_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.5625,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ],
+   "singleton_frac": [
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.0,
+     "mean": 0.625,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.001,
+     "mean": 0.16666666666666666,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.005,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.01,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.02,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.05,
+     "mean": 0.0,
+     "n": 2
+    },
+    {
+     "hi": null,
+     "lo": null,
+     "m": 0.1,
+     "mean": 0.0,
+     "n": 2
+    }
+   ]
+  }
+ },
+ "values": [
+  0.0,
+  0.001,
+  0.005,
+  0.01,
+  0.02,
+  0.05,
+  0.1
+ ]
+}

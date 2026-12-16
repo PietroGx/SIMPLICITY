@@ -1,0 +1,81 @@
+{
+ "counts": {
+  "HIV_high": 2,
+  "HIV_low": 2,
+  "SOT": 2,
+  "control": 2,
+  "edge_case": 2
+ },
+ "n_times": 120,
+ "scenarios": {
+  "HIV_high": [
+   {
+    "end": 365.0,
+    "phi": 117.56,
+    "seed": "seed_0000"
+   },
+   {
+    "end": 365.0,
+    "phi": 198.85,
+    "seed": "seed_0001"
+   }
+  ],
+  "HIV_low": [
+   {
+    "end": 203.65,
+    "phi": 95.55,
+    "seed": "seed_0000"
+   },
+   {
+    "end": 365.0,
+    "phi": 150.4,
+    "seed": "seed_0001"
+   }
+  ],
+  "SOT": [
+   {
+    "end": 365.0,
+    "phi": 95.81,
+    "seed": "seed_0000"
+   },
+   {
+    "end": 91.12,
+    "phi": null,
+    "seed": "seed_0001"
+   }
+  ],
+  "control": [
+   {
+    "end": 213.59,
+    "phi": 85.71,
+    "seed": "seed_0000"
+   },
+   {
+    "end": 365.0,
+    "phi": 183.27,
+    "seed": "seed_0001"
+   }
+  ],
+  "edge_case": [
+   {
+    "end": 211.73,
+    "phi": 83.25,
+    "seed": "seed_0000"
+   },
+   {
+    "end": 365.0,
+    "phi": 223.91,
+    "seed": "seed_0001"
+   }
+  ]
+ },
+ "thresholds": [
+  0,
+  3,
+  5,
+  7,
+  10,
+  15,
+  20
+ ]
+}

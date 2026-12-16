@@ -1,0 +1,32 @@
+{
+ "k": 7,
+ "kind": "clade_counts",
+ "mt": 0.01,
+ "runs": [
+  {
+   "n_base": 3,
+   "n_clades": 1,
+   "n_lineages": 131,
+   "n_never_sampled": 0,
+   "n_unseen_dropped": 0,
+   "n_unseen_lineages": 0,
+   "seed": "seed_0000",
+   "seed_index": 0,
+   "singleton_pct": 0.0,
+   "singletons": 0
+  },
+  {
+   "n_base": 9,
+   "n_clades": 6,
+   "n_lineages": 85,
+   "n_never_sampled": 0,
+   "n_unseen_dropped": 0,
+   "n_unseen_lineages": 0,
+   "seed": "seed_0001",
+   "seed_index": 1,
+   "singleton_pct": 16.666666666666668,
+   "singletons": 1
+  }
+ ],
+ "scenario": "control"
+}

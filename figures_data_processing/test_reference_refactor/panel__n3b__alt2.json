@@ -1,0 +1,180 @@
+{
+ "kind": "panel3_breakouts",
+ "params": {
+  "hi": 0.9,
+  "k": 10,
+  "lo": 0.1,
+  "mt": 0.1,
+  "prom": 0.1,
+  "win": 21.0,
+  "window": "post"
+ },
+ "scenarios": {
+  "HIV_high": {
+   "duration": 109.0,
+   "onset": null,
+   "prevalence": 0.12,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.11887064601677005,
+    "n": 2
+   },
+   "runs": [
+    {
+     "clades": [
+      [
+       10,
+       10,
+       233.35,
+       [
+        [
+         306.03,
+         0.23271,
+         0.00055,
+         0.0
+        ]
+       ],
+       "Clade_0.0"
+      ]
+     ],
+     "end": 365.0,
+     "phi": 117.56,
+     "seed": "seed_0000"
+    },
+    {
+     "clades": [
+      [
+       9,
+       10,
+       220.55,
+       [
+        [
+         199.06,
+         0.0336,
+         0.0336,
+         15.95
+        ],
+        [
+         248.25,
+         0.58083,
+         0.55069,
+         35.38
+        ]
+       ],
+       "Clade_0.0"
+      ]
+     ],
+     "end": 365.0,
+     "phi": 198.85,
+     "seed": "seed_0001"
+    }
+   ]
+  },
+  "HIV_low": {
+   "duration": 109.0,
+   "onset": null,
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.010264771799621803,
+    "n": 2
+   },
+   "runs": [
+    {
+     "clades": [],
+     "end": 203.65,
+     "phi": 95.55,
+     "seed": "seed_0000"
+    },
+    {
+     "clades": [],
+     "end": 365.0,
+     "phi": 150.4,
+     "seed": "seed_0001"
+    }
+   ]
+  },
+  "SOT": {
+   "duration": 63.0,
+   "onset": null,
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.004740313272877164,
+    "n": 2
+   },
+   "runs": [
+    {
+     "clades": [],
+     "end": 365.0,
+     "phi": 95.81,
+     "seed": "seed_0000"
+    },
+    {
+     "clades": [],
+     "end": 91.12,
+     "phi": null,
+     "seed": "seed_0001"
+    }
+   ]
+  },
+  "control": {
+   "duration": null,
+   "onset": null,
+   "prevalence": 0.0,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0,
+    "n": 2
+   },
+   "runs": [
+    {
+     "clades": [],
+     "end": 213.59,
+     "phi": 85.71,
+     "seed": "seed_0000"
+    },
+    {
+     "clades": [],
+     "end": 365.0,
+     "phi": 183.27,
+     "seed": "seed_0001"
+    }
+   ]
+  },
+  "edge_case": {
+   "duration": 365.0,
+   "onset": null,
+   "prevalence": 0.001,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0002826455624646693,
+    "n": 2
+   },
+   "runs": [
+    {
+     "clades": [],
+     "end": 211.73,
+     "phi": 83.25,
+     "seed": "seed_0000"
+    },
+    {
+     "clades": [],
+     "end": 365.0,
+     "phi": 223.91,
+     "seed": "seed_0001"
+    }
+   ]
+  }
+ }
+}

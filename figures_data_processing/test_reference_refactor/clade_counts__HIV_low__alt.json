@@ -1,0 +1,32 @@
+{
+ "k": 10,
+ "kind": "clade_counts",
+ "mt": 0.1,
+ "runs": [
+  {
+   "n_base": 1,
+   "n_clades": 1,
+   "n_lineages": 198,
+   "n_never_sampled": 0,
+   "n_unseen_dropped": 0,
+   "n_unseen_lineages": 0,
+   "seed": "seed_0000",
+   "seed_index": 0,
+   "singleton_pct": 0.0,
+   "singletons": 0
+  },
+  {
+   "n_base": 5,
+   "n_clades": 1,
+   "n_lineages": 190,
+   "n_never_sampled": 0,
+   "n_unseen_dropped": 0,
+   "n_unseen_lineages": 0,
+   "seed": "seed_0001",
+   "seed_index": 1,
+   "singleton_pct": 0.0,
+   "singletons": 0
+  }
+ ],
+ "scenario": "HIV_low"
+}

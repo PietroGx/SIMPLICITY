@@ -1,0 +1,126 @@
+{
+ "burnin": true,
+ "cols": [
+  "x_long_share",
+  "y_burden_share",
+  "run",
+  "nlong",
+  "ndef"
+ ],
+ "kind": "panel1_clades",
+ "params": {
+  "hi": 0.9,
+  "k": 10,
+  "lo": 0.1,
+  "mt": 0.1,
+  "prom": 0.1,
+  "win": 21.0,
+  "window": "post"
+ },
+ "scenarios": {
+  "HIV_high": {
+   "duration": 109.0,
+   "onset": null,
+   "points": [
+    [
+     1.0,
+     0.083261,
+     0,
+     10,
+     10
+    ],
+    [
+     0.9,
+     0.225129,
+     1,
+     9,
+     10
+    ]
+   ],
+   "prevalence": 0.12,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.11887064601677005,
+    "n": 2
+   },
+   "runs": 2,
+   "wt": [
+    0.9167392456562943,
+    0.7748713974409657
+   ]
+  },
+  "HIV_low": {
+   "duration": 109.0,
+   "onset": null,
+   "points": [],
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.010264771799621803,
+    "n": 2
+   },
+   "runs": 2,
+   "wt": [
+    1.0,
+    1.0
+   ]
+  },
+  "SOT": {
+   "duration": 63.0,
+   "onset": null,
+   "points": [],
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.004740313272877164,
+    "n": 2
+   },
+   "runs": 1,
+   "wt": [
+    1.0
+   ]
+  },
+  "control": {
+   "duration": null,
+   "onset": null,
+   "points": [],
+   "prevalence": 0.0,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0,
+    "n": 2
+   },
+   "runs": 2,
+   "wt": [
+    1.0,
+    1.0
+   ]
+  },
+  "edge_case": {
+   "duration": 365.0,
+   "onset": null,
+   "points": [],
+   "prevalence": 0.001,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0002826455624646693,
+    "n": 2
+   },
+   "runs": 2,
+   "wt": [
+    1.0,
+    1.0
+   ]
+  }
+ }
+}

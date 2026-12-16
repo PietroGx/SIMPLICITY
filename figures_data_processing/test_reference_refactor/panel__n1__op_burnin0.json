@@ -1,0 +1,1164 @@
+{
+ "burnin": false,
+ "classes": [
+  "0",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "other",
+  "wt"
+ ],
+ "kind": "panel1",
+ "mt": 0.01,
+ "note": "fractions are of the simulation's clades as defined; the founding clade is the `wt` class, so the classes sum to 1",
+ "params": {
+  "hi": 0.9,
+  "k": 7,
+  "lo": 0.1,
+  "mt": 0.01,
+  "prom": 0.1,
+  "win": 15.0,
+  "window": "post"
+ },
+ "scenarios": {
+  "HIV_high": {
+   "classes": {
+    "0": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "1": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "2": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "3": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "4": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "5": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "6": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.1252355041526808,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.5416666666666666,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 17.370908333333333,
+      "n": 2
+     }
+    },
+    "7": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.06787602739726027,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.25,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 16.516499999999997,
+      "n": 1
+     }
+    },
+    "other": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "wt": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.8068884684500588,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.20833333333333331,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 294.51424999999995,
+      "n": 2
+     }
+    }
+   },
+   "duration": 109.0,
+   "onset": null,
+   "prevalence": 0.12,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.11887064601677005,
+    "n": 2
+   },
+   "runs": 2,
+   "total_burden": {
+    "hi": null,
+    "lo": null,
+    "mean": 364.99995,
+    "n": 2
+   },
+   "total_clades": {
+    "hi": null,
+    "lo": null,
+    "mean": 5.0,
+    "n": 2
+   }
+  },
+  "HIV_low": {
+   "classes": {
+    "0": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "1": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.005333238095472672,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.3333333333333333,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 1.0826500000000001,
+      "n": 1
+     }
+    },
+    "2": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "3": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "4": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.15185780821917808,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.375,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 36.95206666666667,
+      "n": 1
+     }
+    },
+    "5": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "6": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "7": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "other": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "wt": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.8428089536853491,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.29166666666666663,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 227.4895,
+      "n": 2
+     }
+    }
+   },
+   "duration": 109.0,
+   "onset": null,
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.010264771799621803,
+    "n": 2
+   },
+   "runs": 2,
+   "total_burden": {
+    "hi": null,
+    "lo": null,
+    "mean": 284.00025,
+    "n": 2
+   },
+   "total_clades": {
+    "hi": null,
+    "lo": null,
+    "mean": 3.5,
+    "n": 2
+   }
+  },
+  "SOT": {
+   "classes": {
+    "0": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "1": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "2": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.1003706574326966,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.3333333333333333,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 36.6353,
+      "n": 1
+     }
+    },
+    "3": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "4": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "5": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "6": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "7": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "other": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "wt": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.8996293425673034,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.6666666666666666,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 191.42309999999998,
+      "n": 2
+     }
+    }
+   },
+   "duration": 63.0,
+   "onset": null,
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.004740313272877164,
+    "n": 2
+   },
+   "runs": 2,
+   "total_burden": {
+    "hi": null,
+    "lo": null,
+    "mean": 228.05839999999998,
+    "n": 2
+   },
+   "total_clades": {
+    "hi": null,
+    "lo": null,
+    "mean": 2.0,
+    "n": 2
+   }
+  },
+  "control": {
+   "classes": {
+    "0": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.04923397260273972,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.4166666666666667,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 7.188159999999999,
+      "n": 1
+     }
+    },
+    "1": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "2": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "3": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "4": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "5": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "6": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "7": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "other": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "wt": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.9507660273972602,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.5833333333333334,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 271.09335,
+      "n": 2
+     }
+    }
+   },
+   "duration": null,
+   "onset": null,
+   "prevalence": 0.0,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0,
+    "n": 2
+   },
+   "runs": 2,
+   "total_burden": {
+    "hi": null,
+    "lo": null,
+    "mean": 289.06375,
+    "n": 2
+   },
+   "total_clades": {
+    "hi": null,
+    "lo": null,
+    "mean": 3.5,
+    "n": 2
+   }
+  },
+  "edge_case": {
+   "classes": {
+    "0": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "1": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "2": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "3": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "4": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "5": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "6": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "7": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "other": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 0.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": null,
+      "n": 0
+     }
+    },
+    "wt": {
+     "frac_burden": {
+      "hi": null,
+      "lo": null,
+      "mean": 1.0,
+      "n": 2
+     },
+     "frac_clades": {
+      "hi": null,
+      "lo": null,
+      "mean": 1.0,
+      "n": 2
+     },
+     "per_clade": {
+      "hi": null,
+      "lo": null,
+      "mean": 288.01215,
+      "n": 2
+     }
+    }
+   },
+   "duration": 365.0,
+   "onset": null,
+   "prevalence": 0.001,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0002826455624646693,
+    "n": 2
+   },
+   "runs": 2,
+   "total_burden": {
+    "hi": null,
+    "lo": null,
+    "mean": 288.01215,
+    "n": 2
+   },
+   "total_clades": {
+    "hi": null,
+    "lo": null,
+    "mean": 1.0,
+    "n": 2
+   }
+  }
+ }
+}

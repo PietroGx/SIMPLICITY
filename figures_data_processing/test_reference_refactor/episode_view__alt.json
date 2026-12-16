@@ -1,0 +1,89 @@
+{
+ "bands": false,
+ "counts": {
+  "HIV_high": 2,
+  "HIV_low": 2,
+  "SOT": 2,
+  "control": 2,
+  "edge_case": 2
+ },
+ "failed": [],
+ "kind": "episodes",
+ "mt": 0.0,
+ "params": {
+  "hi": 0.9,
+  "k": 5,
+  "lo": 0.1,
+  "mt": 0.0,
+  "prom": 0.2,
+  "win": 7.0,
+  "window": "post"
+ },
+ "scenarios": {
+  "HIV_high": {
+   "emergence_rise_days": {
+    "mean": 6.8726054590570715,
+    "n": 2
+   },
+   "episodes_per_clade": {
+    "mean": 1.0309523809523808,
+    "n": 2
+   },
+   "n_episodes": 506,
+   "n_rise_clades": 434,
+   "runs": 2
+  },
+  "HIV_low": {
+   "emergence_rise_days": {
+    "mean": 6.004692982456141,
+    "n": 2
+   },
+   "episodes_per_clade": {
+    "mean": 0.9772727272727273,
+    "n": 2
+   },
+   "n_episodes": 66,
+   "n_rise_clades": 56,
+   "runs": 2
+  },
+  "SOT": {
+   "emergence_rise_days": {
+    "mean": 6.870000000000001,
+    "n": 1
+   },
+   "episodes_per_clade": {
+    "mean": 0.5151515151515151,
+    "n": 2
+   },
+   "n_episodes": 34,
+   "n_rise_clades": 30,
+   "runs": 2
+  },
+  "control": {
+   "emergence_rise_days": {
+    "mean": 6.103847549909256,
+    "n": 2
+   },
+   "episodes_per_clade": {
+    "mean": 0.8952380952380952,
+    "n": 2
+   },
+   "n_episodes": 50,
+   "n_rise_clades": 48,
+   "runs": 2
+  },
+  "edge_case": {
+   "emergence_rise_days": {
+    "mean": 8.435289575289575,
+    "n": 2
+   },
+   "episodes_per_clade": {
+    "mean": 0.7815964523281597,
+    "n": 2
+   },
+   "n_episodes": 45,
+   "n_rise_clades": 44,
+   "runs": 2
+  }
+ }
+}

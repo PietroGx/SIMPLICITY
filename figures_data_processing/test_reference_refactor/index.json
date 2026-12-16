@@ -1,0 +1,8531 @@
+{
+ "builds": [
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.001_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.001_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.001_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.001_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.001_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.001_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.001_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.001_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.005_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.005_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.005_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.005_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.005_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.005_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.005_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.005_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.01_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.01_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.01_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.01_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.01_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.01_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.01_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.01_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.02_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.02_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.02_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.02_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.02_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.02_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.02_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.02_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.05_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.05_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.05_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.05_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.05_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.05_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.05_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.05_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.1_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.1_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.1_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.1_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.1_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.1_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.1_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0.1_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k10_m0_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 10,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.001_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.001_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.001_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.001_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.001_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.001_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.001_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.001_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.005_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.005_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.005_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.005_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.005_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.005_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.005_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.005_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.01_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.01_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.01_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.01_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.01_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.01_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.01_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.01_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.02_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.02_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.02_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.02_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.02_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.02_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.02_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.02_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.05_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.05_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.05_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.05_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.05_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.05_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.05_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.05_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.1_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.1_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.1_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.1_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.1_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.1_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.1_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0.1_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k5_m0_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 5,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.001_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.001_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.001_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.001_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.001_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.001_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.001_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.001_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.001,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.005_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.005_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.005_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.005_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.005_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.005_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.005_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.005_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.005,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.01_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.01_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.01_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.01_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.01_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.01_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.01_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.01_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.01,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.02_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.02_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.02_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.02_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.02_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.02_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.02_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.02_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.02,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.05_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.05_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.05_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.05_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.05_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.05_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.05_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.05_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.05,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.1_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.1_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.1_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.1_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.1_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.1_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.1_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0.1_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.1,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0_w15_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0_w15_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 15.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0_w1_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0_w1_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 1.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0_w21_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0_w21_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 21.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0_w7_p0.1_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.1,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  },
+  {
+   "code": "<build_hash>",
+   "counts": {
+    "HIV_high": 2,
+    "HIV_low": 2,
+    "SOT": 2,
+    "control": 2,
+    "edge_case": 2
+   },
+   "failed": [],
+   "key": "k7_m0_w7_p0.2_lo0.1_hi0.9_post__<build_hash>",
+   "meta": {
+    "HIV_high": {
+     "duration": 109.0,
+     "ratio": 0.12
+    },
+    "HIV_low": {
+     "duration": 109.0,
+     "ratio": 0.01
+    },
+    "SOT": {
+     "duration": 63.0,
+     "ratio": 0.01
+    },
+    "control": {
+     "duration": null,
+     "ratio": 0.0
+    },
+    "edge_case": {
+     "duration": 365.0,
+     "ratio": 0.001
+    }
+   },
+   "params": {
+    "hi": 0.9,
+    "k": 7,
+    "lo": 0.1,
+    "mt": 0.0,
+    "prom": 0.2,
+    "win": 7.0,
+    "window": "post"
+   },
+   "scenarios": [
+    "control",
+    "SOT",
+    "HIV_low",
+    "HIV_high",
+    "edge_case"
+   ]
+  }
+ ],
+ "code": "<build_hash>",
+ "defaults": {
+  "hi": 0.9,
+  "k": 7,
+  "lo": 0.1,
+  "mt": 0.01,
+  "prom": 0.1,
+  "win": 15.0,
+  "window": "post"
+ },
+ "panels_code": "<panels_hash>",
+ "prevalence": {
+  "HIV_high": {
+   "design": 0.12,
+   "onset": null,
+   "scope": "whole",
+   "total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.11887064601677005,
+    "n": 2
+   }
+  },
+  "HIV_low": {
+   "design": 0.01,
+   "onset": null,
+   "scope": "whole",
+   "total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.010264771799621803,
+    "n": 2
+   }
+  },
+  "SOT": {
+   "design": 0.01,
+   "onset": null,
+   "scope": "whole",
+   "total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.004740313272877164,
+    "n": 2
+   }
+  },
+  "control": {
+   "design": 0.0,
+   "onset": null,
+   "scope": "whole",
+   "total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0,
+    "n": 2
+   }
+  },
+  "edge_case": {
+   "design": 0.001,
+   "onset": null,
+   "scope": "whole",
+   "total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0002826455624646693,
+    "n": 2
+   }
+  }
+ },
+ "scen_order": [
+  "control",
+  "SOT",
+  "HIV_low",
+  "HIV_high",
+  "edge_case"
+ ],
+ "transmissions": {
+  "cells": [
+   "ll",
+   "ls",
+   "sl",
+   "ss"
+  ],
+  "code": "<tx_hash>",
+  "code_now": "<tx_hash>",
+  "counts": {
+   "HIV_high": 2,
+   "HIV_low": 2,
+   "SOT": 2,
+   "control": 2,
+   "edge_case": 2
+  },
+  "failed": [],
+  "meta": {
+   "HIV_high": {
+    "duration": 109.0,
+    "onset": null,
+    "ratio": 0.12
+   },
+   "HIV_low": {
+    "duration": 109.0,
+    "onset": null,
+    "ratio": 0.01
+   },
+   "SOT": {
+    "duration": 63.0,
+    "onset": null,
+    "ratio": 0.01
+   },
+   "control": {
+    "duration": null,
+    "onset": null,
+    "ratio": 0.0
+   },
+   "edge_case": {
+    "duration": 365.0,
+    "onset": null,
+    "ratio": 0.001
+   }
+  },
+  "scenarios": [
+   "control",
+   "SOT",
+   "HIV_low",
+   "HIV_high",
+   "edge_case"
+  ]
+ }
+}

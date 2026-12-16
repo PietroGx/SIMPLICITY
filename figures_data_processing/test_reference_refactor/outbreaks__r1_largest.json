@@ -1,0 +1,1843 @@
+{
+ "kind": "outbreaks",
+ "notes": {
+  "by_group": "per group, the mean over kept runs of each run's outbreaks (cryptic outbreaks) in clades of that group, zeros included; the groups' means sum to the scenario's",
+  "dropped": "clades whose outbreak starts on or before gate_day under the start gate: in no count",
+  "episode_list": "per clade record, its episodes in time order as parallel arrays: start (a_day, not clamped to tem), peak_day (b_day, null if none), top (peak frequency), reaches_f (top >= F, the outbreak rule's comparison); picked is the outbreak's index in them, null without an outbreak. dropped entries carry it too, picked null",
+  "holm": "Figure 5's stars use p_holm_all: Holm over ALL scenario pairs (the owner's decision); p_holm_control is the control-only family (the page's pC)",
+  "medians": "per run, the median over its outbreaks of each field's non-null values; null when none",
+  "pooled_medians": "summary.pooled_medians: per field of medians, {median, n} over every outbreak of every kept run of the scenario pooled (not a median of run medians), the same non-null values as medians; median null when n is 0; in outbreaks() only, not the grid",
+  "seed_index": "the run's position in explore_panel's runs (explore._seed_names order), skipped runs included",
+  "verdict": "per pair: null without p_holm_all, ns when p_holm_all >= alpha, else hi/lo/eq by mean(a) vs mean(b)",
+  "would_be": "a clade without an outbreak: the episode the same pick takes among all its episodes with F ignored, [a_day, top, amp, days, pre, b_day]; top against F shows how close it came"
+ },
+ "rules": {
+  "F": 0.1,
+  "H": 30,
+  "alpha": 0.05,
+  "anchor": "transmission",
+  "burnin": true,
+  "cens": true,
+  "dip": "any",
+  "frac": 0.1,
+  "gate": "trunc",
+  "gate_name": "trunc",
+  "group_rule": "ndef <= 0 founding; nlong <= 0 standard; nlong >= ndef only_long; 2*nlong > ndef mostly_long; else mostly_std",
+  "hi": 0.9,
+  "holm": "Figure 5's stars use p_holm_all: Holm over ALL scenario pairs (the owner's decision); p_holm_control is the control-only family (the page's pC)",
+  "k": 7,
+  "kernel": "gauss",
+  "lo": 0.1,
+  "mf": 0.0,
+  "mt": 0.01,
+  "nmin": 5.0,
+  "pick": "largest",
+  "prom": 0.1,
+  "prom_abs": 0.0,
+  "promref": "clade",
+  "scenario": null,
+  "seed": null,
+  "seeds": 50,
+  "sep": 0.0,
+  "space": "log",
+  "stars": "p_holm_all",
+  "start": "frac",
+  "trough": 0.0001,
+  "width": 0.0,
+  "win": 15.0
+ },
+ "scenarios": {
+  "HIV_high": {
+   "n_runs": 2,
+   "runs": [
+    {
+     "clades": [
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        253.03,
+        0.23247,
+        0.2093,
+        35.03,
+        0.0207799,
+        307.01
+       ],
+       "episode_list": {
+        "peak_day": [
+         307.01
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         253.03
+        ],
+        "top": [
+         0.23247
+        ]
+       },
+       "group": "only_long",
+       "h_end": 248.0,
+       "hidden": 6.72999999999999,
+       "hidden_between": 6.72999999999999,
+       "hidden_intra": 25.47,
+       "launch": 0.023169999999999996,
+       "name": "Clade_0.0",
+       "ndef": 7,
+       "nlong": 7,
+       "outbreak": true,
+       "peak": 0.23247,
+       "peak_day": 307.01,
+       "rise": 35.03,
+       "start": 253.03,
+       "t_censored": null,
+       "t_cross": 248.0,
+       "t_emerge": 215.8,
+       "t_tx1": 241.27,
+       "tem": 241.27,
+       "time_to_peak": 65.73999999999998,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": true,
+       "episode": [
+        251.05,
+        0.21207,
+        0.19161,
+        72.97,
+        0.0189174,
+        340.02
+       ],
+       "episode_list": {
+        "peak_day": [
+         340.02
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         251.05
+        ],
+        "top": [
+         0.21207
+        ]
+       },
+       "group": "only_long",
+       "h_end": 252.03,
+       "hidden": 39.52000000000001,
+       "hidden_between": 39.52000000000001,
+       "hidden_intra": 48.09,
+       "launch": 0.020460000000000006,
+       "name": "Clade_0.4",
+       "ndef": 7,
+       "nlong": 7,
+       "outbreak": true,
+       "peak": 0.21207,
+       "peak_day": 340.02,
+       "rise": 72.97,
+       "start": 251.05,
+       "t_censored": null,
+       "t_cross": 252.03,
+       "t_emerge": 164.42,
+       "t_tx1": 212.51,
+       "tem": 212.51,
+       "time_to_peak": 127.50999999999999,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        247.0,
+        0.20501,
+        0.13128,
+        76.02,
+        0.0943646,
+        349.03
+       ],
+       "episode_list": {
+        "peak_day": [
+         228.04,
+         349.03
+        ],
+        "picked": 1,
+        "reaches_f": [
+         false,
+         true
+        ],
+        "start": [
+         190.0,
+         247.0
+        ],
+        "top": [
+         0.09436,
+         0.20501
+        ]
+       },
+       "group": "mostly_long",
+       "h_end": 193.01,
+       "hidden": 11.409999999999997,
+       "hidden_between": 11.409999999999997,
+       "hidden_intra": 2.519999999999982,
+       "launch": 0.07372999999999999,
+       "name": "Clade_0.3",
+       "ndef": 7,
+       "nlong": 6,
+       "outbreak": true,
+       "peak": 0.20501,
+       "peak_day": 349.03,
+       "rise": 76.02,
+       "start": 247.0,
+       "t_censored": null,
+       "t_cross": 193.01,
+       "t_emerge": 179.08,
+       "t_tx1": 181.6,
+       "tem": 181.6,
+       "time_to_peak": 167.42999999999998,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        227.02,
+        0.1431,
+        0.1288,
+        127.0,
+        0.0125313,
+        365.0
+       ],
+       "episode_list": {
+        "peak_day": [
+         365.0
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         227.02
+        ],
+        "top": [
+         0.1431
+        ]
+       },
+       "group": "only_long",
+       "h_end": 229.0,
+       "hidden": 6.900000000000006,
+       "hidden_between": 6.900000000000006,
+       "hidden_intra": 13.079999999999984,
+       "launch": 0.014300000000000007,
+       "name": "Clade_0.2",
+       "ndef": 7,
+       "nlong": 7,
+       "outbreak": true,
+       "peak": 0.1431,
+       "peak_day": 365.0,
+       "rise": 127.0,
+       "start": 227.02,
+       "t_censored": null,
+       "t_cross": 229.0,
+       "t_emerge": 209.02,
+       "t_tx1": 222.1,
+       "tem": 222.1,
+       "time_to_peak": 142.9,
+       "would_be": null
+      },
+      {
+       "clamped": null,
+       "cryptic": null,
+       "episode": null,
+       "episode_list": {
+        "peak_day": [
+         268.01
+        ],
+        "picked": null,
+        "reaches_f": [
+         false
+        ],
+        "start": [
+         235.02
+        ],
+        "top": [
+         0.05545
+        ]
+       },
+       "group": "mostly_long",
+       "h_end": null,
+       "hidden": null,
+       "hidden_between": null,
+       "hidden_intra": null,
+       "launch": null,
+       "name": "Clade_0.1",
+       "ndef": 7,
+       "nlong": 6,
+       "outbreak": false,
+       "peak": null,
+       "peak_day": null,
+       "rise": null,
+       "start": null,
+       "t_censored": 136.33,
+       "t_cross": 246.05,
+       "t_emerge": 190.85,
+       "t_tx1": 228.67,
+       "tem": 228.67,
+       "time_to_peak": null,
+       "would_be": [
+        235.02,
+        0.05545,
+        0.05017,
+        20.01,
+        0.0047233,
+        268.01
+       ]
+      }
+     ],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": 9.155000000000001,
+      "hidden_between": 9.155000000000001,
+      "hidden_intra": 19.27499999999999,
+      "launch": 0.021815,
+      "rise": 74.495,
+      "time_to_peak": 135.20499999999998
+     },
+     "n_cryptic": 1,
+     "n_outbreaks": 4,
+     "seed": "seed_0000",
+     "seed_index": 0
+    },
+    {
+     "clades": [
+      {
+       "clamped": false,
+       "cryptic": true,
+       "episode": [
+        313.23,
+        0.70141,
+        0.63389,
+        28.06,
+        0.0637313,
+        361.83
+       ],
+       "episode_list": {
+        "peak_day": [
+         361.83
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         313.23
+        ],
+        "top": [
+         0.70141
+        ]
+       },
+       "group": "mostly_long",
+       "h_end": 324.03,
+       "hidden": 38.95999999999998,
+       "hidden_between": 38.95999999999998,
+       "hidden_intra": 28.099999999999966,
+       "launch": 0.06752000000000002,
+       "name": "Clade_0.0",
+       "ndef": 7,
+       "nlong": 6,
+       "outbreak": true,
+       "peak": 0.70141,
+       "peak_day": 361.83,
+       "rise": 28.06,
+       "start": 313.23,
+       "t_censored": null,
+       "t_cross": 324.03,
+       "t_emerge": 256.97,
+       "t_tx1": 285.07,
+       "tem": 285.07,
+       "time_to_peak": 76.75999999999999,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        261.09,
+        0.57314,
+        0.52032,
+        31.35,
+        0.0488237,
+        312.15
+       ],
+       "episode_list": {
+        "peak_day": [
+         312.15
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         261.09
+        ],
+        "top": [
+         0.57314
+        ]
+       },
+       "group": "mostly_long",
+       "h_end": 270.0,
+       "hidden": 11.370000000000005,
+       "hidden_between": 11.370000000000005,
+       "hidden_intra": 55.43000000000001,
+       "launch": 0.05281999999999998,
+       "name": "Clade_0.1",
+       "ndef": 7,
+       "nlong": 6,
+       "outbreak": true,
+       "peak": 0.57314,
+       "peak_day": 312.15,
+       "rise": 31.35,
+       "start": 261.09,
+       "t_censored": null,
+       "t_cross": 270.0,
+       "t_emerge": 203.2,
+       "t_tx1": 258.63,
+       "tem": 258.63,
+       "time_to_peak": 53.51999999999998,
+       "would_be": null
+      },
+      {
+       "clamped": true,
+       "cryptic": false,
+       "episode": [
+        261.09,
+        0.11147,
+        0.10063,
+        12.0,
+        null,
+        282.08
+       ],
+       "episode_list": {
+        "peak_day": [
+         282.08
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         261.09
+        ],
+        "top": [
+         0.11147
+        ]
+       },
+       "group": "mostly_long",
+       "h_end": 278.2,
+       "hidden": 12.430000000000007,
+       "hidden_between": 12.430000000000007,
+       "hidden_intra": 20.069999999999993,
+       "launch": 0.010840000000000002,
+       "name": "Clade_0.2",
+       "ndef": 7,
+       "nlong": 6,
+       "outbreak": true,
+       "peak": 0.11147,
+       "peak_day": 282.08,
+       "rise": 12.0,
+       "start": 265.77,
+       "t_censored": null,
+       "t_cross": 278.2,
+       "t_emerge": 245.7,
+       "t_tx1": 265.77,
+       "tem": 265.77,
+       "time_to_peak": 16.310000000000002,
+       "would_be": null
+      }
+     ],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": 12.430000000000007,
+      "hidden_between": 12.430000000000007,
+      "hidden_intra": 28.099999999999966,
+      "launch": 0.05281999999999998,
+      "rise": 28.06,
+      "time_to_peak": 53.51999999999998
+     },
+     "n_cryptic": 1,
+     "n_outbreaks": 3,
+     "seed": "seed_0001",
+     "seed_index": 1
+    }
+   ],
+   "skipped": 0,
+   "summary": {
+    "by_group": {
+     "founding": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "mostly_long": {
+      "cryptic": {
+       "mean": 0.5,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 2.0,
+       "n": 2
+      }
+     },
+     "mostly_std": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "only_long": {
+      "cryptic": {
+       "mean": 0.5,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 1.5,
+       "n": 2
+      }
+     },
+     "standard": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     }
+    },
+    "cryptic": {
+     "hi": null,
+     "lo": null,
+     "mean": 1.0,
+     "median": 1.0,
+     "n": 2,
+     "sd": 0.0
+    },
+    "cryptic_share": 0.2857142857142857,
+    "cryptic_total": 2,
+    "outbreaks": {
+     "hi": null,
+     "lo": null,
+     "mean": 3.5,
+     "median": 3.5,
+     "n": 2,
+     "sd": 0.7071067811865476
+    },
+    "outbreaks_total": 7,
+    "pooled_medians": {
+     "hidden": {
+      "median": 11.409999999999997,
+      "n": 7
+     },
+     "hidden_between": {
+      "median": 11.409999999999997,
+      "n": 7
+     },
+     "hidden_intra": {
+      "median": 25.47,
+      "n": 7
+     },
+     "launch": {
+      "median": 0.023169999999999996,
+      "n": 7
+     },
+     "rise": {
+      "median": 35.03,
+      "n": 7
+     },
+     "time_to_peak": {
+      "median": 76.75999999999999,
+      "n": 7
+     }
+    }
+   }
+  },
+  "HIV_low": {
+   "n_runs": 2,
+   "runs": [
+    {
+     "clades": [
+      {
+       "clamped": null,
+       "cryptic": null,
+       "episode": null,
+       "episode_list": {
+        "peak_day": [
+         203.0
+        ],
+        "picked": null,
+        "reaches_f": [
+         false
+        ],
+        "start": [
+         189.03
+        ],
+        "top": [
+         0.08318
+        ]
+       },
+       "group": "mostly_std",
+       "h_end": null,
+       "hidden": null,
+       "hidden_between": null,
+       "hidden_intra": null,
+       "launch": null,
+       "name": "Clade_0.1",
+       "ndef": 7,
+       "nlong": 1,
+       "outbreak": false,
+       "peak": null,
+       "peak_day": null,
+       "rise": null,
+       "start": null,
+       "t_censored": 20.819999999999993,
+       "t_cross": 187.03,
+       "t_emerge": 181.23,
+       "t_tx1": 182.83,
+       "tem": 182.83,
+       "time_to_peak": null,
+       "would_be": [
+        189.03,
+        0.08318,
+        0.0762,
+        9.99,
+        0.0045638,
+        203.0
+       ]
+      },
+      {
+       "clamped": null,
+       "cryptic": null,
+       "episode": null,
+       "episode_list": {
+        "peak_day": [
+         203.0
+        ],
+        "picked": null,
+        "reaches_f": [
+         false
+        ],
+        "start": [
+         182.03
+        ],
+        "top": [
+         0.09261
+        ]
+       },
+       "group": "mostly_std",
+       "h_end": null,
+       "hidden": null,
+       "hidden_between": null,
+       "hidden_intra": null,
+       "launch": null,
+       "name": "Clade_0.0",
+       "ndef": 7,
+       "nlong": 1,
+       "outbreak": false,
+       "peak": null,
+       "peak_day": null,
+       "rise": null,
+       "start": null,
+       "t_censored": 30.72,
+       "t_cross": 186.03,
+       "t_emerge": 172.45,
+       "t_tx1": 172.93,
+       "tem": 172.93,
+       "time_to_peak": null,
+       "would_be": [
+        182.03,
+        0.09261,
+        0.08356,
+        15.98,
+        0.0067502,
+        203.0
+       ]
+      }
+     ],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": null,
+      "hidden_between": null,
+      "hidden_intra": null,
+      "launch": null,
+      "rise": null,
+      "time_to_peak": null
+     },
+     "n_cryptic": 0,
+     "n_outbreaks": 0,
+     "seed": "seed_0000",
+     "seed_index": 0
+    },
+    {
+     "clades": [
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        241.06,
+        0.60921,
+        0.55271,
+        21.99,
+        0.0436404,
+        285.03
+       ],
+       "episode_list": {
+        "peak_day": [
+         285.03
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         241.06
+        ],
+        "top": [
+         0.60921
+        ]
+       },
+       "group": "mostly_long",
+       "h_end": 240.01,
+       "hidden": 10.799999999999983,
+       "hidden_between": 10.799999999999983,
+       "hidden_intra": 0.9200000000000159,
+       "launch": 0.056499999999999995,
+       "name": "Clade_0.0",
+       "ndef": 7,
+       "nlong": 4,
+       "outbreak": true,
+       "peak": 0.60921,
+       "peak_day": 285.03,
+       "rise": 21.99,
+       "start": 241.06,
+       "t_censored": null,
+       "t_cross": 240.01,
+       "t_emerge": 228.29,
+       "t_tx1": 229.21,
+       "tem": 229.21,
+       "time_to_peak": 55.819999999999965,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        246.01,
+        0.56658,
+        0.51123,
+        74.98,
+        0.0450076,
+        346.02
+       ],
+       "episode_list": {
+        "peak_day": [
+         346.02
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         246.01
+        ],
+        "top": [
+         0.56658
+        ]
+       },
+       "group": "mostly_long",
+       "h_end": 242.23,
+       "hidden": 6.539999999999992,
+       "hidden_between": 6.539999999999992,
+       "hidden_intra": 2.1999999999999886,
+       "launch": 0.05535000000000001,
+       "name": "Clade_0.2",
+       "ndef": 7,
+       "nlong": 4,
+       "outbreak": true,
+       "peak": 0.56658,
+       "peak_day": 346.02,
+       "rise": 74.98,
+       "start": 246.01,
+       "t_censored": null,
+       "t_cross": 242.23,
+       "t_emerge": 233.49,
+       "t_tx1": 235.69,
+       "tem": 235.69,
+       "time_to_peak": 110.32999999999998,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        290.1,
+        0.10051,
+        0.05028,
+        35.97,
+        0.0985499,
+        350.01
+       ],
+       "episode_list": {
+        "peak_day": [
+         265.05,
+         350.01
+        ],
+        "picked": 1,
+        "reaches_f": [
+         false,
+         true
+        ],
+        "start": [
+         238.02,
+         290.1
+        ],
+        "top": [
+         0.09855,
+         0.10051
+        ]
+       },
+       "group": "mostly_long",
+       "h_end": 248.04,
+       "hidden": 16.019999999999982,
+       "hidden_between": 16.019999999999982,
+       "hidden_intra": 1.0300000000000011,
+       "launch": 0.050230000000000004,
+       "name": "Clade_0.1",
+       "ndef": 7,
+       "nlong": 4,
+       "outbreak": true,
+       "peak": 0.10051,
+       "peak_day": 350.01,
+       "rise": 35.97,
+       "start": 290.1,
+       "t_censored": null,
+       "t_cross": 248.04,
+       "t_emerge": 230.99,
+       "t_tx1": 232.02,
+       "tem": 232.02,
+       "time_to_peak": 117.98999999999998,
+       "would_be": null
+      }
+     ],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": 10.799999999999983,
+      "hidden_between": 10.799999999999983,
+      "hidden_intra": 1.0300000000000011,
+      "launch": 0.05535000000000001,
+      "rise": 35.97,
+      "time_to_peak": 110.32999999999998
+     },
+     "n_cryptic": 0,
+     "n_outbreaks": 3,
+     "seed": "seed_0001",
+     "seed_index": 1
+    }
+   ],
+   "skipped": 0,
+   "summary": {
+    "by_group": {
+     "founding": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "mostly_long": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 1.5,
+       "n": 2
+      }
+     },
+     "mostly_std": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "only_long": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "standard": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     }
+    },
+    "cryptic": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "median": 0.0,
+     "n": 2,
+     "sd": 0.0
+    },
+    "cryptic_share": 0.0,
+    "cryptic_total": 0,
+    "outbreaks": {
+     "hi": null,
+     "lo": null,
+     "mean": 1.5,
+     "median": 1.5,
+     "n": 2,
+     "sd": 2.1213203435596424
+    },
+    "outbreaks_total": 3,
+    "pooled_medians": {
+     "hidden": {
+      "median": 10.799999999999983,
+      "n": 3
+     },
+     "hidden_between": {
+      "median": 10.799999999999983,
+      "n": 3
+     },
+     "hidden_intra": {
+      "median": 1.0300000000000011,
+      "n": 3
+     },
+     "launch": {
+      "median": 0.05535000000000001,
+      "n": 3
+     },
+     "rise": {
+      "median": 35.97,
+      "n": 3
+     },
+     "time_to_peak": {
+      "median": 110.32999999999998,
+      "n": 3
+     }
+    }
+   }
+  },
+  "SOT": {
+   "n_runs": 1,
+   "runs": [
+    {
+     "clades": [
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        207.0,
+        0.56777,
+        0.51301,
+        36.0,
+        0.0514153,
+        263.02
+       ],
+       "episode_list": {
+        "peak_day": [
+         263.02
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         207.0
+        ],
+        "top": [
+         0.56777
+        ]
+       },
+       "group": "mostly_std",
+       "h_end": 193.04,
+       "hidden": 15.659999999999997,
+       "hidden_between": 15.659999999999997,
+       "hidden_intra": 3.530000000000001,
+       "launch": 0.05476000000000003,
+       "name": "Clade_0.0",
+       "ndef": 7,
+       "nlong": 2,
+       "outbreak": true,
+       "peak": 0.56777,
+       "peak_day": 263.02,
+       "rise": 36.0,
+       "start": 207.0,
+       "t_censored": null,
+       "t_cross": 193.04,
+       "t_emerge": 173.85,
+       "t_tx1": 177.38,
+       "tem": 177.38,
+       "time_to_peak": 85.63999999999999,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        262.01,
+        0.50896,
+        0.46061,
+        85.01,
+        0.0456387,
+        365.0
+       ],
+       "episode_list": {
+        "peak_day": [
+         365.0
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         262.01
+        ],
+        "top": [
+         0.50896
+        ]
+       },
+       "group": "mostly_std",
+       "h_end": 243.01,
+       "hidden": 4.549999999999983,
+       "hidden_between": 4.549999999999983,
+       "hidden_intra": 5.740000000000009,
+       "launch": 0.04834999999999995,
+       "name": "Clade_0.1",
+       "ndef": 7,
+       "nlong": 2,
+       "outbreak": true,
+       "peak": 0.50896,
+       "peak_day": 365.0,
+       "rise": 85.01,
+       "start": 262.01,
+       "t_censored": null,
+       "t_cross": 243.01,
+       "t_emerge": 232.72,
+       "t_tx1": 238.46,
+       "tem": 238.46,
+       "time_to_peak": 126.53999999999999,
+       "would_be": null
+      }
+     ],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": 10.10499999999999,
+      "hidden_between": 10.10499999999999,
+      "hidden_intra": 4.635000000000005,
+      "launch": 0.05155499999999999,
+      "rise": 60.505,
+      "time_to_peak": 106.08999999999999
+     },
+     "n_cryptic": 0,
+     "n_outbreaks": 2,
+     "seed": "seed_0000",
+     "seed_index": 0
+    }
+   ],
+   "skipped": 1,
+   "summary": {
+    "by_group": {
+     "founding": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 1
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 1
+      }
+     },
+     "mostly_long": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 1
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 1
+      }
+     },
+     "mostly_std": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 1
+      },
+      "outbreaks": {
+       "mean": 2.0,
+       "n": 1
+      }
+     },
+     "only_long": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 1
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 1
+      }
+     },
+     "standard": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 1
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 1
+      }
+     }
+    },
+    "cryptic": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "median": 0,
+     "n": 1,
+     "sd": null
+    },
+    "cryptic_share": 0.0,
+    "cryptic_total": 0,
+    "outbreaks": {
+     "hi": null,
+     "lo": null,
+     "mean": 2.0,
+     "median": 2,
+     "n": 1,
+     "sd": null
+    },
+    "outbreaks_total": 2,
+    "pooled_medians": {
+     "hidden": {
+      "median": 10.10499999999999,
+      "n": 2
+     },
+     "hidden_between": {
+      "median": 10.10499999999999,
+      "n": 2
+     },
+     "hidden_intra": {
+      "median": 4.635000000000005,
+      "n": 2
+     },
+     "launch": {
+      "median": 0.05155499999999999,
+      "n": 2
+     },
+     "rise": {
+      "median": 60.505,
+      "n": 2
+     },
+     "time_to_peak": {
+      "median": 106.08999999999999,
+      "n": 2
+     }
+    }
+   }
+  },
+  "control": {
+   "n_runs": 2,
+   "runs": [
+    {
+     "clades": [],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": null,
+      "hidden_between": null,
+      "hidden_intra": null,
+      "launch": null,
+      "rise": null,
+      "time_to_peak": null
+     },
+     "n_cryptic": 0,
+     "n_outbreaks": 0,
+     "seed": "seed_0000",
+     "seed_index": 0
+    },
+    {
+     "clades": [
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        327.05,
+        0.57623,
+        0.5201,
+        28.01,
+        0.0507377,
+        365.0
+       ],
+       "episode_list": {
+        "peak_day": [
+         365.0
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         327.05
+        ],
+        "top": [
+         0.57623
+        ]
+       },
+       "group": "standard",
+       "h_end": 324.25,
+       "hidden": 16.05000000000001,
+       "hidden_between": 16.05000000000001,
+       "hidden_intra": 1.6599999999999682,
+       "launch": 0.05613000000000001,
+       "name": "Clade_0.0",
+       "ndef": 7,
+       "nlong": 0,
+       "outbreak": true,
+       "peak": 0.57623,
+       "peak_day": 365.0,
+       "rise": 28.01,
+       "start": 327.05,
+       "t_censored": null,
+       "t_cross": 324.25,
+       "t_emerge": 306.54,
+       "t_tx1": 308.2,
+       "tem": 308.2,
+       "time_to_peak": 56.80000000000001,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        311.04,
+        0.26881,
+        0.24656,
+        22.0,
+        0.015751,
+        344.08
+       ],
+       "episode_list": {
+        "peak_day": [
+         344.08
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         311.04
+        ],
+        "top": [
+         0.26881
+        ]
+       },
+       "group": "standard",
+       "h_end": 311.04,
+       "hidden": 6.760000000000048,
+       "hidden_between": 6.760000000000048,
+       "hidden_intra": 2.9499999999999886,
+       "launch": 0.022249999999999992,
+       "name": "Clade_0.1",
+       "ndef": 7,
+       "nlong": 0,
+       "outbreak": true,
+       "peak": 0.26881,
+       "peak_day": 344.08,
+       "rise": 22.0,
+       "start": 311.04,
+       "t_censored": null,
+       "t_cross": 311.04,
+       "t_emerge": 301.33,
+       "t_tx1": 304.28,
+       "tem": 304.28,
+       "time_to_peak": 39.80000000000001,
+       "would_be": null
+      },
+      {
+       "clamped": false,
+       "cryptic": false,
+       "episode": [
+        309.01,
+        0.15173,
+        0.13939,
+        23.03,
+        0.0079913,
+        345.05
+       ],
+       "episode_list": {
+        "peak_day": [
+         345.05
+        ],
+        "picked": 0,
+        "reaches_f": [
+         true
+        ],
+        "start": [
+         309.01
+        ],
+        "top": [
+         0.15173
+        ]
+       },
+       "group": "standard",
+       "h_end": 309.01,
+       "hidden": 5.6299999999999955,
+       "hidden_between": 5.6299999999999955,
+       "hidden_intra": 1.5400000000000205,
+       "launch": 0.012340000000000018,
+       "name": "Clade_0.2",
+       "ndef": 7,
+       "nlong": 0,
+       "outbreak": true,
+       "peak": 0.15173,
+       "peak_day": 345.05,
+       "rise": 23.03,
+       "start": 309.01,
+       "t_censored": null,
+       "t_cross": 309.01,
+       "t_emerge": 301.84,
+       "t_tx1": 303.38,
+       "tem": 303.38,
+       "time_to_peak": 41.670000000000016,
+       "would_be": null
+      },
+      {
+       "clamped": null,
+       "cryptic": null,
+       "episode": null,
+       "episode_list": {
+        "peak_day": [
+         340.03
+        ],
+        "picked": null,
+        "reaches_f": [
+         false
+        ],
+        "start": [
+         314.04
+        ],
+        "top": [
+         0.06766
+        ]
+       },
+       "group": "standard",
+       "h_end": null,
+       "hidden": null,
+       "hidden_between": null,
+       "hidden_intra": null,
+       "launch": null,
+       "name": "Clade_0.3",
+       "ndef": 7,
+       "nlong": 0,
+       "outbreak": false,
+       "peak": null,
+       "peak_day": null,
+       "rise": null,
+       "start": null,
+       "t_censored": 55.389999999999986,
+       "t_cross": 326.11,
+       "t_emerge": 306.54,
+       "t_tx1": 309.61,
+       "tem": 309.61,
+       "time_to_peak": null,
+       "would_be": [
+        314.04,
+        0.06766,
+        0.06094,
+        18.04,
+        0.0046012,
+        340.03
+       ]
+      },
+      {
+       "clamped": null,
+       "cryptic": null,
+       "episode": null,
+       "episode_list": {
+        "peak_day": [
+         347.01
+        ],
+        "picked": null,
+        "reaches_f": [
+         false
+        ],
+        "start": [
+         319.05
+        ],
+        "top": [
+         0.07054
+        ]
+       },
+       "group": "standard",
+       "h_end": null,
+       "hidden": null,
+       "hidden_between": null,
+       "hidden_intra": null,
+       "launch": null,
+       "name": "Clade_0.4",
+       "ndef": 7,
+       "nlong": 0,
+       "outbreak": false,
+       "peak": null,
+       "peak_day": null,
+       "rise": null,
+       "start": null,
+       "t_censored": 53.25999999999999,
+       "t_cross": 329.06,
+       "t_emerge": 310.42,
+       "t_tx1": 311.74,
+       "tem": 311.74,
+       "time_to_peak": null,
+       "would_be": [
+        319.05,
+        0.07054,
+        0.06458,
+        16.94,
+        0.0044999,
+        347.01
+       ]
+      }
+     ],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": 6.760000000000048,
+      "hidden_between": 6.760000000000048,
+      "hidden_intra": 1.6599999999999682,
+      "launch": 0.022249999999999992,
+      "rise": 23.03,
+      "time_to_peak": 41.670000000000016
+     },
+     "n_cryptic": 0,
+     "n_outbreaks": 3,
+     "seed": "seed_0001",
+     "seed_index": 1
+    }
+   ],
+   "skipped": 0,
+   "summary": {
+    "by_group": {
+     "founding": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "mostly_long": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "mostly_std": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "only_long": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "standard": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 1.5,
+       "n": 2
+      }
+     }
+    },
+    "cryptic": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "median": 0.0,
+     "n": 2,
+     "sd": 0.0
+    },
+    "cryptic_share": 0.0,
+    "cryptic_total": 0,
+    "outbreaks": {
+     "hi": null,
+     "lo": null,
+     "mean": 1.5,
+     "median": 1.5,
+     "n": 2,
+     "sd": 2.1213203435596424
+    },
+    "outbreaks_total": 3,
+    "pooled_medians": {
+     "hidden": {
+      "median": 6.760000000000048,
+      "n": 3
+     },
+     "hidden_between": {
+      "median": 6.760000000000048,
+      "n": 3
+     },
+     "hidden_intra": {
+      "median": 1.6599999999999682,
+      "n": 3
+     },
+     "launch": {
+      "median": 0.022249999999999992,
+      "n": 3
+     },
+     "rise": {
+      "median": 23.03,
+      "n": 3
+     },
+     "time_to_peak": {
+      "median": 41.670000000000016,
+      "n": 3
+     }
+    }
+   }
+  },
+  "edge_case": {
+   "n_runs": 2,
+   "runs": [
+    {
+     "clades": [],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": null,
+      "hidden_between": null,
+      "hidden_intra": null,
+      "launch": null,
+      "rise": null,
+      "time_to_peak": null
+     },
+     "n_cryptic": 0,
+     "n_outbreaks": 0,
+     "seed": "seed_0000",
+     "seed_index": 0
+    },
+    {
+     "clades": [],
+     "dropped": [],
+     "gate_day": null,
+     "medians": {
+      "hidden": null,
+      "hidden_between": null,
+      "hidden_intra": null,
+      "launch": null,
+      "rise": null,
+      "time_to_peak": null
+     },
+     "n_cryptic": 0,
+     "n_outbreaks": 0,
+     "seed": "seed_0001",
+     "seed_index": 1
+    }
+   ],
+   "skipped": 0,
+   "summary": {
+    "by_group": {
+     "founding": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "mostly_long": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "mostly_std": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "only_long": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     },
+     "standard": {
+      "cryptic": {
+       "mean": 0.0,
+       "n": 2
+      },
+      "outbreaks": {
+       "mean": 0.0,
+       "n": 2
+      }
+     }
+    },
+    "cryptic": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "median": 0.0,
+     "n": 2,
+     "sd": 0.0
+    },
+    "cryptic_share": null,
+    "cryptic_total": 0,
+    "outbreaks": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "median": 0.0,
+     "n": 2,
+     "sd": 0.0
+    },
+    "outbreaks_total": 0,
+    "pooled_medians": {
+     "hidden": {
+      "median": null,
+      "n": 0
+     },
+     "hidden_between": {
+      "median": null,
+      "n": 0
+     },
+     "hidden_intra": {
+      "median": null,
+      "n": 0
+     },
+     "launch": {
+      "median": null,
+      "n": 0
+     },
+     "rise": {
+      "median": null,
+      "n": 0
+     },
+     "time_to_peak": {
+      "median": null,
+      "n": 0
+     }
+    }
+   }
+  }
+ },
+ "tests": {
+  "cryptic": {
+   "kruskal": {
+    "H": 7.0,
+    "groups": 4,
+    "p": 0.07189777249646509
+   },
+   "pairs": [
+    {
+     "U": 2.0,
+     "a": "control",
+     "b": "HIV_low",
+     "diff": 0.0,
+     "p": 1.0,
+     "p_holm_all": 1.0,
+     "p_holm_control": 1.0,
+     "verdict": "ns"
+    },
+    {
+     "U": 0.0,
+     "a": "control",
+     "b": "HIV_high",
+     "diff": -1.0,
+     "p": 0.1939308522824107,
+     "p_holm_all": 1.0,
+     "p_holm_control": 0.5817925568472321,
+     "verdict": "ns"
+    },
+    {
+     "U": 2.0,
+     "a": "control",
+     "b": "edge_case",
+     "diff": 0.0,
+     "p": 1.0,
+     "p_holm_all": 1.0,
+     "p_holm_control": 1.0,
+     "verdict": "ns"
+    },
+    {
+     "U": 0.0,
+     "a": "HIV_low",
+     "b": "HIV_high",
+     "diff": -1.0,
+     "p": 0.1939308522824107,
+     "p_holm_all": 1.0,
+     "p_holm_control": null,
+     "verdict": "ns"
+    },
+    {
+     "U": 2.0,
+     "a": "HIV_low",
+     "b": "edge_case",
+     "diff": 0.0,
+     "p": 1.0,
+     "p_holm_all": 1.0,
+     "p_holm_control": null,
+     "verdict": "ns"
+    },
+    {
+     "U": 4.0,
+     "a": "HIV_high",
+     "b": "edge_case",
+     "diff": 1.0,
+     "p": 0.1939308522824107,
+     "p_holm_all": 1.0,
+     "p_holm_control": null,
+     "verdict": "ns"
+    }
+   ]
+  },
+  "outbreaks": {
+   "kruskal": {
+    "H": 4.149999999999999,
+    "groups": 4,
+    "p": 0.24571575236611065
+   },
+   "pairs": [
+    {
+     "U": 2.0,
+     "a": "control",
+     "b": "HIV_low",
+     "diff": 0.0,
+     "p": 1.0,
+     "p_holm_all": 1.0,
+     "p_holm_control": 1.0,
+     "verdict": "ns"
+    },
+    {
+     "U": 0.5,
+     "a": "control",
+     "b": "HIV_high",
+     "diff": -2.0,
+     "p": 0.4142161782425252,
+     "p_holm_all": 1.0,
+     "p_holm_control": 1.0,
+     "verdict": "ns"
+    },
+    {
+     "U": 3.0,
+     "a": "control",
+     "b": "edge_case",
+     "diff": 1.5,
+     "p": 0.6170750774519738,
+     "p_holm_all": 1.0,
+     "p_holm_control": 1.0,
+     "verdict": "ns"
+    },
+    {
+     "U": 0.5,
+     "a": "HIV_low",
+     "b": "HIV_high",
+     "diff": -2.0,
+     "p": 0.4142161782425252,
+     "p_holm_all": 1.0,
+     "p_holm_control": null,
+     "verdict": "ns"
+    },
+    {
+     "U": 3.0,
+     "a": "HIV_low",
+     "b": "edge_case",
+     "diff": 1.5,
+     "p": 0.6170750774519738,
+     "p_holm_all": 1.0,
+     "p_holm_control": null,
+     "verdict": "ns"
+    },
+    {
+     "U": 4.0,
+     "a": "HIV_high",
+     "b": "edge_case",
+     "diff": 3.5,
+     "p": 0.22067136191984682,
+     "p_holm_all": 1.0,
+     "p_holm_control": null,
+     "verdict": "ns"
+    }
+   ]
+  }
+ }
+}

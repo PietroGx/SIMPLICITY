@@ -1,0 +1,202 @@
+{
+ "kind": "panel3",
+ "mt": 0.1,
+ "note": "rise and latency have different denominators: a clade already rising at the burn-in day keeps its rise time and loses its latency. The counts are of CLADES, over the simulations that produced a rise, and they reconcile: n_with_rise = n_with_latency + n_truncated + n_latency_before_start. The intervals bootstrap over SIMULATIONS, so their n is a simulation count, not a clade count.",
+ "params": {
+  "hi": 0.9,
+  "k": 10,
+  "lo": 0.1,
+  "mt": 0.1,
+  "prom": 0.1,
+  "win": 21.0,
+  "window": "post"
+ },
+ "scenarios": {
+  "HIV_high": {
+   "by_class_latent": {
+    "10": {
+     "hi": null,
+     "lo": null,
+     "mean": 72.67976689299996,
+     "n": 1
+    },
+    "9": {
+     "hi": null,
+     "lo": null,
+     "mean": 27.695055628599988,
+     "n": 1
+    }
+   },
+   "by_class_rise": {
+    "10": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 1
+    },
+    "9": {
+     "hi": null,
+     "lo": null,
+     "mean": 35.38,
+     "n": 1
+    }
+   },
+   "duration": 109.0,
+   "latent_days": {
+    "hi": null,
+    "lo": null,
+    "mean": 50.187411260799976,
+    "n": 2
+   },
+   "n_censored": 1,
+   "n_latency_before_start": 0,
+   "n_truncated": 0,
+   "n_with_latency": 2,
+   "n_with_rise": 2,
+   "onset": null,
+   "prevalence": 0.12,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.11887064601677005,
+    "n": 2
+   },
+   "rise_days": {
+    "hi": null,
+    "lo": null,
+    "mean": 17.69,
+    "n": 2
+   },
+   "runs": 2
+  },
+  "HIV_low": {
+   "by_class_latent": {},
+   "by_class_rise": {},
+   "duration": 109.0,
+   "latent_days": {
+    "hi": null,
+    "lo": null,
+    "mean": null,
+    "n": 0
+   },
+   "n_censored": 0,
+   "n_latency_before_start": 0,
+   "n_truncated": 0,
+   "n_with_latency": 0,
+   "n_with_rise": 0,
+   "onset": null,
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.010264771799621803,
+    "n": 2
+   },
+   "rise_days": {
+    "hi": null,
+    "lo": null,
+    "mean": null,
+    "n": 0
+   },
+   "runs": 0
+  },
+  "SOT": {
+   "by_class_latent": {},
+   "by_class_rise": {},
+   "duration": 63.0,
+   "latent_days": {
+    "hi": null,
+    "lo": null,
+    "mean": null,
+    "n": 0
+   },
+   "n_censored": 0,
+   "n_latency_before_start": 0,
+   "n_truncated": 0,
+   "n_with_latency": 0,
+   "n_with_rise": 0,
+   "onset": null,
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.004740313272877164,
+    "n": 2
+   },
+   "rise_days": {
+    "hi": null,
+    "lo": null,
+    "mean": null,
+    "n": 0
+   },
+   "runs": 0
+  },
+  "control": {
+   "by_class_latent": {},
+   "by_class_rise": {},
+   "duration": null,
+   "latent_days": {
+    "hi": null,
+    "lo": null,
+    "mean": null,
+    "n": 0
+   },
+   "n_censored": 0,
+   "n_latency_before_start": 0,
+   "n_truncated": 0,
+   "n_with_latency": 0,
+   "n_with_rise": 0,
+   "onset": null,
+   "prevalence": 0.0,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0,
+    "n": 2
+   },
+   "rise_days": {
+    "hi": null,
+    "lo": null,
+    "mean": null,
+    "n": 0
+   },
+   "runs": 0
+  },
+  "edge_case": {
+   "by_class_latent": {},
+   "by_class_rise": {},
+   "duration": 365.0,
+   "latent_days": {
+    "hi": null,
+    "lo": null,
+    "mean": null,
+    "n": 0
+   },
+   "n_censored": 0,
+   "n_latency_before_start": 0,
+   "n_truncated": 0,
+   "n_with_latency": 0,
+   "n_with_rise": 0,
+   "onset": null,
+   "prevalence": 0.001,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0002826455624646693,
+    "n": 2
+   },
+   "rise_days": {
+    "hi": null,
+    "lo": null,
+    "mean": null,
+    "n": 0
+   },
+   "runs": 0
+  }
+ }
+}

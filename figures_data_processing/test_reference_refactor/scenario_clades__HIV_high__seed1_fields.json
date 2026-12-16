@@ -1,0 +1,298 @@
+{
+ "floor_rule": "a clade start is kept when m_T = 0, at the tree root, or when its subtree carries at least m_T of the simulation's transmissions (stx >= min_tx, min_tx = m_T x total_tx, inclusive); a refused start folds into its parent clade. Each run's floor gives its own total_tx and min_tx",
+ "k": 5,
+ "kind": "scenario_clades",
+ "mt": 0.0,
+ "notes": {
+  "defining_rule": "which rule gave nl/ns/ndef: 'distinct_last_gain' (the record has egain/eloss, v2.6.46): a clade's defining mutations are its root's minus its parent clade root's, each once, credited to the host of its last gain on the segment, as the clustering since v2.6.44; 'gain_count_legacy': every gain on the segment counted by nedge, which overcounts a mutation lost or regained there",
+  "name_tie": "set only for a record without sib_rank (exported before v2.6.42): the clade's name, or an ancestor clade's, could swap with a same-day sibling's: the clustering orders siblings by (Time_emergence, name), such a record keeps only row order and whole-day tem, so it cannot tell exact ties from same-day ones; a superset of the real swaps. With sib_rank the names are the clustering's and none is flagged",
+  "never_sampled": "zero on every packed sample day: an approximation of the clade build's 'no row in lineage_frequency' (compute.run_context), which omits such clades; the packed series are downsampled, so a clade seen only between sample days is flagged too",
+  "second_root": "a parentless lineage other than the tree's root, and its descendants, belong to no clade (lineage_clade -1) and are not counted, as in the clustering, which walks one tree",
+  "total_tx": "the m_T floor's total: the record's total_tx (cl.transmission_total, every transmission event, the clade build's) when present (total_source 'record'), else the sum of the record's hosts ('sum_hosts', records exported before v2.6.42)",
+  "unseen": "set only for a record with in_daily (exported from v2.6.54): a clade none of whose lineages has a row in lineage_frequency is dropped, as the clade build (compute.run_context `seen`) drops it; n_unseen_dropped counts them. Its lineages carry lineage_clade -1 and n_unseen_lineages counts them (n_no_clade counts only those under a second root, so every -1 is n_no_clade + n_unseen_lineages); names are the clustering's, computed before the drop; a clade whose parent clade is dropped keeps is_root false and gets parent -1, as the build keeps it non-founding"
+ },
+ "origin_rules": {
+  "frac": "Ratio: p, the long-born share of the clade's defining mutations (nl / (nl + ns), 0 when none), drawn as long mixed into standard at p rounded to a whole percent; the label is the majority vote's; founder for the founding clade",
+  "root": "Root: the host type of the clade's root lineage (long or standard); founder for the founding clade",
+  "vote": "Majority: long when nl > ns, standard when ns > nl, mixed when equal; founder for the founding clade"
+ },
+ "runs": [
+  {
+   "clades": [
+    {
+     "group": "founding",
+     "id": 0,
+     "name": "Clade_0",
+     "size": 219
+    },
+    {
+     "group": "only_long",
+     "id": 1,
+     "name": "Clade_0.37",
+     "size": 1
+    },
+    {
+     "group": "only_long",
+     "id": 2,
+     "name": "Clade_0.32",
+     "size": 1
+    },
+    {
+     "group": "only_long",
+     "id": 3,
+     "name": "Clade_0.38",
+     "size": 2
+    },
+    {
+     "group": "only_long",
+     "id": 4,
+     "name": "Clade_0.15",
+     "size": 5
+    },
+    {
+     "group": "only_long",
+     "id": 5,
+     "name": "Clade_0.30",
+     "size": 1
+    },
+    {
+     "group": "only_long",
+     "id": 6,
+     "name": "Clade_0.16",
+     "size": 53
+    },
+    {
+     "group": "only_long",
+     "id": 7,
+     "name": "Clade_0.31",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 8,
+     "name": "Clade_0.21",
+     "size": 15
+    },
+    {
+     "group": "mostly_long",
+     "id": 9,
+     "name": "Clade_0.22",
+     "size": 4
+    },
+    {
+     "group": "mostly_long",
+     "id": 10,
+     "name": "Clade_0.23",
+     "size": 5
+    },
+    {
+     "group": "mostly_long",
+     "id": 11,
+     "name": "Clade_0.24",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 12,
+     "name": "Clade_0.25",
+     "size": 14
+    },
+    {
+     "group": "only_long",
+     "id": 13,
+     "name": "Clade_0.33",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 14,
+     "name": "Clade_0.26",
+     "size": 1
+    },
+    {
+     "group": "only_long",
+     "id": 15,
+     "name": "Clade_0.17",
+     "size": 4
+    },
+    {
+     "group": "mostly_long",
+     "id": 16,
+     "name": "Clade_0.27",
+     "size": 4
+    },
+    {
+     "group": "mostly_long",
+     "id": 17,
+     "name": "Clade_0.28",
+     "size": 3
+    },
+    {
+     "group": "only_long",
+     "id": 18,
+     "name": "Clade_0.34",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 19,
+     "name": "Clade_0.0",
+     "size": 2
+    },
+    {
+     "group": "mostly_long",
+     "id": 20,
+     "name": "Clade_0.29",
+     "size": 7
+    },
+    {
+     "group": "only_long",
+     "id": 21,
+     "name": "Clade_0.36",
+     "size": 1
+    },
+    {
+     "group": "only_long",
+     "id": 22,
+     "name": "Clade_0.35",
+     "size": 2
+    },
+    {
+     "group": "only_long",
+     "id": 23,
+     "name": "Clade_0.18",
+     "size": 1
+    },
+    {
+     "group": "only_long",
+     "id": 24,
+     "name": "Clade_0.19",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 25,
+     "name": "Clade_0.1",
+     "size": 4
+    },
+    {
+     "group": "mostly_long",
+     "id": 26,
+     "name": "Clade_0.16.0",
+     "size": 20
+    },
+    {
+     "group": "mostly_long",
+     "id": 27,
+     "name": "Clade_0.2",
+     "size": 2
+    },
+    {
+     "group": "mostly_long",
+     "id": 28,
+     "name": "Clade_0.3",
+     "size": 13
+    },
+    {
+     "group": "only_long",
+     "id": 29,
+     "name": "Clade_0.11",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 30,
+     "name": "Clade_0.4",
+     "size": 2
+    },
+    {
+     "group": "only_long",
+     "id": 31,
+     "name": "Clade_0.12",
+     "size": 16
+    },
+    {
+     "group": "mostly_long",
+     "id": 32,
+     "name": "Clade_0.5",
+     "size": 2
+    },
+    {
+     "group": "mostly_long",
+     "id": 33,
+     "name": "Clade_0.6",
+     "size": 2
+    },
+    {
+     "group": "only_long",
+     "id": 34,
+     "name": "Clade_0.10",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 35,
+     "name": "Clade_0.7",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 36,
+     "name": "Clade_0.8",
+     "size": 3
+    },
+    {
+     "group": "only_long",
+     "id": 37,
+     "name": "Clade_0.14",
+     "size": 1
+    },
+    {
+     "group": "mostly_long",
+     "id": 38,
+     "name": "Clade_0.9",
+     "size": 2
+    },
+    {
+     "group": "only_long",
+     "id": 39,
+     "name": "Clade_0.13",
+     "size": 2
+    },
+    {
+     "group": "only_long",
+     "id": 40,
+     "name": "Clade_0.16.1",
+     "size": 1
+    },
+    {
+     "group": "only_long",
+     "id": 41,
+     "name": "Clade_0.3.0",
+     "size": 2
+    }
+   ],
+   "defining_rule": "distinct_last_gain",
+   "floor": {
+    "min_tx": 0.0,
+    "mt": 0.0,
+    "total_source": "record",
+    "total_tx": 485
+   },
+   "lineage_clade": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAA/////wAAAAAEAAAAAAAAAAcAAAAAAAAACAAAAAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgAAAAAAAAALAAAAAAAAAAQAAAAAAAAAAAAAAAwAAAAKAAAAAAAAAAAAAAANAAAAAAAAAAAAAAAEAAAABgAAAAAAAAAAAAAADgAAAA8AAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAQAAAAAAAAABEAAAASAAAAEwAAAAwAAAAUAAAACgAAAAAAAAAVAAAAFgAAAAAAAAAKAAAAAAAAAAYAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAwAAAAQAAAAAAAAAAgAAAAWAAAAAAAAAAAAAAAXAAAAGAAAAAYAAAAZAAAACAAAABEAAAAaAAAABAAAAAYAAAAAAAAAGwAAAAwAAAAIAAAAHAAAAB0AAAAcAAAACAAAAB4AAAAAAAAADAAAAB8AAAAAAAAAIAAAAAYAAAAfAAAAGgAAAAYAAAAKAAAAAAAAAAAAAAAGAAAAIQAAABQAAAAJAAAABgAAAAAAAAAGAAAAEQAAAAkAAAAGAAAABgAAAA8AAAAQAAAACQAAAAwAAAAiAAAADwAAAB8AAAAGAAAAGgAAAAYAAAAPAAAADAAAABwAAAAUAAAABgAAAAAAAAAGAAAADAAAABoAAAAGAAAABgAAAAYAAAAfAAAAHgAAACMAAAAGAAAAEwAAAAYAAAAAAAAABgAAAAwAAAAUAAAAAAAAAAYAAAAMAAAADAAAAAYAAAAGAAAABgAAAAYAAAAGAAAAHwAAACQAAAAlAAAAGgAAAAYAAAAZAAAADAAAAAYAAAAhAAAABgAAACQAAAAbAAAABgAAAAYAAAAZAAAABgAAAAwAAAAgAAAAHwAAAAgAAAAfAAAABgAAAAAAAAAmAAAABgAAABQAAAAAAAAAGQAAABQAAAAfAAAABgAAAAAAAAAGAAAACAAAAAYAAAAGAAAAAAAAAAYAAAAfAAAAGgAAACQAAAAAAAAABgAAACYAAAAGAAAABgAAABwAAAAIAAAAJwAAAAwAAAAGAAAABgAAABwAAAAIAAAAHwAAABQAAAAcAAAAGgAAAAgAAAAIAAAAHwAAAAYAAAAnAAAACAAAAAYAAAAGAAAACAAAACgAAAAGAAAAHAAAAB8AAAAcAAAAHAAAAAYAAAAIAAAAHwAAABoAAAAaAAAAGgAAABwAAAAaAAAAHwAAAB8AAAApAAAAGgAAAB8AAAAaAAAAGgAAABwAAAAIAAAAGgAAACkAAAAaAAAAGgAAABwAAAAaAAAAGgAAABwAAAAaAAAA",
+   "n_base": 43,
+   "n_clades": 42,
+   "n_lineages": 426,
+   "n_name_tie": 0,
+   "n_never_sampled": 2,
+   "n_no_clade": 0,
+   "n_unseen_dropped": 1,
+   "n_unseen_lineages": 1,
+   "seed": "seed_0001",
+   "seed_index": 1,
+   "singleton_pct": 38.095238095238095,
+   "singletons": 16
+  }
+ ],
+ "scenario": "HIV_high"
+}

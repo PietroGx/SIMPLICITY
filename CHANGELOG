@@ -5,6 +5,33 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.15 — 2026-12-16 — pietro gerletti
+
+### Fixture and pinned answers (branch refactor-records, step 0)
+
+- `figures_data_processing/make_test_refactor_fixture.py --clean --all-builds`
+  builds, from nothing, 5 scenarios x 2 seeds at 300 people and 365 days
+  through the pipeline's own path (smoke settings, a frozen rates table at the
+  centre of each settings range, each simulation alone under a 2 GB limit) and
+  its figure store with all 168 clade builds. 219 s here. The figure code only
+  reads an experiment named after the pipeline, so the raw output is
+  `Data/test_smoke_impact_long_shedders_#test-refactor-fixture-1/` and the
+  store is under `Data/test_refactor_fixture_#1/`.
+- `figures_data_processing/test_fixture_answers.py`: 198 answers of the
+  functions the suite's server calls (`panels`, `explore`, `outbreaks`,
+  `clades`), each compared with its pin in `test_reference_refactor/` in three
+  passes (computed fresh, read back, read from the warmed store). Stripped
+  before comparing: `cached`, the store's absolute path, and code hashes (they
+  move by design; today's are in `_code_hashes.json`). `/api/fig1` is not
+  pinned because Figure 1 reads patient data.
+- The fixture holds: one simulation that never reaches the end of burn-in,
+  four that ended early, four with only the founding clade at k=7, m_T=0.01,
+  three with a censored episode.
+- The pins were shown reproducible on this server only; the simulations read
+  the machine-local `Data/00_Reference_parameters`.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.14 — 2026-12-16 — pietro gerletti
 
 ### Records, ledger and experiment modules (branch refactor-records, step 2)

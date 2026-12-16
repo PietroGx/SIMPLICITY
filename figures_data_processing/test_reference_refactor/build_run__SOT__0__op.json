@@ -1,0 +1,102 @@
+{
+ "kind": "build_run",
+ "params": {
+  "hi": 0.9,
+  "k": 7,
+  "lo": 0.1,
+  "mt": 0.01,
+  "prom": 0.1,
+  "win": 15.0,
+  "window": "post"
+ },
+ "run": {
+  "clades": [
+   {
+    "burden": 195.6036,
+    "burden_all": 291.7295,
+    "c": 0,
+    "founding": true,
+    "lab_root": 0,
+    "lab_vote": 3,
+    "max_div": 9,
+    "name": "Clade_0",
+    "ndef": 0,
+    "nlin": 178,
+    "nlong": 0,
+    "ntx": 1800,
+    "ntx_post": 1403,
+    "tem": 0.0,
+    "trunc": true
+   },
+   {
+    "burden": 43.954,
+    "burden_all": 43.954,
+    "c": 1,
+    "founding": false,
+    "lab_root": 0,
+    "lab_vote": 0,
+    "max_div": 6,
+    "name": "Clade_0.0",
+    "ndef": 7,
+    "nlin": 51,
+    "nlong": 2,
+    "ntx": 370,
+    "ntx_post": 370,
+    "tem": 173.8454443612,
+    "trunc": false
+   },
+   {
+    "burden": 29.3166,
+    "burden_all": 29.3166,
+    "c": 2,
+    "founding": false,
+    "lab_root": 0,
+    "lab_vote": 0,
+    "max_div": 3,
+    "name": "Clade_0.1",
+    "ndef": 7,
+    "nlin": 11,
+    "nlong": 2,
+    "ntx": 226,
+    "ntx_post": 226,
+    "tem": 232.7248262419,
+    "trunc": false
+   }
+  ],
+  "end": 365.0,
+  "episodes": [
+   {
+    "a_day": 332.03,
+    "amp": 0.00107,
+    "c": 0,
+    "cens": false,
+    "days": 0.98,
+    "emg": true,
+    "hi_day": 334.02,
+    "lo_day": 333.04,
+    "pk_day": 334.02,
+    "top": 0.60171
+   },
+   {
+    "a_day": 96.13,
+    "amp": 0.5792,
+    "c": 1,
+    "cens": false,
+    "days": 44.97,
+    "emg": true,
+    "hi_day": 253.01,
+    "lo_day": 208.04,
+    "pk_day": 263.02,
+    "top": 0.5792
+   }
+  ],
+  "max_div": 9,
+  "n_infected": 2426,
+  "n_long_hosts": 23,
+  "n_tx_run": 2396,
+  "phi": 95.81,
+  "seed": "seed_0000"
+ },
+ "scenario": "SOT",
+ "seed_index": 0
+}

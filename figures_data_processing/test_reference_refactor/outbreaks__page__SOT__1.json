@@ -1,0 +1,157 @@
+{
+ "kind": "outbreaks",
+ "notes": {
+  "by_group": "per group, the mean over kept runs of each run's outbreaks (cryptic outbreaks) in clades of that group, zeros included; the groups' means sum to the scenario's",
+  "dropped": "clades whose outbreak starts on or before gate_day under the start gate: in no count",
+  "episode_list": "per clade record, its episodes in time order as parallel arrays: start (a_day, not clamped to tem), peak_day (b_day, null if none), top (peak frequency), reaches_f (top >= F, the outbreak rule's comparison); picked is the outbreak's index in them, null without an outbreak. dropped entries carry it too, picked null",
+  "holm": "Figure 5's stars use p_holm_all: Holm over ALL scenario pairs (the owner's decision); p_holm_control is the control-only family (the page's pC)",
+  "medians": "per run, the median over its outbreaks of each field's non-null values; null when none",
+  "pooled_medians": "summary.pooled_medians: per field of medians, {median, n} over every outbreak of every kept run of the scenario pooled (not a median of run medians), the same non-null values as medians; median null when n is 0; in outbreaks() only, not the grid",
+  "seed_index": "the run's position in explore_panel's runs (explore._seed_names order), skipped runs included",
+  "tests": "null: only one scenario is returned",
+  "verdict": "per pair: null without p_holm_all, ns when p_holm_all >= alpha, else hi/lo/eq by mean(a) vs mean(b)",
+  "would_be": "a clade without an outbreak: the episode the same pick takes among all its episodes with F ignored, [a_day, top, amp, days, pre, b_day]; top against F shows how close it came"
+ },
+ "rules": {
+  "F": 0.05,
+  "H": 60,
+  "alpha": 0.05,
+  "anchor": "emergence",
+  "burnin": true,
+  "cens": true,
+  "dip": "low",
+  "frac": 0.1,
+  "gate": "start",
+  "gate_name": "start",
+  "group_rule": "ndef <= 0 founding; nlong <= 0 standard; nlong >= ndef only_long; 2*nlong > ndef mostly_long; else mostly_std",
+  "hi": 0.9,
+  "holm": "Figure 5's stars use p_holm_all: Holm over ALL scenario pairs (the owner's decision); p_holm_control is the control-only family (the page's pC)",
+  "k": 7,
+  "kernel": "box",
+  "lo": 0.1,
+  "mf": 0.0,
+  "mt": 0.01,
+  "nmin": 5.0,
+  "pick": "first",
+  "prom": 0.1,
+  "prom_abs": 0.0,
+  "promref": "peak",
+  "scenario": "SOT",
+  "seed": 1,
+  "seeds": 50,
+  "sep": 0.0,
+  "space": "lin",
+  "stars": "p_holm_all",
+  "start": "trough",
+  "trough": 0.0001,
+  "width": 0.0,
+  "win": 15.0
+ },
+ "scenarios": {
+  "SOT": {
+   "n_runs": 0,
+   "runs": [],
+   "skipped": 1,
+   "summary": {
+    "by_group": {
+     "founding": {
+      "cryptic": {
+       "mean": null,
+       "n": 0
+      },
+      "outbreaks": {
+       "mean": null,
+       "n": 0
+      }
+     },
+     "mostly_long": {
+      "cryptic": {
+       "mean": null,
+       "n": 0
+      },
+      "outbreaks": {
+       "mean": null,
+       "n": 0
+      }
+     },
+     "mostly_std": {
+      "cryptic": {
+       "mean": null,
+       "n": 0
+      },
+      "outbreaks": {
+       "mean": null,
+       "n": 0
+      }
+     },
+     "only_long": {
+      "cryptic": {
+       "mean": null,
+       "n": 0
+      },
+      "outbreaks": {
+       "mean": null,
+       "n": 0
+      }
+     },
+     "standard": {
+      "cryptic": {
+       "mean": null,
+       "n": 0
+      },
+      "outbreaks": {
+       "mean": null,
+       "n": 0
+      }
+     }
+    },
+    "cryptic": {
+     "hi": null,
+     "lo": null,
+     "mean": null,
+     "median": null,
+     "n": 0,
+     "sd": null
+    },
+    "cryptic_share": null,
+    "cryptic_total": 0,
+    "outbreaks": {
+     "hi": null,
+     "lo": null,
+     "mean": null,
+     "median": null,
+     "n": 0,
+     "sd": null
+    },
+    "outbreaks_total": 0,
+    "pooled_medians": {
+     "hidden": {
+      "median": null,
+      "n": 0
+     },
+     "hidden_between": {
+      "median": null,
+      "n": 0
+     },
+     "hidden_intra": {
+      "median": null,
+      "n": 0
+     },
+     "launch": {
+      "median": null,
+      "n": 0
+     },
+     "rise": {
+      "median": null,
+      "n": 0
+     },
+     "time_to_peak": {
+      "median": null,
+      "n": 0
+     }
+    }
+   }
+  }
+ },
+ "tests": null
+}

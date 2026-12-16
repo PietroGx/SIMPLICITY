@@ -1,0 +1,496 @@
+{
+ "burnin": true,
+ "kind": "panel1_hosts",
+ "note": "hosts: long shedders among infected individuals, whole simulation; frequency AUC: shares of each simulation's frequency AUC",
+ "params": {
+  "hi": 0.9,
+  "k": 7,
+  "lo": 0.1,
+  "mt": 0.01,
+  "prom": 0.1,
+  "win": 15.0,
+  "window": "post"
+ },
+ "scenarios": {
+  "HIV_high": {
+   "burden": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.35046782559341794,
+     "n": 2
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.6495321744065821,
+     "n": 2
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.2501539442391122,
+     "n": 2
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.10031388135430572,
+     "n": 2
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    }
+   },
+   "duration": 109.0,
+   "hosts": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.11887064601677005,
+    "n": 2
+   },
+   "infections": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.51,
+     "n": 2
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.49,
+     "n": 2
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.36823529411764705,
+     "n": 2
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.14176470588235296,
+     "n": 2
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    }
+   },
+   "infections_window": "post",
+   "onset": null,
+   "prevalence": 0.12,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.11887064601677005,
+    "n": 2
+   },
+   "runs": 2
+  },
+  "HIV_low": {
+   "burden": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.26917033566775833,
+     "n": 2
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.7308296643322416,
+     "n": 2
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.25905181821538353,
+     "n": 2
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.01011851745237479,
+     "n": 2
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    }
+   },
+   "duration": 109.0,
+   "hosts": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.010264771799621803,
+    "n": 2
+   },
+   "infections": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.363507885136159,
+     "n": 2
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.636492114863841,
+     "n": 2
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.33295711060948086,
+     "n": 2
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.03055077452667814,
+     "n": 2
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    }
+   },
+   "infections_window": "post",
+   "onset": null,
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.010264771799621803,
+    "n": 2
+   },
+   "runs": 2
+  },
+  "SOT": {
+   "burden": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.27250885358282795,
+     "n": 1
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.7274911464171719,
+     "n": 1
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 1
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.27250885358282795,
+     "n": 1
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 1
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 1
+    }
+   },
+   "duration": 63.0,
+   "hosts": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.009480626545754328,
+    "n": 1
+   },
+   "infections": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.29814907453726863,
+     "n": 1
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.7018509254627313,
+     "n": 1
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 1
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.29814907453726863,
+     "n": 1
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 1
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 1
+    }
+   },
+   "infections_window": "post",
+   "onset": null,
+   "prevalence": 0.01,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.004740313272877164,
+    "n": 2
+   },
+   "runs": 1
+  },
+  "control": {
+   "burden": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.9006871061353223,
+     "n": 2
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.09931289386467773,
+     "n": 2
+    }
+   },
+   "duration": null,
+   "hosts": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0,
+    "n": 2
+   },
+   "infections": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.8392181588902901,
+     "n": 2
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.16078184110970994,
+     "n": 2
+    }
+   },
+   "infections_window": "post",
+   "onset": null,
+   "prevalence": 0.0,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0,
+    "n": 2
+   },
+   "runs": 2
+  },
+  "edge_case": {
+   "burden": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 1.0,
+     "n": 2
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    }
+   },
+   "duration": 365.0,
+   "hosts": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0002826455624646693,
+    "n": 2
+   },
+   "infections": {
+    "any_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "founding": {
+     "hi": null,
+     "lo": null,
+     "mean": 1.0,
+     "n": 2
+    },
+    "mostly_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "mostly_std": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "only_long": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    },
+    "standard": {
+     "hi": null,
+     "lo": null,
+     "mean": 0.0,
+     "n": 2
+    }
+   },
+   "infections_window": "post",
+   "onset": null,
+   "prevalence": 0.001,
+   "prevalence_scope": "whole",
+   "prevalence_total": {
+    "hi": null,
+    "lo": null,
+    "mean": 0.0002826455624646693,
+    "n": 2
+   },
+   "runs": 2
+  }
+ }
+}
