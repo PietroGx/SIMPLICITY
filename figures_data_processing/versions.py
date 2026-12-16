@@ -1,8 +1,8 @@
-"""The stage ledger: which code digests compute the same saved records.
+"""The ledger of record kinds: which code digests compute the same saved records.
 
-versions.json maps each stage to its versions, each a flat set of code digests
-(codehash.closure_digest of the stage's entry). A digest joins an existing
-version only when the stage's output on the fixture is byte-identical and every
+versions.json maps each record kind to its versions, each a flat set of code digests
+(codehash.closure_digest of the record kind's entry). A digest joins an existing
+version only when the kind's output on the fixture is byte-identical and every
 changed line ran there; a different output opens a new version. A digest absent
 from the ledger keys its records as `dev-<digest>`, so an unproven edit
 recomputes rather than serving an old answer. One version may hold a digest per
@@ -29,12 +29,12 @@ class ProofRefused(RuntimeError):
 def load(path=LEDGER):
     with open(path) as fh:
         led = json.load(fh)
-    led.setdefault("stages", {})
+    led.setdefault("kinds", {})
     return led
 
 
 def _write(led, path):
-    for vs in led["stages"].values():
+    for vs in led["kinds"].values():
         vs.sort(key=lambda v: v["version"])
         for v in vs:
             v["digests"] = sorted(set(v["digests"]))
@@ -45,42 +45,42 @@ def _write(led, path):
     os.replace(tmp, path)
 
 
-def ledgered(stage, digest, led=None, path=LEDGER):
-    """The version int holding `digest` for `stage`, else None."""
+def ledgered(kind, digest, led=None, path=LEDGER):
+    """The version int holding `digest` for `kind`, else None."""
     led = led or load(path)
-    for v in led["stages"].get(stage, []):
+    for v in led["kinds"].get(kind, []):
         if digest in v["digests"]:
             return v["version"]
     return None
 
 
-def version_of(stage, digest, led=None, path=LEDGER):
+def version_of(kind, digest, led=None, path=LEDGER):
     """The ledgered version as a string, else `dev-<digest>`."""
-    v = ledgered(stage, digest, led, path)
+    v = ledgered(kind, digest, led, path)
     return f"dev-{digest}" if v is None else str(v)
 
 
 def check(current, path=LEDGER):
-    """Stages of `current` ({stage: digest}) whose digest is not ledgered."""
+    """Record kinds of `current` ({kind: digest}) whose digest is not ledgered."""
     led = load(path)
     return sorted(s for s, d in current.items() if ledgered(s, d, led) is None)
 
 
-def prove(stage, digest, old_output, new_output, changed_lines_ran, path=LEDGER):
+def prove(kind, digest, old_output, new_output, changed_lines_ran, path=LEDGER):
     """Ledger `digest` from one fixture comparison and return its version int.
 
     Identical bytes and every changed line ran: the digest joins the latest
     version. Identical but a changed line did not run: refused, since the
     fixture did not exercise the edit. Different bytes: a new version."""
     led = load(path)
-    have = ledgered(stage, digest, led)
+    have = ledgered(kind, digest, led)
     if have is not None:
         return have
-    vs = led["stages"].setdefault(stage, [])
+    vs = led["kinds"].setdefault(kind, [])
     if old_output == new_output:
         if not changed_lines_ran:
             raise ProofRefused(
-                f"{stage}: output is byte-identical on the fixture, but a changed line "
+                f"{kind}: output is byte-identical on the fixture, but a changed line "
                 f"never ran there, so identical output proves nothing about it. Extend "
                 f"the fixture to reach the change, or accept a new version.")
         if vs:
@@ -90,30 +90,30 @@ def prove(stage, digest, old_output, new_output, changed_lines_ran, path=LEDGER)
     else:
         vs.append(dict(version=max((v["version"] for v in vs), default=0) + 1, digests=[digest]))
     _write(led, path)
-    return ledgered(stage, digest, path=path)
+    return ledgered(kind, digest, path=path)
 
 
-def prove_with(stage, digest, run, path=LEDGER):
-    """prove() with the fixture recomputation injected: `run(stage)` returns
+def prove_with(kind, digest, run, path=LEDGER):
+    """prove() with the fixture recomputation injected: `run(kind)` returns
     (old output bytes, new output bytes, every changed line ran)."""
-    old, new, ran = run(stage)
-    return prove(stage, digest, old, new, ran, path)
+    old, new, ran = run(kind)
+    return prove(kind, digest, old, new, ran, path)
 
 
 def init(current, path=LEDGER):
-    """Ledger each digest of `current` as version 1 where the stage has no
-    version yet. Returns {stage: what happened}."""
+    """Ledger each digest of `current` as version 1 where the record kind has no
+    version yet. Returns {kind: what happened}."""
     led = load(path)
     out = {}
     for s, d in sorted(current.items()):
-        vs = led["stages"].get(s)
+        vs = led["kinds"].get(s)
         if not vs:
-            led["stages"][s] = [dict(version=1, digests=[d])]
+            led["kinds"][s] = [dict(version=1, digests=[d])]
             out[s] = "version 1"
         elif ledgered(s, d, led) is not None:
             out[s] = f"already version {ledgered(s, d, led)}"
         else:
-            out[s] = "kept: stage has versions, this digest is not in them (prove it)"
+            out[s] = "kept: record kind has versions, this digest is not in them (prove it)"
     _write(led, path)
     return out
 
@@ -134,21 +134,21 @@ def ledger_digest(path=LEDGER):
 
 
 def _registry():
-    """{stage: current digest} from the stage registry (step 3: stages.digests())."""
+    """{kind: current digest} from the record-kind registry (step 3: kinds.digests())."""
     try:
-        import stages
+        import kinds
     except ImportError:
-        raise SystemExit("[versions] no stage registry (figures_data_processing/stages.py) yet") from None
-    return stages.digests()
+        raise SystemExit("[versions] no record-kind registry (figures_data_processing/kinds.py) yet") from None
+    return kinds.digests()
 
 
 def marker(current=None, path=LEDGER, root=ROOT):
-    """What this checkout produces: package, api, {stage: version}, ledger digest.
-    `current` is {stage: digest}; None reads the stage registry."""
+    """What this checkout produces: package, api, {kind: version}, ledger digest.
+    `current` is {kind: digest}; None reads the record-kind registry."""
     led = load(path)
     cur = _registry() if current is None else current
     return dict(package=package_version(root), api=led["api"],
-                stages={s: version_of(s, d, led) for s, d in sorted(cur.items())},
+                kinds={s: version_of(s, d, led) for s, d in sorted(cur.items())},
                 ledger=ledger_digest(path))
 
 
@@ -156,9 +156,9 @@ def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("check", help="fail if a stage's current digest is not ledgered")
-    p = sub.add_parser("prove", help="ledger a stage's current digest from the fixture")
-    p.add_argument("stage", nargs="?")
+    sub.add_parser("check", help="fail if a record kind's current digest is not ledgered")
+    p = sub.add_parser("prove", help="ledger a record kind's current digest from the fixture")
+    p.add_argument("kind", nargs="?")
     p.add_argument("--init", action="store_true", help="ledger every current digest as version 1")
     a = ap.parse_args(argv)
     cur = _registry()
@@ -166,17 +166,17 @@ def main(argv=None):
         bad = check(cur)
         for s in bad:
             print(f"[versions] {s}: digest {cur[s]} is not ledgered (records key as dev-{cur[s]})")
-        print(f"[versions] {len(cur) - len(bad)} of {len(cur)} stages ledgered")
+        print(f"[versions] {len(cur) - len(bad)} of {len(cur)} record kinds ledgered")
         return 1 if bad else 0
     if a.init:
         for s, what in init(cur).items():
             print(f"[versions] {s}: {what}")
         return 0
-    if not a.stage:
-        ap.error("prove needs a stage or --init")
-    import stages
-    v = prove_with(a.stage, cur[a.stage], stages.fixture_run)
-    print(f"[versions] {a.stage}: digest {cur[a.stage]} is version {v}")
+    if not a.kind:
+        ap.error("prove needs a record kind or --init")
+    import kinds
+    v = prove_with(a.kind, cur[a.kind], kinds.fixture_run)
+    print(f"[versions] {a.kind}: digest {cur[a.kind]} is version {v}")
     return 0
 
 

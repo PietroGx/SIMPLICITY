@@ -5,6 +5,36 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.16 — 2026-12-16 — pietro gerletti
+
+### The registry of record kinds (branch refactor-records, step 3)
+
+- `figures_data_processing/kinds.py`: 19 record kinds (`clade_build`, `daily`,
+  `anchors`, `transmission_table`, `per_seed_export`, `p1`, `p1c`, `p1h`, `p2`,
+  `p3`, `p3b`, `across`, `across_ci`, `across_size`, `explore_panel`,
+  `outbreak_grid`, `outbreaks`, `run_clades`, `clade_counts`), each with the
+  function that computes it, the kinds it reads and the names left out of its
+  code digest (`OUTSIDE`: the record machinery, key-making, request parsers,
+  on-disk locations, experiment identity; a reason beside each).
+- The saved-record sense of "stage" is renamed "kind" in `records.py`,
+  `versions.py`, `versions.json` and their tests; a stage stays a pipeline
+  stage. Nothing is ledgered yet.
+- `test_kinds.py` (44 ok): each closure holds today's declared list for its
+  kind, except names shown unreachable (`panels._median` is called by
+  nothing); on the fixture, every repository function that runs for a kind is
+  in its closure or outside by name (19 of 19); an edit to any of the 55
+  definitions outside every closure moves no digest.
+- `codehash.py`, v2.7.13 additions only: `_in_repo` rejects names such as
+  `<string>`; a lambda in a default argument is keyed by the function holding
+  it. All 19 digests identical before and after.
+- No key moved: `test_codehash_notes.py` 25 ok, `test_fixture_answers.py` PASS.
+- Still open, closes when the keys move: eleven kinds are computed through a
+  forwarding lambda inside a dispatcher that is in no digest, and five through
+  a nested `build`; `outbreaks._rules_out` saves the request's `mf` in a record
+  whose key and content do not depend on `mf`.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.15 — 2026-12-16 — pietro gerletti
 
 ### Fixture and pinned answers (branch refactor-records, step 0)

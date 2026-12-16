@@ -1,13 +1,13 @@
 """The single reader and writer of saved records.
 
-A record is one file, `<stage>_<key>.rec`, in layout.memo_dir(store, stage):
+A record is one file, `<kind>_<key>.rec`, in layout.memo_dir(store, kind):
 
-    line 1  provenance JSON: stage, version, code, parts, inputs, content, ...
+    line 1  provenance JSON: kind, version, code, parts, inputs, content, ...
     line 2  the data as JSON
 
 `content` is the sha256 of line 2's bytes, so a downstream key that names this
 record by content is indifferent to when, where or by which commit it was made.
-The key carries the stage version and the input records' content digests,
+The key carries the record kind's version and the input records' content digests,
 never upstream code and never an mtime (tar keeps whole seconds only).
 """
 import contextlib
@@ -44,19 +44,19 @@ class NotCached(LookupError):
     pass
 
 
-def key(stage, version, parts, inputs=None):
-    """16 hex over [stage, version, parts, input content digests by name]."""
-    raw = json.dumps([stage, str(version), parts, sorted((inputs or {}).items())],
+def key(kind, version, parts, inputs=None):
+    """16 hex over [kind, version, parts, input content digests by name]."""
+    raw = json.dumps([kind, str(version), parts, sorted((inputs or {}).items())],
                      sort_keys=True, default=str)
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
-def path(store, stage, k):
-    return os.path.join(layout.memo_dir(store, stage), f"{stage}_{k}{EXT}")
+def path(store, kind, k):
+    return os.path.join(layout.memo_dir(store, kind), f"{kind}_{k}{EXT}")
 
 
-def exists(store, stage, k):
-    return os.path.exists(path(store, stage, k))
+def exists(store, kind, k):
+    return os.path.exists(path(store, kind, k))
 
 
 def _lines(f):
@@ -66,19 +66,19 @@ def _lines(f):
     return head, body[:-1] if body.endswith(b"\n") else body
 
 
-def provenance(store, stage, k):
+def provenance(store, kind, k):
     """Line 1 only; line 2 is never read."""
-    with open(path(store, stage, k), "rb") as fh:
+    with open(path(store, kind, k), "rb") as fh:
         return json.loads(fh.readline())
 
 
-def content_digest(store, stage, k):
-    return provenance(store, stage, k)["content"]
+def content_digest(store, kind, k):
+    return provenance(store, kind, k)["content"]
 
 
-def load(store, stage, k):
+def load(store, kind, k):
     """The data, checked against the content digest line 1 records."""
-    f = path(store, stage, k)
+    f = path(store, kind, k)
     head, body = _lines(f)
     if hashlib.sha256(body).hexdigest() != json.loads(head)["content"]:
         raise CorruptRecord(f"{f}: line 2 does not match its content digest")
@@ -112,10 +112,10 @@ def _env():
                 host=socket.gethostname())
 
 
-def provenance_of(stage, version, code, parts, inputs, exp, body):
+def provenance_of(kind, version, code, parts, inputs, exp, body):
     """Line 1 for data serialised as `body` (bytes)."""
     e = _env()
-    return dict(stage=stage, version=str(version), code=code, parts=parts,
+    return dict(kind=kind, version=str(version), code=code, parts=parts,
                 inputs=dict(sorted((inputs or {}).items())),
                 content=hashlib.sha256(body).hexdigest(),
                 experiment=dict(name=getattr(exp, "name", None), stamp=getattr(exp, "stamp", None)),
@@ -127,13 +127,13 @@ def _body(data):
     return json.dumps(data, separators=(",", ":")).encode()
 
 
-def save(store, stage, k, data, version, code=None, parts=None, inputs=None, exp=None):
+def save(store, kind, k, data, version, code=None, parts=None, inputs=None, exp=None):
     """Write a record atomically and return its path. An existing record with
     the same content is kept; one with other content raises RecordConflict."""
     body = _body(data)
-    head = json.dumps(provenance_of(stage, version, code, parts, inputs, exp, body),
+    head = json.dumps(provenance_of(kind, version, code, parts, inputs, exp, body),
                       default=str).encode()
-    f = path(store, stage, k)
+    f = path(store, kind, k)
     os.makedirs(os.path.dirname(f), exist_ok=True)
     tmp = f"{f}.{socket.gethostname()}.{os.getpid()}.{threading.get_ident()}.tmp"
     try:
@@ -151,7 +151,7 @@ def save(store, stage, k, data, version, code=None, parts=None, inputs=None, exp
             os.remove(tmp)
         except OSError:
             pass
-    have = content_digest(store, stage, k)
+    have = content_digest(store, kind, k)
     want = hashlib.sha256(body).hexdigest()
     if have != want:
         raise RecordConflict(f"{f}: already holds content {have[:12]}, this writer made "
@@ -170,23 +170,23 @@ def cached_only():
         _only.on = prev
 
 
-def fetch(stage, parts, exp, entry, inputs, version, code=None):
+def fetch(kind, parts, exp, entry, inputs, version, code=None):
     """(data, cached): the saved record, else entry() computed and saved.
     `exp` is an experiment.Experiment; `code` the entry's digest, for line 1."""
-    k = key(stage, version, parts, inputs)
-    if exists(exp.store, stage, k):
-        return load(exp.store, stage, k), True
+    k = key(kind, version, parts, inputs)
+    if exists(exp.store, kind, k):
+        return load(exp.store, kind, k), True
     if getattr(_only, "on", False):
-        raise NotCached(f"{stage} {k}: not computed yet for this experiment and these settings")
+        raise NotCached(f"{kind} {k}: not computed yet for this experiment and these settings")
     data = json.loads(_body(entry()))      # served as a hit would serve it
     try:
-        save(exp.store, stage, k, data, version, code, parts, inputs, exp)
+        save(exp.store, kind, k, data, version, code, parts, inputs, exp)
     except OSError as exc:
-        WRITE_FAILS.append(f"{path(exp.store, stage, k)}: {type(exc).__name__}: {exc}")
-        print(f"[records] NOT SAVED {stage} {k}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+        WRITE_FAILS.append(f"{path(exp.store, kind, k)}: {type(exc).__name__}: {exc}")
+        print(f"[records] NOT SAVED {kind} {k}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
     return data, False
 
 
-def get(stage, parts, exp, entry, inputs, version, code=None):
+def get(kind, parts, exp, entry, inputs, version, code=None):
     """The saved record, else entry() computed and saved."""
-    return fetch(stage, parts, exp, entry, inputs, version, code)[0]
+    return fetch(kind, parts, exp, entry, inputs, version, code)[0]

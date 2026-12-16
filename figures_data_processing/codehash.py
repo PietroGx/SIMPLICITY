@@ -135,7 +135,7 @@ class ClosureError(LookupError):
 
 
 def _in_repo(path):
-    if not path:
+    if not path or path.startswith("<"):         # <string>, <frozen ...>: no file, not cwd-relative
         return False
     p = os.path.realpath(path)
     return p.startswith(REPO_ROOT + os.sep) and "site-packages" not in p.split(os.sep)
@@ -328,10 +328,23 @@ def _code_key(code):
     if top == "<lambda>":
         f = _file(code.co_filename)
         n = _lambda_node(f, code)
+        d = _holding_def(f, n)
+        if d:                       # a default or decorator: hashed with its def
+            return f"{f.rel}:{d}"
         return f"{f.rel}:<lambda>#{hashlib.sha256(f.dump(n).encode()).hexdigest()[:8]}"
     if top.startswith("<"):
         return None
     return f"{_rel(code.co_filename)}:{top}"
+
+
+def _holding_def(f, lam):
+    """The top-level def or class whose decorators, defaults or bases hold the
+    module-scope lambda `lam`, or None."""
+    for name, ns in f.defs.items():
+        for d in ns:
+            if any(x is lam for o in _split_scope(d)[0] for x in ast.walk(o)):
+                return name
+    return None
 
 
 def _lambda_node(f, code):
@@ -408,9 +421,9 @@ def _closure(entry, outside=()):
                 raise ClosureError(f"{code.co_filename}: {code.co_qualname} is not reachable as a definition")
             if key not in out:
                 f = _file(code.co_filename)
-                top = _top(code)
-                node = (_lambda_node(f, code) if top == "<lambda>" else
-                        _def_node(f, top, code.co_firstlineno if top == code.co_qualname else None))
+                name = key.split(":", 1)[1]
+                node = (_lambda_node(f, code) if name.startswith("<lambda>") else
+                        _def_node(f, name, code.co_firstlineno if name == code.co_qualname else None))
                 out[key] = f.dump(node)
                 todo.append((f, node, v.__globals__, key))
             return key
