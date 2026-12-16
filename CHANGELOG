@@ -5,6 +5,24 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.22 — 2026-12-16 — pietro gerletti
+
+### Each run records its k_d; the figure store states the rule
+
+- `simplicity/simulation.py`: `Simplicity.run()` writes `k_d.json`
+  (`k_d_standard`, `k_d_long`, `k_d_rule`) into the run's output folder after
+  the final time.
+- `figures_data_processing/experiment.py`: `<store>/experiment.json` gains
+  `k_d_rule`, from `Experiment.k_d_rule()`: the simulations' `k_d.json`;
+  `"linear-search-v0"` when none has the file (every run before this
+  version); null when the raw output is not on the machine. Simulations under
+  two rules are refused; a rule already recorded is kept.
+- `tests/test_diagnosis_rate.py` 50 ok (the real simulation now writes the
+  file); `test_experiment.py` 13 ok; `test_fixture_answers.py` PASS;
+  `versions.py check` 19 of 19 ledgered, no key moved.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.21 — 2026-12-16 — pietro gerletti
 
 ### The diagnosis rate constant k_d is found by a root finder

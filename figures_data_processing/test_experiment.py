@@ -76,6 +76,41 @@ def main():
         except ValueError:
             refused = True
         check(refused and Experiment.of(s5) == e5, "a different experiment.json is refused, the first kept")
+
+        # k_d_rule: read from each simulation's k_d.json
+        import panels
+        raw = os.path.join(top, "test_raw")
+        def kd_exp(tag, rules):
+            st = os.path.join(top, f"test_kd_{tag}", "figures", f"test_exp_test-kd-{tag}", "exploration")
+            os.makedirs(st)
+            for i, r in enumerate(rules):
+                d = os.path.join(raw, tag, f"seed_{i:04d}")
+                os.makedirs(d)
+                if r:
+                    json.dump({"k_d_standard": 0.005, "k_d_long": 0.001, "k_d_rule": r}, open(os.path.join(d, "k_d.json"), "w"))
+            return Experiment("test_exp", f"test-kd-{tag}", st), len(rules)
+        seeds0, ssod0 = Experiment.seeds, Experiment.ssod
+        n = {}
+        Experiment.seeds = lambda self, sc: [f"seed_{i:04d}" for i in range(n[self.stamp])] if sc == panels.SCEN_ORDER[0] else []
+        Experiment.ssod = lambda self, sc, seed: os.path.join(raw, self.stamp[len("test-kd-"):], seed)
+        try:
+            for tag, rules, want in (("new", ["brentq-v1"] * 2, "brentq-v1"), ("old", [None] * 2, "linear-search-v0"),
+                                     ("none", [], None)):
+                e, k = kd_exp(tag, rules); n[e.stamp] = k
+                got = json.load(open(e.write()))
+                check(e.k_d_rule() == want and got == dict(name=e.name, stamp=e.stamp, k_d_rule=want), f"k_d_rule {tag}: {want}")
+            e, k = kd_exp("mixed", ["brentq-v1", None]); n[e.stamp] = k
+            try:
+                e.write(); mixed = False
+            except ValueError:
+                mixed = True
+            check(mixed, "simulations under two k_d rules are refused")
+            e, k = kd_exp("kept", []); n[e.stamp] = k
+            os.makedirs(e.store, exist_ok=True)
+            json.dump(dict(name=e.name, stamp=e.stamp, k_d_rule="brentq-v1"), open(os.path.join(e.store, "experiment.json"), "w"))
+            check(json.load(open(e.write()))["k_d_rule"] == "brentq-v1", "a recorded rule is kept when the raw output is not here")
+        finally:
+            Experiment.seeds, Experiment.ssod = seeds0, ssod0
     finally:
         shutil.rmtree(top)
     print(f"\n{ok} ok, {fail} failed")

@@ -20,6 +20,8 @@
 @author: pietro
 @author: jbescudie
 """
+import json
+import os
 import simplicity.extrande               as e
 import simplicity.population             as pop
 from   simplicity.random_gen             import randomgen
@@ -85,6 +87,8 @@ class Simplicity:
         # print('Saving final time datapoint...')
         om.save_final_time(self.simulation_output, 
                                       self.output_directory)
+        with open(os.path.join(self.output_directory, "k_d.json"), "w") as fh:
+            json.dump(self.simulation_output.k_d_record, fh)
         # print('DONE.')
         # print('')
         # om.save_DEBUG_update_ih(self.simulation_output, 
