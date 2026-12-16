@@ -129,7 +129,6 @@ def main():
     ap.add_argument("--panel-seeds", type=int, default=50,
                     help="runs per scenario in the Figure 5 comparison")
     a = ap.parse_args()
-    panels.EXP_NUM, panels.EXP_NAME = a.stamp, compute.EXP_NAME
     store = sweep.store_dir(sweep.DEFAULT_STORE, a.stamp, compute.EXP_NAME)
 
     print("\n=== at Figure 5's rules, explore IS run_daily")

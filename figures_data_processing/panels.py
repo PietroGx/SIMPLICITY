@@ -20,6 +20,7 @@ import codehash as ch
 import compute
 import layout
 import simplicity.clustering as cl
+from experiment import Experiment
 
 SCEN_ORDER = ["control", "SOT", "HIV_low", "HIV_high", "edge_case"]
 CELLS = ["ll", "ls", "sl", "ss"]
@@ -1134,11 +1135,12 @@ def across_size(store, q):
                  lambda: _across_size_of(across(store, q)))
 
 
+# read by nothing: the experiment is Experiment.of(store); kept for callers that still set them
 EXP_NUM = 1
 EXP_NAME = compute.EXP_NAME
 
 
-def _daily_series(store, k, scen, seed, mt):
+def _daily_series(exp, k, scen, seed, mt):
     """One simulation's per-clade DAILY trajectories, memoised.
 
     Keyed on only what the clustering depends on -- k, the simulation, m_T -- so moving
@@ -1147,7 +1149,7 @@ def _daily_series(store, k, scen, seed, mt):
     the key.
     """
     def build():
-        ssod = compute.ssod_for(scen, seed, EXP_NUM, EXP_NAME)
+        ssod = compute.ssod_for(scen, seed, exp.stamp, exp.name)
         if ssod is None:
             raise FileNotFoundError(f"no simulation output for {scen}/{seed}")
         # m_T must be in the params, not only in the argument: run_context
@@ -1159,7 +1161,7 @@ def _daily_series(store, k, scen, seed, mt):
             raise RuntimeError(err)
         return payload
 
-    return _memo(store, "daily", [k, scen, seed, mt], build)
+    return _memo(exp.store, "daily", [k, scen, seed, mt], build)
 
 
 def run_daily(store, q):
@@ -1194,7 +1196,7 @@ def run_daily(store, q):
     mf = read_mf(q)
     burnin = str(q.get("burnin", "1")) not in ("0", "", "false", "False")
 
-    ser = _daily_series(store, int(p["k"]), scen, seed, mt)
+    ser = _daily_series(Experiment.of(store), int(p["k"]), scen, seed, mt)
     # first appearance and truncation from the build, for the breakout metric;
     # added here rather than in compute.run_daily so the daily memos stand
     bc = {str(c.get("name", "")): c for c in runs[i]["clades"]}

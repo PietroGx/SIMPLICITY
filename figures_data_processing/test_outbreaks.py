@@ -20,6 +20,7 @@ sys.path[:0] = [HERE, ROOT]
 import panels                                                     # noqa: E402
 import explore                                                    # noqa: E402
 import outbreaks as ob                                            # noqa: E402
+from experiment import Experiment                                 # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
 BASE_COMMIT = "ab0d256"   # v2.6.34, before outbreaks.py
@@ -557,10 +558,10 @@ def panel_order():
     """explore_panel's runs come in explore._seed_names order."""
     real = explore._seed_names, explore.pool
     names = ["test_s2", "test_s0", "test_s1"]
-    explore._seed_names = lambda sc, store=None: names
-    explore.pool = lambda store, sc, seed, k, mt: dict(phi=None, end=9, t=np.arange(5.0), clades=[])
+    explore._seed_names = lambda exp, sc: names
+    explore.pool = lambda exp, sc, seed, k, mt: dict(phi=None, end=9, t=np.arange(5.0), clades=[])
     try:
-        got = explore._panel_build("test_store", explore.read_params({}), 50)
+        got = explore._panel_build(Experiment("test_name", "test-1", "test_store"), explore.read_params({}), 50)
     finally:
         explore._seed_names, explore.pool = real
     check(all([r["seed"] for r in v["runs"]] == names for v in got.values()),

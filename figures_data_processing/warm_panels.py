@@ -54,6 +54,7 @@ import layout
 import panels
 import procpool
 import sweep
+from experiment import Experiment
 
 # The read parameters the rail offers. The build axes are not listed here: they
 # are read off the cache, so a build that is missing is not warmed and a build
@@ -167,13 +168,9 @@ def _unsaved(n0):
     return f"{len(new)} memo write(s) failed: {new[0]}" if new else None
 
 
-def _init(store, stamp, exp_name):
+def _init(store):
     global STORE
     STORE = store
-    # panels reads the RAW run output for the daily record, and defaults to
-    # experiment 1; the studio server (SIMPLICITY-suite) rebinds these per process and so must this.
-    panels.EXP_NUM = stamp   # panels.py keeps the name: its AST is its cache key
-    panels.EXP_NAME = exp_name
 
 
 def main():
@@ -235,6 +232,7 @@ def main():
     print(f"[warm] {len(jobs)} jobs, {a.procs} processes, shard {si}/{sn}")
     if a.dry_run:
         return 0
+    Experiment(a.exp_name, str(a.stamp), store).write()
 
     t0 = time.time()
     nbad = 0
@@ -242,7 +240,7 @@ def main():
     shrink = lambda n, left: print(f"[warm] a worker was killed (out of memory?): "
                                    f"{left} unfinished jobs again on {n} process(es)", flush=True)
     for i, (job, res, killed) in enumerate(procpool.run(
-            _one, jobs, a.procs, _init, (store, a.stamp, a.exp_name), shrink), 1):
+            _one, jobs, a.procs, _init, (store,), shrink), 1):
         kind, q, dt, err = res or (job[0], job[1], 0.0, killed)
         seen[kind] = seen.get(kind, 0) + dt
         if err:

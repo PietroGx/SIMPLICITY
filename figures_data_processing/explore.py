@@ -47,6 +47,7 @@ import clade_preprocess as cp
 import simplicity.clustering as cl
 import simplicity.dir_manager as dm
 from _scenarios import one_sod
+from experiment import Experiment
 
 KERNELS = ("box", "gauss", "savgol", "median", "none")
 SPACES = ("lin", "log")
@@ -298,7 +299,7 @@ def _hosts_arr(m, n):
     return out
 
 
-def _run_meta_build(scen, seed, k, mt):
+def _run_meta_build(exp, scen, seed, k, mt):
     """Per clade name: [t_emerge, t_tx1, nlong, ndef, founding, hosts].
 
     t_emerge is intra-host emergence, its root lineage's Time_emergence (the
@@ -307,7 +308,7 @@ def _run_meta_build(scen, seed, k, mt):
     in a long shedder, as compute._one counts them. From the run's raw output,
     clustered as the build clusters it. hosts is _hosts_of on the run's daily
     sample times, packed as [first nonzero index, [counts to the last nonzero]]."""
-    ssod = compute.ssod_for(scen, seed, panels.EXP_NUM, panels.EXP_NAME)
+    ssod = compute.ssod_for(scen, seed, exp.stamp, exp.name)
     if ssod is None:
         raise FileNotFoundError(f"no simulation output for {scen}/{seed}: the "
                                 f"exploration reads the run itself")
@@ -337,13 +338,13 @@ def _run_meta_build(scen, seed, k, mt):
 _META = {}
 
 
-def run_meta(store, scen, seed, k, mt):
-    key = (store, scen, seed, k, mt)
+def run_meta(exp, scen, seed, k, mt):
+    key = (exp, scen, seed, k, mt)
     if key not in _META:
         if len(_META) > 2000:
             _META.clear()
-        _META[key] = _xmemo(store, "meta", [k, scen, seed, mt], ("_run_meta_build", "_hosts_of"),
-                            lambda: _run_meta_build(scen, seed, k, mt))
+        _META[key] = _xmemo(exp.store, "meta", [k, scen, seed, mt], ("_run_meta_build", "_hosts_of"),
+                            lambda: _run_meta_build(exp, scen, seed, k, mt))
     return _META[key]
 
 
@@ -362,20 +363,20 @@ def _store_seeds(store, scen):
 
 
 @functools.lru_cache(maxsize=16)
-def _seed_names(scen, store=None):
+def _seed_names(exp, scen):
     """A scenario's seed names in folder order: from the store when its exports
     hold any, else listed under 04_Output."""
-    names = _store_seeds(store, scen) if store else []
+    names = _store_seeds(exp.store, scen)
     if names:
         return names
-    sod = one_sod(panels.EXP_NAME, scen, panels.EXP_NUM)
+    sod = one_sod(exp.name, scen, exp.stamp)
     if sod is None:
         raise FileNotFoundError(f"{scen} has no simulation output here and no seeds in the store")
     return [os.path.basename(d) for d in dm.get_seeded_simulation_output_dirs(sod)]
 
 
-def seed_name(scen, i, store=None):
-    names = _seed_names(scen, store)
+def seed_name(exp, scen, i):
+    names = _seed_names(exp, scen)
     if not 0 <= int(i) < len(names):
         raise ValueError(f"seed index {i} outside 0..{len(names) - 1}")
     return names[int(i)]
@@ -384,17 +385,17 @@ def seed_name(scen, i, store=None):
 _POOL = {}
 
 
-def pool(store, scen, seed, k, mt):
+def pool(exp, scen, seed, k, mt):
     """Figure 5's candidates from one run, compact: the daily axis, phi, end,
     and each non-founding clade with a defining mutation, its series as an
     array. Held in memory, about 0.2 MB a run, so a panel over 250 runs does
     not re-read 250 daily records on every slider move."""
-    key = (store, scen, seed, k, mt)
+    key = (exp, scen, seed, k, mt)
     if key not in _POOL:
         if len(_POOL) > 2000:
             _POOL.clear()
-        ser = panels._daily_series(store, k, scen, seed, mt)
-        meta = run_meta(store, scen, seed, k, mt)
+        ser = panels._daily_series(exp, k, scen, seed, mt)
+        meta = run_meta(exp, scen, seed, k, mt)
         cl = []
         for c in ser["clades"]:
             m = meta.get(str(c.get("name", "")))
@@ -471,12 +472,13 @@ def explore(store, q):
     if scen not in compute.SCEN_ORDER:
         raise ValueError(f"unknown scenario {scen!r}")
     i = int(q.get("seed", 0))
-    seed = seed_name(scen, i, store)
+    exp = Experiment.of(store)
+    seed = seed_name(exp, scen, i)
     key = json.dumps([store, scen, seed, r], sort_keys=True)
     if key in _RUNS:
         return _RUNS[key]
-    ser = panels._daily_series(store, r["k"], scen, seed, r["mt"])
-    meta = run_meta(store, scen, seed, r["k"], r["mt"])
+    ser = panels._daily_series(exp, r["k"], scen, seed, r["mt"])
+    meta = run_meta(exp, scen, seed, r["k"], r["mt"])
     t_all = np.asarray(ser["t"], float)
     phi = ser.get("phi")
     j0 = _slice(t_all, phi, r)
@@ -528,12 +530,12 @@ def explore(store, q):
     return res
 
 
-def _panel_build(store, r, seeds):
+def _panel_build(exp, r, seeds):
     out = {}
     for sc in compute.SCEN_ORDER:
         runs = []
-        for seed in _seed_names(sc, store)[:seeds]:
-            P = pool(store, sc, seed, r["k"], r["mt"])
+        for seed in _seed_names(exp, sc)[:seeds]:
+            P = pool(exp, sc, seed, r["k"], r["mt"])
             phi = P["phi"]
             # the build measures on its post-burn-in window, which is empty for
             # a run that never reaches phi: its clades stay, with no episodes
@@ -572,8 +574,9 @@ def explore_panel(store, q):
     r = read_params(q)
     seeds = int(q.get("seeds", 50))
     rules = {k: v for k, v in r.items() if k != "mf"}
+    exp = Experiment.of(store)
     scen = _xmemo(store, "panel", [rules, seeds],
                   ("_panel_build", "detect", "smooth", "episodes", "_peaks", "_slice", "_trunc", "_pre",
                    "_cross", "pool", "_hosts_arr", "_run_meta_build", "_hosts_of"),
-                  lambda: _panel_build(store, r, seeds))
+                  lambda: _panel_build(exp, r, seeds))
     return dict(kind="explore_panel", rules=r, seeds=seeds, scenarios=scen)

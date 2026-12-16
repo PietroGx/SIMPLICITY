@@ -72,8 +72,6 @@ OUTSIDE = {
     "one_sod": "location: a scenario's output folder",
     "dm": "simplicity.dir_manager: folder layout",
     "_data_dir": "location: Data/, from the working directory",
-    "EXP_NUM": "experiment identity, set at run time",
-    "EXP_NAME": "experiment identity",
 }
 
 KINDS = {

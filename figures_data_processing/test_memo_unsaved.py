@@ -12,6 +12,7 @@ import contextlib, io, os, stat, sys, tempfile
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import panels, explore, warm_explore, warm_panels
+from experiment import Experiment
 
 ok = fail = 0
 
@@ -43,7 +44,7 @@ def main():
         explore.pool = lambda *a: panels.write_memo(os.path.join(ro, "test_c.json"), {})
         try:
             with contextlib.redirect_stderr(io.StringIO()):
-                res = warm_explore._one((d, "test", "test", "control", "test_seed", 5, 0.01))
+                res = warm_explore._one((Experiment("test", "test", d), "control", "test_seed", 5, 0.01))
         finally:
             explore.pool = real
         check(res[3] and "memo write" in res[3], f"warm_explore._one fails the run: {res[3]}")

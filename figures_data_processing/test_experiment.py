@@ -62,8 +62,20 @@ def main():
             json.dump({"seeds": [{"scenario": "SOT", "seed": "seed_2"}, {"scenario": "SOT", "seed": "seed_10"},
                                  {"scenario": "control", "seed": "seed_1"}]}, fh)
         import explore
-        check(e.seeds("SOT") == ["seed_10", "seed_2"] == explore._seed_names("SOT", s1),
+        check(e.seeds("SOT") == ["seed_10", "seed_2"] == explore._seed_names(e, "SOT"),
               f"same as explore._seed_names: {e.seeds('SOT')}")
+
+        print("write:")
+        s5 = os.path.join(top, "test_experiment_odd", "exploration")
+        e5 = Experiment("test_written", "test-5", s5)
+        f5 = e5.write()
+        check(Experiment.of(s5) == e5 and e5.write() == f5, "experiment.json written, read back, rewritten unchanged")
+        try:
+            Experiment("test_other", "test-5", s5).write()
+            refused = False
+        except ValueError:
+            refused = True
+        check(refused and Experiment.of(s5) == e5, "a different experiment.json is refused, the first kept")
     finally:
         shutil.rmtree(top)
     print(f"\n{ok} ok, {fail} failed")

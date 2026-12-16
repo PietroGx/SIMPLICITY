@@ -5,6 +5,38 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.17 — 2026-12-16 — pietro gerletti
+
+### The experiment is an argument (branch refactor-records, step 4)
+
+**Keys move from this step.** `daily`, the explore panel and its anchors
+re-key; `compute.code_hash` and every other `panels.scoped_hash` are unchanged,
+so the clade builds and the other panel records stand. The branch is not for
+existing stores until the one recomputation.
+
+- Nothing reads `panels.EXP_NUM` / `panels.EXP_NAME` any more (they stay as
+  names, as does `explore._seed_names.cache_clear`, for the suite).
+  `panels.run_daily`, `explore.explore` and `explore.explore_panel` keep
+  `(store, q)` and call `Experiment.of(store)`; below them
+  `panels._daily_series`, `explore._run_meta_build`, `run_meta`, `pool`,
+  `_seed_names`, `seed_name` and `_panel_build` take the `Experiment`, and the
+  in-process caches are keyed on it.
+- `Experiment.write()` writes `<store>/experiment.json`; `prepare.py --local`,
+  `warm_explore.py` and `warm_panels.py` call it. A store with neither that
+  file nor a `<name>_<stamp>` directory name now raises instead of computing
+  on whatever the globals held.
+- `test_experiment_argument.py` (11 ok): two experiments computed at once in
+  two threads, the globals set wrong on purpose, 43 of 43 answers right for
+  each. `test_fixture_answers.py` PASS (198 answers, 3 passes), with the line
+  that set the globals removed.
+- Failing by design until step 5 replaces their pins with the ledger check:
+  the checks in `test_episodes_means.py`, `test_outbreaks.py`, `test_step5.py`
+  and `test_clades.py` that pin code hashes "as at" an earlier commit.
+- For the suite, later: `Gate` and the startup rebinding of the globals in
+  `tools/studio/server.py` can go.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.16 — 2026-12-16 — pietro gerletti
 
 ### The registry of record kinds (branch refactor-records, step 3)

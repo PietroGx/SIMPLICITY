@@ -132,7 +132,6 @@ def compute_pass(store, out, only):
     sys.path[:0] = [HERE, ROOT]
     import importlib
     import panels, compute, outbreaks, clades
-    panels.EXP_NUM, panels.EXP_NAME = STAMP, EXP_NAME
     with open(os.path.join(store, "tx", "index.json")) as fh:
         tx_recorded = json.load(fh).get("code")
     hashes = {"build_hash": compute.code_hash(), "panels_hash": panels.code_hash(),

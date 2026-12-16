@@ -9,6 +9,7 @@ import contextlib, io, json, os, stat, sys, tempfile
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import panels, explore, outbreaks, clades, procpool, warm_explore, _scenarios   # noqa: E401
+from experiment import Experiment                                  # noqa: E402
 
 ok = fail = 0
 NRUNS = 50
@@ -106,9 +107,9 @@ def one(d):
     called = []
     with stubbed(explore, pool=lambda *a: called.append(("pool",) + a)), \
             stubbed(clades, run_clades=lambda s, q, memo=None: called.append(("clades", q))):
-        r8 = warm_explore._one((d, "test", "test", "SOT", "test_seed_0002", 7, 0.01, True))
-        r8f = warm_explore._one((d, "test", "test", "SOT", "test_seed_0002", 5, 0.01, False))
-        r7 = warm_explore._one((d, "test", "test", "SOT", "test_seed_0002", 7, 0.01))
+        r8 = warm_explore._one((Experiment("test", "test", d), "SOT", "test_seed_0002", 7, 0.01, True))
+        r8f = warm_explore._one((Experiment("test", "test", d), "SOT", "test_seed_0002", 5, 0.01, False))
+        r7 = warm_explore._one((Experiment("test", "test", d), "SOT", "test_seed_0002", 7, 0.01))
     cl = [c[1] for c in called if c[0] == "clades"]
     check(r8[3] is None and r8f[3] is None and r7[3] is None and sum(c[0] == "pool" for c in called) == 3,
           "three runs pooled, none failed")
@@ -119,7 +120,7 @@ def one(d):
     with stubbed(explore, pool=lambda *a: None), \
             stubbed(clades, run_clades=lambda s, q, memo=None: panels.write_memo(os.path.join(ro, "test_c.json"), {})), \
             contextlib.redirect_stderr(io.StringIO()):
-        r = warm_explore._one((d, "test", "test", "SOT", "test_seed_0002", 7, 0.01, True))
+        r = warm_explore._one((Experiment("test", "test", d), "SOT", "test_seed_0002", 7, 0.01, True))
     os.chmod(ro, stat.S_IRWXU)
     check(r[3] and "memo write" in r[3], f"a run_clades memo not saved fails the run: {r[3]}")
 
@@ -141,7 +142,7 @@ def main_run(d, fail_outbreak=False):
     sys.argv = ["warm_explore.py", "--store", d, "--stamp", "test", "--seeds", "3", "--procs", "1"]
     try:
         with stubbed(explore, pool=lambda *a: log["pool"].append(a),
-                     _seed_names=lambda sc, store=None: [f"test_seed_{i:04d}" for i in range(3)],
+                     _seed_names=lambda exp, sc: [f"test_seed_{i:04d}" for i in range(3)],
                      explore_panel=lambda s, q: log["panel"].append(q) or dict(scenarios=made_up_panel(3))), \
                 stubbed(clades, run_clades=lambda s, q, memo=None: log["clades"].append(q)), \
                 stubbed(outbreaks, outbreak_grid=lambda s, q: log["grid"].append(q), outbreaks=ob), \

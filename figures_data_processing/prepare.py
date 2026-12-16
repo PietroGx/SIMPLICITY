@@ -84,6 +84,10 @@ def local_steps(a, p):
 def run_local(a, p, steps):
     cmds = local_steps(a, p)
     env = dict(os.environ, STORE=a.store, STAMP=p["stamp"], EXP_NAME=p["name"], SEEDS=str(a.seeds))
+    if not a.dry_run:
+        sys.path.insert(0, HERE)
+        from experiment import Experiment
+        print(f"[prepare] {Experiment(p['name'], p['stamp'], p['store']).write()}", flush=True)
     done, failed, skipped = [], [], []
     for step in steps:
         miss = [n for n in NEEDS.get(step, ()) if n in steps and n not in done]

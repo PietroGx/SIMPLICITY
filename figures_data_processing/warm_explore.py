@@ -55,6 +55,7 @@ import explore                                                    # noqa: E402
 import procpool                                                   # noqa: E402
 import outbreaks                                                  # noqa: E402
 import clades                                                     # noqa: E402
+from experiment import Experiment                                 # noqa: E402
 
 FIG5_Q = dict(  # the detection tabs' defaults, which Figure 5 measures with
     k=None, mt=None, win="15", prom="0.1", lo="0.1", burnin="1",
@@ -156,11 +157,11 @@ def outbreak_queries(base, scenarios, seeds):
 
 
 def _one(job):
-    store, stamp, name, scen, seed, k, mt, *op = job
-    panels.EXP_NUM, panels.EXP_NAME = stamp, name
+    exp, scen, seed, k, mt, *op = job
+    store = exp.store
     t0, n0 = time.time(), len(panels.WRITE_FAILS)
     try:
-        explore.pool(store, scen, seed, k, mt)
+        explore.pool(exp, scen, seed, k, mt)
         explore._POOL.clear(), explore._META.clear()      # the memos on disk are the product
         q = run_clades_query(store, scen, seed, k, mt) if op and op[0] else None
         if q:
@@ -191,23 +192,24 @@ def main():
     a = ap.parse_args()
     from _scenarios import resolve_stamp
     a.stamp = resolve_stamp(a.stamp, a.exp_name)
-    panels.EXP_NUM, panels.EXP_NAME = a.stamp, a.exp_name
     store = os.path.expanduser(a.store) if a.store else \
         sweep.store_dir(sweep.DEFAULT_STORE, a.stamp, a.exp_name)
+    exp = Experiment(a.exp_name, str(a.stamp), store)
+    exp.write()
     si, sn = (int(x) for x in a.shard.split("/"))
 
     pairs = grid_pairs() if a.pairs == "all" else [(a.k, a.mt)]
     jobs = [] if a.panel_only and sn > 1 else [
-        (store, a.stamp, a.exp_name, sc, seed, k, mt, (k, mt) == (a.k, a.mt))
+        (exp, sc, seed, k, mt, (k, mt) == (a.k, a.mt))
         for k, mt in pairs for sc in compute.SCEN_ORDER
-        for seed in explore._seed_names(sc, store)[:a.seeds]][si::sn]
+        for seed in explore._seed_names(exp, sc)[:a.seeds]][si::sn]
     print(f"[warm_explore] {a.exp_name} #{a.stamp}  {len(pairs)} (k, m_T) pair(s)  "
           f"{len(jobs)} runs (shard {si}/{sn})  store={store}", flush=True)
     t0, bad = time.time(), []
     shrink = lambda n, left: print(f"[warm_explore] a worker was killed (out of memory?): "
                                    f"{left} unfinished runs again on {n} process(es)", flush=True)
     for i, (job, res, killed) in enumerate(procpool.run(_one, jobs, a.procs, on_shrink=shrink), 1):
-        sc, seed, s, err = res or (job[3], job[4], 0, killed)
+        sc, seed, s, err = res or (job[1], job[2], 0, killed)
         if err:
             bad.append(f"{sc}/{seed}: {err}")
         if err or i % 25 == 0 or i == len(jobs):

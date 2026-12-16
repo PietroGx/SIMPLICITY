@@ -186,7 +186,6 @@ def tripwire_pass(store, out):
     import panels, explore, compute, export_transmissions as et, export_clade_explorer as ece
     import simplicity.dir_manager as dm
     from _scenarios import one_sod
-    panels.EXP_NUM, panels.EXP_NAME = tfa.STAMP, tfa.EXP_NAME
     seen, dispatch = {}, {}
     om, ox = panels._memo, explore._xmemo
 
