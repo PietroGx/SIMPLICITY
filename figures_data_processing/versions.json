@@ -1,5 +1,5 @@
 {
-  "api": 2,
+  "api": 3,
   "kinds": {
     "across_ci": [
       {
@@ -168,7 +168,7 @@
     ]
   },
   "surface": {
-    "api": 2,
-    "digest": "5a7ce6860b12"
+    "api": 3,
+    "digest": "b7c9dcb6adb4"
   }
 }

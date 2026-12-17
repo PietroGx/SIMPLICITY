@@ -6,6 +6,7 @@ request. A derived value is in no record's key and in no record kind's closure
     outbreak_rules, outbreaks_served, outbreak_grid_served
     run_clades_served, run_clades_pick, scenario_clades_of, pick_fields, pick_seeds
     run_daily, explore                       one simulation's episodes from its daily record
+    capped                                   which simulations behind an answer have a capped daily record
 
 This module writes no record and opens no simulation output; it imports numpy
 and pure helpers only (test_import_rules.py). The record-kind modules import it
@@ -229,6 +230,23 @@ def explore(r, scen, i, seed, ser, meta):
                 end=ser.get("end"), n_tx_run=ser.get("n_tx_run"),
                 n_groups=ser.get("n_groups"), n_kept=ser.get("n_kept"),
                 capped=ser.get("capped"), clades=out)
+
+
+# ------------------------------------------------------------------ capped daily records
+
+def capped(kept):
+    """The `capped` value of an answer built on daily records: `kept` is
+    {scenario: [per simulation behind the answer, n_kept of its daily record
+    when that record is capped (compute.run_daily keeps at most max_clades
+    clades), else 0]}. None when none is capped, else n_simulations capped,
+    of_simulations behind the answer, max_clades (the capped records' n_kept)
+    and by_scenario (scenarios with one or more)."""
+    n = {sc: sum(1 for v in vs if v) for sc, vs in kept.items()}
+    if not any(n.values()):
+        return None
+    return dict(n_simulations=sum(n.values()), of_simulations=sum(len(vs) for vs in kept.values()),
+                max_clades=max(v for vs in kept.values() for v in vs),
+                by_scenario={sc: c for sc, c in n.items() if c})
 
 
 # ------------------------------------------------------------------ outbreaks

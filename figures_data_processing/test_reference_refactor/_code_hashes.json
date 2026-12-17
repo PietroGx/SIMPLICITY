@@ -20,7 +20,7 @@
  "kind:run_clades": "1",
  "kind:transmission_table": "1",
  "marker": {
-  "api": 2,
+  "api": 3,
   "kinds": {
    "across_ci": "1",
    "across_rows": "1",
@@ -42,8 +42,8 @@
    "run_clades": "1",
    "transmission_table": "1"
   },
-  "ledger": "877bf081bb40",
-  "package": "2.7.25"
+  "ledger": "2c616dea2877",
+  "package": "2.7.27"
  },
  "panels_hash": "85331a645ac9",
  "tx_hash": "v1",

@@ -33,6 +33,7 @@ content of every run's daily record and anchors.
 import functools
 import json
 import os
+import re
 
 import numpy as np
 
@@ -339,13 +340,68 @@ def panel_content(store, q):
     return _content(Experiment.of(store), "explore_panel", _panel_parts(q)[1])
 
 
+# ------------------------------------------------------------------ derived: capped daily records
+
+_CAPPED = {}
+_CAPPED_AT = re.compile(rb'"n_kept":(\d+),"capped":(true|false)')
+
+
+def _peek_capped(f):
+    """n_kept of the daily record in file `f` when it is capped, else 0. Line 2
+    is read only as far as `capped`, which compute.run_daily writes before the
+    clades; the whole record only when the pattern is not found."""
+    with sf.reader(f) as fh:
+        fh.readline()
+        buf = b""
+        while True:
+            b = fh.read(1 << 16)
+            buf += b
+            m = _CAPPED_AT.search(buf)
+            if m or not b:
+                break
+    if m is None:
+        with sf.reader(f) as fh:
+            fh.readline()
+            d = json.loads(fh.read())
+        return int(d.get("n_kept") or 0) if d.get("capped") else 0
+    return int(m.group(1)) if m.group(2) == b"true" else 0
+
+
+def daily_capped(exp, scen, seed, k, mt):
+    """_peek_capped of one simulation's daily record, held per record file; None
+    when the record is absent."""
+    f = records.path(exp.store, "daily", records.key_of(exp, "daily", [k, scen, seed, mt])[0])
+    if f not in _CAPPED:
+        try:
+            _CAPPED[f] = _peek_capped(f)
+        except FileNotFoundError:
+            return None
+    return _CAPPED[f]
+
+
+def capped(store, r, seeds, scenario=None, seed=None):
+    """views.capped over the simulations an answer at rules `r` reads: the first
+    `seeds` of each scenario (explore_panel's), or of `scenario`, or its
+    seed-th (a seed index)."""
+    exp = Experiment.of(store)
+    kept = {}
+    for sc in ([scenario] if scenario is not None else compute.SCEN_ORDER):
+        names = _seed_names(exp, sc)[:seeds]
+        if seed is not None:
+            names = names[seed:seed + 1]
+        kept[sc] = [daily_capped(exp, sc, s, r["k"], r["mt"]) or 0 for s in names]
+    return views.capped(kept)
+
+
 def explore_panel(store, q):
     """Figure 5 under the rules in `q`: /api/panel?n=3b's shape -- per
     scenario, per run, each candidate clade as [nlong, ndef, anchor, [[a_day,
     top, amp, days, pre, b_day], ...], name, t_emerge, t_tx1, t_cross] -- so the Figure 5 tab plots it unchanged and
     applies F, H and m_F itself (N, the cryptic threshold, sets t_cross here). Cached on disk per rule set; the first
     answer for new rules re-measures every run (seconds once the runs' daily
-    records and anchors are on disk, see warm_explore.py)."""
+    records and anchors are on disk, see warm_explore.py). `capped`, added
+    when served: views.capped over the runs' daily records."""
     r, parts = _panel_parts(q)
     scen = _xmemo(Experiment.of(store), "explore_panel", parts, (), None)
-    return dict(kind="explore_panel", rules=r, seeds=parts[1], scenarios=scen)
+    return dict(kind="explore_panel", rules=r, seeds=parts[1], scenarios=scen,
+                capped=capped(store, r, parts[1]))

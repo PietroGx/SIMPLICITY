@@ -592,9 +592,10 @@ def memo_and_keys(top, inp):
     import test_kinds as tk
     before = kinds.digests()
     calls = []
-    real = ob._panel, ob._panel_content
+    real = ob._panel, ob._panel_content, ob.explore.capped
     ob._panel = lambda s, q: calls.append(q) or inp
     ob._panel_content = lambda s, q: "test"        # the made-up explore_panel answer is no saved record
+    ob.explore.capped = lambda *a, **k: None       # and its simulations have no daily records
     try:
         q = dict(k="7", mt="0.01", burnin="1", gate="start", seeds="50", brkF="0.05", brkH="60", pick="first")
         r1 = ob.outbreaks(store, q)
@@ -656,7 +657,7 @@ def memo_and_keys(top, inp):
         print("    a would_be:", json.dumps(next(c for r in r2["scenarios"]["control"]["runs"] for c in r["clades"]
                                                  if c["would_be"])))
     finally:
-        ob._panel, ob._panel_content = real
+        ob._panel, ob._panel_content, ob.explore.capped = real
     re = explore.explore_panel
     seen = []
     explore.explore_panel = lambda s, q: seen.append(q) or dict(scenarios={})

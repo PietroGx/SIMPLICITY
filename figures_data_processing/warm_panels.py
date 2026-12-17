@@ -223,10 +223,11 @@ def _one(job):
         elif kind == "clade_counts":
             clades.clade_counts(STORE, q)
         elif kind == "daily":
-            panels.run_daily(STORE, q)
-        return kind, q, time.time() - t0, _unsaved(n0)
+            a = panels.run_daily(STORE, q)
+            return kind, q, time.time() - t0, _unsaved(n0), a["n_kept"] if a.get("capped") else 0
+        return kind, q, time.time() - t0, _unsaved(n0), None
     except Exception as exc:
-        return kind, q, time.time() - t0, f"{type(exc).__name__}: {exc}"
+        return kind, q, time.time() - t0, f"{type(exc).__name__}: {exc}", None
 
 
 def _fails():
@@ -313,13 +314,15 @@ def main():
 
     t0 = time.time()
     nbad = 0
-    seen = {}
+    seen, capped, at = {}, {}, 0
     shrink = lambda n, left: print(f"[warm] a worker was killed (out of memory?): "
                                    f"{left} unfinished jobs again on {n} process(es)", flush=True)
     for i, (job, res, killed) in enumerate(procpool.run(
             _one, jobs, a.procs, _init, (store,), shrink), 1):
-        kind, q, dt, err = res or (job[0], job[1], 0.0, killed)
+        kind, q, dt, err, cap = res or (job[0], job[1], 0.0, killed, None)
         seen[kind] = seen.get(kind, 0) + dt
+        if cap:
+            capped[q["scenario"]], at = capped.get(q["scenario"], 0) + 1, max(at, cap)
         if err:
             nbad += 1
             if nbad <= 20:
@@ -334,6 +337,9 @@ def main():
                if os.path.isdir(d) for f in os.listdir(d) if not f.endswith(".tmp"))
     print("[warm] core-seconds by kind: "
           + ", ".join(f"{k}={v:.0f}" for k, v in sorted(seen.items())))
+    if capped:
+        print(f"[warm] WARNING {sum(capped.values())} daily record(s) capped at {at} clades, the largest kept: "
+              + ", ".join(f"{sc} {capped[sc]}" for sc in panels.SCEN_ORDER if capped.get(sc)))
     print(f"[warm] done in {(time.time()-t0)/60:.1f} min, "
           f"panel caches {size/1e6:.1f} MB, {nbad} failed")
     return 1 if nbad else 0

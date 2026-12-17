@@ -1,4 +1,5 @@
 {
+ "capped": null,
  "kind": "outbreaks",
  "notes": {
   "by_group": "per group, the mean over kept runs of each run's outbreaks (cryptic outbreaks) in clades of that group, zeros included; the groups' means sum to the scenario's",

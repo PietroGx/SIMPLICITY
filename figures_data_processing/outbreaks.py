@@ -20,7 +20,8 @@ The pure core works on explore_panel's `scenarios` dict:
 `outbreaks` and `outbreak_grid` wrap it with explore.explore_panel, as saved
 records through explore._xmemo, keyed on the request without m_F and on the
 content of the explore_panel record they read. A record holds the scenarios and
-the tests; the request's rules and the notes are added when served (views.py).
+the tests; the request's rules, the notes and `capped` (explore.capped: the
+simulations behind the answer whose daily record is capped) are added when served.
 """
 import math
 
@@ -382,7 +383,9 @@ def outbreaks(store, q):
     `pick`) on explore_panel's answer for the rest of `q`. `scenario`, and
     `seed` (a seed_index) with it, restrict the runs; then tests is null."""
     r = read_rules(q)
-    return views.outbreaks_served(explore._xmemo(store, "outbreaks", [_rules(r)], (), None), r, ALPHA)
+    out = views.outbreaks_served(explore._xmemo(store, "outbreaks", [_rules(r)], (), None), r, ALPHA)
+    out["capped"] = explore.capped(store, r, r["seeds"], r["scenario"], r["seed"])
+    return out
 
 
 def _grid_build(store, r):
@@ -399,4 +402,6 @@ def outbreak_grid(store, q):
     Figure 5's stars use p_holm_all (Holm over ALL scenario pairs, the
     owner's decision); p_holm_control is the control-only family."""
     r = read_rules(q, grid=True)
-    return views.outbreak_grid_served(explore._xmemo(store, "outbreak_grid", [_rules(r)], (), None), r, ALPHA)
+    out = views.outbreak_grid_served(explore._xmemo(store, "outbreak_grid", [_rules(r)], (), None), r, ALPHA)
+    out["capped"] = explore.capped(store, r, r["seeds"])
+    return out

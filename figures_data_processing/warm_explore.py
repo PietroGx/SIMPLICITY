@@ -131,6 +131,13 @@ def panels_to_warm(pairs, k0, mt0, sets=None):
     return out
 
 
+def capped_line(capped, at):
+    """The warning for {scenario: daily records capped}, capped at `at` clades
+    (compute.MAX_DAILY_CLADES in production), per scenario in SCEN_ORDER."""
+    return (f"{sum(capped.values())} daily record(s) capped at {at} clades, the largest kept: "
+            + ", ".join(f"{sc} {capped[sc]}" for sc in panels.SCEN_ORDER if capped.get(sc)))
+
+
 def mt_row_queries(pairs, k0, mt0):
     """The default-rule panels of the m_T row of S7/S8: at k0, each m_T of
     `pairs` other than mt0. Each is also a panel of panels_to_warm(pairs, ...);
@@ -181,9 +188,9 @@ def _one(job):
         q = run_clades_query(store, scen, seed, k, mt) if op and op[0] else None
         if q:
             clades.run_clades(store, q)
-        return scen, seed, round(time.time() - t0, 1), _unsaved(n0)
+        return scen, seed, round(time.time() - t0, 1), _unsaved(n0), explore.daily_capped(exp, scen, seed, k, mt)
     except Exception as exc:                                     # noqa: BLE001
-        return scen, seed, round(time.time() - t0, 1), f"{type(exc).__name__}: {exc}"
+        return scen, seed, round(time.time() - t0, 1), f"{type(exc).__name__}: {exc}", None
 
 
 def warm_figure5(store, qs, k0, mt0, row, seeds, bad):
@@ -256,8 +263,11 @@ def main():
     t0, bad = time.time(), []
     shrink = lambda n, left: print(f"[warm_explore] a worker was killed (out of memory?): "
                                    f"{left} unfinished runs again on {n} process(es)", flush=True)
+    capped, at = {}, 0
     for i, (job, res, killed) in enumerate(procpool.run(_one, jobs, a.procs, on_shrink=shrink), 1):
-        sc, seed, s, err = res or (job[1], job[2], 0, killed)
+        sc, seed, s, err, cap = res or (job[1], job[2], 0, killed, None)
+        if cap:
+            capped[sc], at = capped.get(sc, 0) + 1, max(at, cap)
         if err:
             bad.append(f"{sc}/{seed}: {err}")
         if err or i % 25 == 0 or i == len(jobs):
@@ -266,6 +276,8 @@ def main():
     if not a.no_panel and sn == 1 and not bad:
         warm_figure5(store, panels_to_warm(pairs, a.k, a.mt), a.k, a.mt, mt_row_queries(pairs, a.k, a.mt),
                      a.seeds, bad)
+    if capped:
+        print(f"[warm_explore] WARNING {capped_line(capped, at)}", flush=True)
     unsaved = sum("memo write" in b for b in bad)
     print(f"[warm_explore] {len(jobs) - len(bad)}/{len(jobs)} runs in {time.time() - t0:.0f} s, "
           f"{unsaved} with memo writes failed{'; FAILED: ' + '; '.join(bad[:5]) if bad else ''}",

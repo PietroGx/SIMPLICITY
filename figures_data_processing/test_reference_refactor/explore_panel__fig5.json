@@ -1,4 +1,5 @@
 {
+ "capped": null,
  "kind": "explore_panel",
  "rules": {
   "anchor": "emergence",

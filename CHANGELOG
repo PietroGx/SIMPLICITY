@@ -5,6 +5,55 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.28 — 2026-12-17 — pietro gerletti
+
+### Answers built on daily records say how many of them are capped
+
+`compute.run_daily` keeps at most `MAX_DAILY_CLADES` = 200 clades (the largest
+peak frequency first) and the daily record says so (`n_groups`, `n_kept`,
+`capped`; `capped` is `n_kept == max_clades`, so it is also true when exactly
+200 were eligible). `run_daily` and `explore` already served the flag; the
+answers aggregated over many daily records did not (owner, 2026-12-17: keep the
+cap, show a warning).
+
+- `capped`, a derived value (in no record, no key, no closure), on every
+  answer of `explore.explore_panel`, `outbreaks.outbreaks` and
+  `outbreaks.outbreak_grid` (`/api/explore_panel`, `/api/outbreaks`,
+  `/api/outbreak_grid`): `null` when no simulation behind the answer has a
+  capped daily record, else `{n_simulations, of_simulations, max_clades,
+  by_scenario}`: how many are capped, of how many the answer reads, the capped
+  records' `n_kept` (200 in production), and per scenario with one or more.
+  The simulations are those the answer reads: every scenario's first `seeds`,
+  or only `scenario`'s, or only its `seed`-th with `/api/outbreaks?scenario=&seed=`.
+  `views.capped` builds it, `explore.capped` reads the records.
+- Cost: `explore._peek_capped` reads a daily record's line 2 only as far as
+  `n_kept`/`capped`, which come before the clades; held per record file in the
+  process. Measured (`test_daily_capped.py`): a 200-clade x 2,000-day record
+  (3.6 MB on disk) in 0.4 ms against 209 ms for the whole record; the
+  fixture's 10 simulations 0.4 ms cold, 0.1 ms held. So about 0.1 s the first
+  time a process serves an answer over 250 simulations at one (k, m_T), not
+  the ~50 s of reading 250 whole records.
+- Warm logs: `warm_explore.py` and `warm_panels.py` (its daily jobs) print one
+  line at the end, `WARNING <n> daily record(s) capped at <n_kept> clades, the
+  largest kept: <scenario> <count>, ...`.
+- On the fixture the cap is reached: at k 5, m_T 0 one HIV_high simulation's
+  daily record is capped, so `outbreaks__r2` and `explore_panel__r2` carry
+  `capped = {n_simulations 1, of_simulations 10, max_clades 200}`.
+- **`api` is 3** (`versions.json`): the new key moves the surface
+  (5a7ce6860b12 -> b7c9dcb6adb4). SIMPLICITY-suite's `tools/studio/server.py`
+  reads `API = 2` and answers TOO_OLD on this checkout until it is 3.
+- No record kind's code moved: `versions.py check` 19 of 19.
+- Pins: the 24 explore_panel, outbreaks and outbreak_grid answers gain
+  `capped`; `index.json` re-pinned for `api`.
+- Tests: `test_daily_capped.py` (new, 14): the cap forced through a lower
+  `max_clades` in the test process (`compute.run_daily` wrapped, on a scratch
+  copy), its records, the three answers at every restriction, no saved record
+  holding `capped`, both warm warnings, null on the fixture at the operating
+  point, and the timing. `test_outbreaks.py` stubs `explore.capped` where it
+  stubs the explore_panel answer.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.27 — 2026-12-17 — pietro gerletti
 
 ### The warm plan covers p3b, clade_counts and the m_T row of S7/S8
