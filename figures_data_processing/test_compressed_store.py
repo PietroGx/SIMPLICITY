@@ -188,8 +188,8 @@ def main():
         log = []
         layout.prune(store, True, log)
         gone = sum(int(l.split()[1]) for l in log if "clade build that is gone" in l)
-        check(gone == 24 * 15 + 1, f"layout prune: {gone} saved records keyed on those builds deleted "
-                                   f"(15 a build as warmed, and the p3b the answers pass saved at m_T = 0)")
+        check(gone == 24 * 16, f"layout prune: {gone} saved records keyed on those builds deleted "
+                               f"(16 a build as warmed, p3b included since v2.7.27)")
         left = warm_panels.plan(store, warm_panels.KINDS, missing=True)[1]
         by = collections.Counter(k for k, _ in left)
         check(dict(by) == {"across_ci": 144, "across_size": 144},

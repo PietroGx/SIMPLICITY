@@ -28,7 +28,9 @@ every saved set (detection_presets.json): at each pair, and at the set's own
 prominence, ceiling f); S3's other rules are applied in the browser. Each panel's
 outbreak grid (outbreaks.outbreak_grid: every F x H x pick) is warmed with it.
 After the default panel, its outbreaks (outbreaks.outbreaks) as the detection
-pages ask at their defaults: every scenario, each one, each run.
+pages ask at their defaults: every scenario, each one, each run. And at each
+other m_T of the pairs at the operating k, the every-scenario answer
+at the default rules: the m_T row of S7/S8 (mt_row_queries).
 
 --shard I/N takes every N-th job from I; figures_data_processing/slurm_explore.sh runs the
 shards as an array, then one --panel-only task for the panels, and
@@ -129,6 +131,13 @@ def panels_to_warm(pairs, k0, mt0, sets=None):
     return out
 
 
+def mt_row_queries(pairs, k0, mt0):
+    """The default-rule panels of the m_T row of S7/S8: at k0, each m_T of
+    `pairs` other than mt0. Each is also a panel of panels_to_warm(pairs, ...);
+    the every-scenario outbreaks answer is warmed after it."""
+    return [dict(FIG5_Q, k=str(k), mt=str(mt)) for k, mt in pairs if k == k0 and float(mt) != float(mt0)]
+
+
 def _fails():
     """How many saves failed so far: records' and panels.write_memo's."""
     return len(records.WRITE_FAILS) + len(panels.WRITE_FAILS)
@@ -177,6 +186,39 @@ def _one(job):
         return scen, seed, round(time.time() - t0, 1), f"{type(exc).__name__}: {exc}"
 
 
+def warm_figure5(store, qs, k0, mt0, row, seeds, bad):
+    """Each panel of `qs` and its outbreak grid; after the default panel at
+    (k0, mt0) its outbreaks (outbreak_queries), after a panel of `row`
+    (mt_row_queries) its every-scenario outbreaks. A failure is appended to `bad`."""
+    base = dict(FIG5_Q, k=str(k0), mt=str(mt0))
+    row = {json.dumps(explore.read_params(x), sort_keys=True) for x in row}
+    for i, q in enumerate(qs, 1):
+        t1, n0 = time.time(), _fails()
+        try:
+            ans = explore.explore_panel(store, dict(q, seeds=str(seeds)))
+            outbreaks.outbreak_grid(store, dict(q, seeds=str(seeds)))
+            if explore.read_params(q) == explore.read_params(base):
+                oq, t2 = outbreak_queries(base, ans["scenarios"], seeds), time.time()
+                for x in oq:
+                    outbreaks.outbreaks(store, x)
+                print(f"[warm_explore] outbreaks at the default rules: {len(oq)} answers "
+                      f"in {time.time() - t2:.1f} s", flush=True)
+            elif json.dumps(explore.read_params(q), sort_keys=True) in row:
+                outbreaks.outbreaks(store, dict(q, seeds=str(seeds)))
+            err = _unsaved(n0)
+            if err:
+                bad.append(f"panel k={q['k']} m_T={q['mt']}: {err}")
+                err = f"  FAILED {err}"
+            else:
+                err = ""
+        except Exception as exc:                             # noqa: BLE001
+            err = f"  FAILED {type(exc).__name__}: {exc}"
+            bad.append(f"panel k={q['k']} m_T={q['mt']}: {exc}")
+        print(f"[warm_explore] Figure 5 panel {i}/{len(qs)} k={q['k']} m_T={q['mt']} "
+              f"win={q['win']} prom={q['prom']} N={q.get('nmin', 'default')}: "
+              f"{time.time() - t1:.1f} s{err}", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--stamp", default="latest")
@@ -222,31 +264,8 @@ def main():
             print(f"  {i}/{len(jobs)}  {sc}/{seed}  {s} s{'  ' + err if err else ''}"
                   f"   elapsed {time.time() - t0:.0f} s", flush=True)
     if not a.no_panel and sn == 1 and not bad:
-        qs = panels_to_warm(pairs, a.k, a.mt)
-        base = dict(FIG5_Q, k=str(a.k), mt=str(a.mt))
-        for i, q in enumerate(qs, 1):
-            t1, n0 = time.time(), _fails()
-            try:
-                ans = explore.explore_panel(store, dict(q, seeds=str(a.seeds)))
-                outbreaks.outbreak_grid(store, dict(q, seeds=str(a.seeds)))
-                if explore.read_params(q) == explore.read_params(base):
-                    oq, t2 = outbreak_queries(base, ans["scenarios"], a.seeds), time.time()
-                    for x in oq:
-                        outbreaks.outbreaks(store, x)
-                    print(f"[warm_explore] outbreaks at the default rules: {len(oq)} answers "
-                          f"in {time.time() - t2:.1f} s", flush=True)
-                err = _unsaved(n0)
-                if err:
-                    bad.append(f"panel k={q['k']} m_T={q['mt']}: {err}")
-                    err = f"  FAILED {err}"
-                else:
-                    err = ""
-            except Exception as exc:                             # noqa: BLE001
-                err = f"  FAILED {type(exc).__name__}: {exc}"
-                bad.append(f"panel k={q['k']} m_T={q['mt']}: {exc}")
-            print(f"[warm_explore] Figure 5 panel {i}/{len(qs)} k={q['k']} m_T={q['mt']} "
-                  f"win={q['win']} prom={q['prom']} N={q.get('nmin', 'default')}: "
-                  f"{time.time() - t1:.1f} s{err}", flush=True)
+        warm_figure5(store, panels_to_warm(pairs, a.k, a.mt), a.k, a.mt, mt_row_queries(pairs, a.k, a.mt),
+                     a.seeds, bad)
     unsaved = sum("memo write" in b for b in bad)
     print(f"[warm_explore] {len(jobs) - len(bad)}/{len(jobs)} runs in {time.time() - t0:.0f} s, "
           f"{unsaved} with memo writes failed{'; FAILED: ' + '; '.join(bad[:5]) if bad else ''}",

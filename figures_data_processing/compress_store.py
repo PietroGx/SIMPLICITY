@@ -123,6 +123,10 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--drop-off-grid", action="store_true")
     a = ap.parse_args()
+    if os.path.realpath(os.getcwd()) != os.path.realpath(ROOT):
+        print(f"[compress] run from the repository root ({ROOT}), not {os.getcwd()}: "
+              f"cd {ROOT} && python -I figures_data_processing/compress_store.py ...", file=sys.stderr)
+        return 2
     run(a.store, a.dry_run, a.drop_off_grid)
     return 0
 

@@ -8,7 +8,7 @@ compute function is stubbed; a throwaway store, never Data/.
 import contextlib, io, json, os, stat, sys, tempfile
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
-import panels, explore, outbreaks, clades, procpool, warm_explore, _scenarios   # noqa: E401
+import compute, panels, explore, outbreaks, clades, procpool, warm_explore, _scenarios   # noqa: E401
 from experiment import Experiment                                  # noqa: E402
 
 ok = fail = 0
@@ -128,7 +128,7 @@ def one(d):
     check(r[3] and "memo write" in r[3], f"a run_clades memo not saved fails the run: {r[3]}")
 
 
-def main_run(d, fail_outbreak=False):
+def main_run(d, fail_outbreak=False, pairs="op"):
     """warm_explore.main on the fixture, every compute function stubbed."""
     log = dict(pool=[], clades=[], panel=[], grid=[], outbreaks=[])
     ro = os.path.join(d, "test_ro2")
@@ -142,7 +142,7 @@ def main_run(d, fail_outbreak=False):
         return {}
     inline = lambda fn, jobs, procs, on_shrink=None: ((j, fn(j), None) for j in jobs)
     argv, out = sys.argv, io.StringIO()
-    sys.argv = ["warm_explore.py", "--store", d, "--stamp", "test", "--seeds", "3", "--procs", "1"]
+    sys.argv = ["warm_explore.py", "--store", d, "--stamp", "test", "--seeds", "3", "--procs", "1", "--pairs", pairs]
     try:
         with stubbed(explore, pool=lambda *a: log["pool"].append(a),
                      _seed_names=lambda exp, sc: [f"test_seed_{i:04d}" for i in range(3)],
@@ -175,6 +175,13 @@ def main_stubbed(d):
           "warmed right after the default panel")
     rc, log, out = main_run(d, fail_outbreak=True)
     check(rc == 1 and "5 memo write(s) failed" in out, "5 outbreaks memos (seed 1 of each scenario) not saved: exit 1")
+    rc, log, out = main_run(d, pairs="all")
+    row = [dict(PAGE, seeds="3", mt=str(m)) for m in compute.MT_GRID if m != 0.01]
+    got = [okey(q) for q in log["outbreaks"]]
+    check(rc == 0 and len(got) == 21 + len(row) and all(okey(q) in got for q in row)
+          and len({okey(q) for q in log["panel"]} & {okey(q) for q in row}) == len(row),
+          f"--pairs all: also the m_T row of S7/S8, {len(row)} every-scenario outbreaks at k=7, "
+          f"each after its own panel, keyed as the page's")
 
 
 def main():

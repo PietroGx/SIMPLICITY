@@ -5,6 +5,52 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.27 — 2026-12-17 — pietro gerletti
+
+### The warm plan covers p3b, clade_counts and the m_T row of S7/S8
+
+Three requests the suite makes were saved in no store (owner, 2026-12-17).
+
+- `warm_panels.KINDS` gains `p3b` and `clade_counts`, so `slurm_warm.sh` (the
+  warm array of `run_precompute.sh`) and the pack job's `--missing` pass run
+  them with no change to either script; `--missing`, `--list` and `--shard`
+  work for them as for the others.
+  - `p3b` (`panels.panel3_breakouts`, the Paper tool's Figure 3 breakouts): one
+    job per clade build, as p3 is planned but without the 8 m_F values, which
+    p3b's key does not carry (nor the burn-in). 144 jobs on a 144-build store,
+    an eighth of p3's 1,152; each reads one build as p3 does (p3: 0.18 s cold).
+    Same plan as p3 rather than the defaults only: the Paper tool asks at the
+    build defaults, but the cost of the whole grid is a few core-minutes.
+  - `clade_counts` (`clades._counts_build`, the Clustering overview): every
+    scenario the per-seed export holds, at every (k, m_T) pair the builds hold
+    plus the operating point (`count_pairs`): 18 x 5 = 90 jobs on a 144-build
+    store, 0.3-2.4 s each measured on production stores, so under 4
+    core-minutes. No runs/: no jobs.
+- `warm_explore.py`: the Figure 5 phase is now `warm_figure5`. After each panel
+  of the m_T row of S7/S8 (`mt_row_queries`: the default rules at the
+  operating k, each other m_T of the pairs), its every-scenario outbreaks
+  answer (brkF 0.05, brkH 60, pick first: the page's defaults) is warmed. At
+  `--pairs all`, which `run_precompute.sh` gives the explore_panel job
+  (`slurm_explore.sh`, PANEL_ONLY=1), that is 5 answers, each from an
+  explore_panel record the same phase has just warmed. `warm_explore.py` has no
+  `--missing`: an answer already saved is read back.
+  - Read off `tab_sa.js` in SIMPLICITY-suite: with F and H on the grid's lists
+    (every level of `sa_levels.json` is) S7/S8 ask `/api/outbreak_grid` for
+    every row, the m_T row included; `/api/outbreaks` only for an F or H off
+    the lists. Those grids were already warmed at every pair under `--pairs
+    all`. No other row has a gap at the default rules or the saved sets.
+- The fixture store (`Data/test_refactor_fixture_#1`) was warmed with
+  `warm_panels.py --what p3b,clade_counts --missing`: 168 p3b and 105
+  clade_counts records, what its warm step now makes.
+- `compress_store.py` refuses to run (exit 2, with the command to use) when the
+  current directory is not the repository root.
+- No record kind's code moved: `versions.py check` 19 of 19.
+- Tests: `test_warm_plan.py` (new, 11: after the warm each request is answered
+  under `records.cached_only()`), `test_warm_answers.py` +1 (`--pairs all`
+  warms the m_T row), `test_compressed_store.py`'s prune count is 24 x 16.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.26 — 2026-12-17 — pietro gerletti
 
 ### fig1_model frames are written as compressed npz

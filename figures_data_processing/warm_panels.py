@@ -18,6 +18,9 @@ Measured cold, run #2, 168 builds:
     across_ci not timed  key [build, its m_T set's rows]   168 keys  (S6's band)
     across_size not timed key [build, its m_T set's rows]  168 keys  (the m_T tab's size curve and table)
     daily       0.8-3.3s key [k, scenario, seed, m_T]    one per seed the build holds
+    p3b       not timed  key [build]                       168 keys  (the Paper tool's Figure 3 breakouts)
+    clade_counts 0.3-2.4s key [scenario, k, m_T]           one per scenario and (k, m_T) of the builds,
+                                                                     and the operating point (Clustering overview)
 
 m_T is both a build parameter and an argument, and the two always move
 together: the build is NAMED by m_T. So panels 1 and 3 are warmed at each
@@ -56,6 +59,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ROOT]          # this checkout's simplicity/, not the installed one
 
+import clades
 import compute
 import layout
 import panels
@@ -74,7 +78,8 @@ BURNIN = (True, False)
 BASE = {"k": "7", "win": "15", "prom": "0.1", "lo": "0.1", "hi": "0.9",
         "window": "post"}
 
-KINDS = ("p2", "p1", "p1c", "p1h", "p3", "across_rows", "across_ci", "across_size", "daily")
+KINDS = ("p2", "p1", "p1c", "p1h", "p3", "p3b", "across_rows", "across_ci", "across_size", "clade_counts",
+         "daily")
 ALIASES = {"across": "across_rows"}      # --what across, as before the across answer became a derived value
 
 
@@ -121,12 +126,17 @@ def plan(store, kinds, missing=False):
         jobs += [("p1h", _q(p, n="1h", burnin=int(b))) for p in ps for b in BURNIN]
     if "p3" in kinds:
         jobs += [("p3", _q(p, n=3, mf=mf)) for p in ps for mf in MF_VALUES]
+    if "p3b" in kinds:
+        jobs += [("p3b", _q(p, n="3b")) for p in ps]
     if "across_rows" in kinds:
         jobs += [("across_rows", _q(p)) for p in ps]
     if "across_ci" in kinds:
         jobs += [("across_ci", _q(p)) for p in ps]
     if "across_size" in kinds:
         jobs += [("across_size", _q(p)) for p in ps]
+    if "clade_counts" in kinds:
+        jobs += [("clade_counts", dict(scenario=sc, k=str(k), mt=str(mt)))
+                 for k, mt in count_pairs(ps) for sc in exported(store)]
     if "daily" in kinds and ps:
         n_seeds = {sc: len(r) for sc, r in
                    panels._build_seeds(store, panels.clean_params(ps[0])).items()}
@@ -139,11 +149,30 @@ def plan(store, kinds, missing=False):
     return ps, jobs
 
 
+def count_pairs(ps):
+    """The (k, m_T) pairs clade_counts is warmed at: every pair the builds hold,
+    and the operating point."""
+    op = (int(compute.DEFAULTS["k"]), float(compute.DEFAULTS["mt"]))
+    return sorted({(int(p["k"]), float(p["mt"])) for p in ps} | {op})
+
+
+def exported(store):
+    """The scenarios the per-seed export (runs/) holds a simulation of; none without runs/."""
+    try:
+        have = panels.run_index(store)["scenarios"]
+    except FileNotFoundError:
+        return []
+    return [sc for sc in panels.SCEN_ORDER if have.get(sc)]
+
+
 def job_record(store, job):
     """(record kind, parts) of the saved record a job makes, as its door keys it."""
     kind, q = job
-    if kind in ("p1", "p1c", "p1h", "p2", "p3"):
+    if kind in ("p1", "p1c", "p1h", "p2", "p3", "p3b"):
         return panels._panel_parts(q)
+    if kind == "clade_counts":
+        k, mt = clades._read(q)
+        return kind, [q["scenario"], k, mt]
     if kind == "daily":
         p, scen, _i, seed, mt = panels._daily_request(store, q)
         return "daily", [int(p["k"]), scen, seed, mt]
@@ -183,7 +212,7 @@ def _one(job):
     t0 = time.time()
     n0 = _fails()
     try:
-        if kind in ("p1", "p1c", "p1h", "p2", "p3"):
+        if kind in ("p1", "p1c", "p1h", "p2", "p3", "p3b"):
             panels.panel(STORE, q)
         elif kind == "across_rows":
             panels._memo(STORE, "across_rows", [panels.clean_params(q)], None)
@@ -191,6 +220,8 @@ def _one(job):
             panels.across_ci(STORE, q)
         elif kind == "across_size":
             panels.across_size(STORE, q)
+        elif kind == "clade_counts":
+            clades.clade_counts(STORE, q)
         elif kind == "daily":
             panels.run_daily(STORE, q)
         return kind, q, time.time() - t0, _unsaved(n0)
@@ -259,12 +290,12 @@ def main():
     if a.list:
         ks = [k for k in KINDS if any(j[0] == k for j in jobs)]
         print(f"[warm] {len(ps)} builds, {len(jobs)} jobs over {sn} shard(s)")
-        print("shard " + " ".join(f"{k:>11s}" for k in ks) + "    total")
+        print("shard " + " ".join(f"{k:>12s}" for k in ks) + "    total")
         for i in range(sn):
             sh = shard(jobs, i, sn)
-            print(f"{i:5d} " + " ".join(f"{sum(j[0] == k for j in sh):11d}" for k in ks)
+            print(f"{i:5d} " + " ".join(f"{sum(j[0] == k for j in sh):12d}" for k in ks)
                   + f" {len(sh):8d}")
-        print("total " + " ".join(f"{sum(j[0] == k for j in jobs):11d}" for k in ks)
+        print("total " + " ".join(f"{sum(j[0] == k for j in jobs):12d}" for k in ks)
               + f" {len(jobs):8d}")
         return 0
     jobs = shard(jobs, si, sn)
@@ -273,7 +304,7 @@ def main():
     for k in KINDS:
         n = sum(1 for j in jobs if j[0] == k)
         if n:
-            print(f"[warm]   {k:11s} {n:6d} jobs")
+            print(f"[warm]   {k:12s} {n:6d} jobs")
     print(f"[warm] {len(jobs)} jobs{' whose record is absent' if a.missing else ''}, "
           f"{a.procs} processes, shard {si}/{sn}")
     if a.dry_run:
