@@ -236,16 +236,19 @@ def explore(r, scen, i, seed, ser, meta):
 
 def capped(kept):
     """The `capped` value of an answer built on daily records: `kept` is
-    {scenario: [per simulation behind the answer, n_kept of its daily record
-    when that record is capped (compute.run_daily keeps at most max_clades
-    clades), else 0]}. None when none is capped, else n_simulations capped,
-    of_simulations behind the answer, max_clades (the capped records' n_kept)
-    and by_scenario (scenarios with one or more)."""
+    {scenario: [per simulation the answer uses, n_kept of its daily record when
+    that record is capped (compute.run_daily keeps at most max_clades clades),
+    0 when not, None when the record is absent]}. None when none is capped,
+    else n_simulations capped, of_simulations the answer uses (n_runs of
+    outbreaks, the length of counts of outbreak_grid, the runs of
+    explore_panel), max_clades (the largest n_kept of the capped records: each
+    record's own cap, compute.MAX_DAILY_CLADES for any written under it) and
+    by_scenario (scenarios with one or more)."""
     n = {sc: sum(1 for v in vs if v) for sc, vs in kept.items()}
     if not any(n.values()):
         return None
     return dict(n_simulations=sum(n.values()), of_simulations=sum(len(vs) for vs in kept.values()),
-                max_clades=max(v for vs in kept.values() for v in vs),
+                max_clades=max(v for vs in kept.values() for v in vs if v),
                 by_scenario={sc: c for sc, c in n.items() if c})
 
 

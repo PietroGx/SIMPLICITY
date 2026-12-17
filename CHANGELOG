@@ -5,6 +5,57 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.30 — 2026-12-17 — pietro gerletti
+
+### `capped` counts the simulations the answer counts
+
+Four points of v2.7.28's derived value `capped` (`/api/explore_panel`,
+`/api/outbreaks`, `/api/outbreak_grid`). Same shape, `null` or
+`{n_simulations, of_simulations, max_clades, by_scenario}`; the surface does
+not move, `api` stays 3.
+
+- `of_simulations` (and with it `n_simulations` and `by_scenario`) is over the
+  simulations the answer uses, no longer the first `seeds` of each scenario.
+  With the burn-in on, `outbreaks` and `outbreak_grid` leave out a simulation
+  with no burn-in day (phi None), so `of_simulations` could exceed the n the
+  figure prints. Now: explore_panel, every simulation in its `runs` (it lists
+  those without phi, with no episodes); outbreaks, the simulations in its
+  `runs` (the sum of `n_runs`), read off the answer itself; outbreak_grid, whose
+  answer lists no names, the first `seeds` less those whose daily record's phi
+  is None when the burn-in is on (`explore.used_by_grid`: scenario_runs's rule
+  on the same phi, which `explore_panel`'s runs carry from the daily record);
+  the test holds it equal to the length of the grid's `counts`. The fixture has
+  such a simulation (SOT seed_0001): with the cap forced, outbreaks at the page's
+  rules said of_simulations 10 where n_runs summed to 8. `_peek_capped` reads
+  phi in the same pass (it comes before `n_kept`).
+- `max_clades` stays the largest `n_kept` among the capped records, not
+  `compute.MAX_DAILY_CLADES`: a capped record's `n_kept` is the cap it was
+  written under, and a record can be served under code with another constant
+  (the cap is not in the daily record's key, and a fixture that never reaches
+  the cap would prove a changed constant into the same version), so the
+  constant would be false for it. In production both are 200.
+- A daily record that is absent is no longer silent: it counts in
+  `of_simulations`, not as capped, and `explore.capped` prints one line on
+  stderr per (store, k, m_T, count) per process. Not as a key `unknown`: the
+  pinned explore_panel and outbreaks answers at r2 carry `capped`, so a new key
+  moves the surface digest and `versions.record_surface` refuses it without a
+  higher `api`. In practice the case needs the record removed while a process
+  holds the answer's key: the three answers are keyed on the daily records'
+  content, so a fresh process recomputes the record (or raises NotCached under
+  `records.cached_only()`) before `capped` is reached.
+- `explore.capped` returns null instead of raising when the store lists no
+  simulations (`_seed_names` raises FileNotFoundError); only outbreak_grid's
+  path reads that list now. The three answers themselves still need it: their
+  keys read every daily record's content through `explore._in_runs`.
+- No record kind's code moved: `versions.py check` 19 of 19. No pin changed
+  (r2 has the burn-in off).
+- Tests: `test_daily_capped.py` 14 -> 17: one capped simulation's daily record
+  also gets phi None; each answer's of_simulations against its own runs, n_runs
+  and counts; max_clades the forced cap, not 200; an absent record; no list of
+  simulations.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.29 — 2026-12-17 — pietro gerletti
 
 ### The warm plan drops the m_T row's every-scenario outbreaks

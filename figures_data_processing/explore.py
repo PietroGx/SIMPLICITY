@@ -34,6 +34,7 @@ import functools
 import json
 import os
 import re
+import sys
 
 import numpy as np
 
@@ -343,13 +344,14 @@ def panel_content(store, q):
 # ------------------------------------------------------------------ derived: capped daily records
 
 _CAPPED = {}
-_CAPPED_AT = re.compile(rb'"n_kept":(\d+),"capped":(true|false)')
+_CAPPED_AT = re.compile(rb'"phi":(null|[-+.eE0-9]+),.{0,400}?"n_kept":(\d+),"capped":(true|false)', re.S)
+_UNKNOWN = set()
 
 
 def _peek_capped(f):
-    """n_kept of the daily record in file `f` when it is capped, else 0. Line 2
-    is read only as far as `capped`, which compute.run_daily writes before the
-    clades; the whole record only when the pattern is not found."""
+    """(n_kept when capped else 0, phi) of the daily record in file `f`. Line 2
+    is read only as far as `capped`, which compute.run_daily writes after phi
+    and before the clades; the whole record only when the pattern is not found."""
     with sf.reader(f) as fh:
         fh.readline()
         buf = b""
@@ -363,11 +365,11 @@ def _peek_capped(f):
         with sf.reader(f) as fh:
             fh.readline()
             d = json.loads(fh.read())
-        return int(d.get("n_kept") or 0) if d.get("capped") else 0
-    return int(m.group(1)) if m.group(2) == b"true" else 0
+        return (int(d.get("n_kept") or 0) if d.get("capped") else 0), d.get("phi")
+    return (int(m.group(2)) if m.group(3) == b"true" else 0), (None if m.group(1) == b"null" else float(m.group(1)))
 
 
-def daily_capped(exp, scen, seed, k, mt):
+def daily_peek(exp, scen, seed, k, mt):
     """_peek_capped of one simulation's daily record, held per record file; None
     when the record is absent."""
     f = records.path(exp.store, "daily", records.key_of(exp, "daily", [k, scen, seed, mt])[0])
@@ -379,17 +381,43 @@ def daily_capped(exp, scen, seed, k, mt):
     return _CAPPED[f]
 
 
-def capped(store, r, seeds, scenario=None, seed=None):
-    """views.capped over the simulations an answer at rules `r` reads: the first
-    `seeds` of each scenario (explore_panel's), or of `scenario`, or its
-    seed-th (a seed index)."""
-    exp = Experiment.of(store)
-    kept = {}
-    for sc in ([scenario] if scenario is not None else compute.SCEN_ORDER):
+def daily_capped(exp, scen, seed, k, mt):
+    """n_kept of one simulation's daily record when capped, else 0; None when absent."""
+    p = daily_peek(exp, scen, seed, k, mt)
+    return None if p is None else p[0]
+
+
+def used_by_grid(exp, r, seeds):
+    """{scenario: simulation names} an outbreak_grid answer at rules `r` counts:
+    the first `seeds`, less with the burn-in on those whose phi is None
+    (outbreaks.scenario_runs's rule, on the daily record's phi, which is the
+    phi explore_panel's runs carry); a simulation whose daily record is absent
+    is kept, its phi unknown."""
+    out = {}
+    for sc in compute.SCEN_ORDER:
         names = _seed_names(exp, sc)[:seeds]
-        if seed is not None:
-            names = names[seed:seed + 1]
-        kept[sc] = [daily_capped(exp, sc, s, r["k"], r["mt"]) or 0 for s in names]
+        pk = [daily_peek(exp, sc, s, r["k"], r["mt"]) for s in names]
+        out[sc] = [s for s, p in zip(names, pk) if not (r["burnin"] and p is not None and p[1] is None)]
+    return out
+
+
+def capped(store, r, used=None, seeds=50):
+    """views.capped over the simulations an answer at rules `r` uses: `used`,
+    {scenario: [simulation names]} as the answer lists them, else
+    used_by_grid(..., seeds). None when the store lists no simulations. A
+    simulation whose daily record is absent counts in of_simulations, not in
+    n_simulations, and is reported once per process on stderr."""
+    exp = Experiment.of(store)
+    try:
+        used = used_by_grid(exp, r, seeds) if used is None else used
+    except FileNotFoundError:
+        return None
+    kept = {sc: [daily_capped(exp, sc, s, r["k"], r["mt"]) for s in names] for sc, names in used.items()}
+    unk = sum(v is None for vs in kept.values() for v in vs)
+    if unk and (store, r["k"], r["mt"], unk) not in _UNKNOWN:
+        _UNKNOWN.add((store, r["k"], r["mt"], unk))
+        print(f"[explore] capped: {unk} simulation(s) at k={r['k']} m_T={r['mt']} have no daily record "
+              f"in {store}; counted as not capped", file=sys.stderr, flush=True)
     return views.capped(kept)
 
 
@@ -404,4 +432,4 @@ def explore_panel(store, q):
     r, parts = _panel_parts(q)
     scen = _xmemo(Experiment.of(store), "explore_panel", parts, (), None)
     return dict(kind="explore_panel", rules=r, seeds=parts[1], scenarios=scen,
-                capped=capped(store, r, parts[1]))
+                capped=capped(store, r, {sc: [x["seed"] for x in v["runs"]] for sc, v in scen.items()}))

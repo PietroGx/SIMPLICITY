@@ -9,10 +9,15 @@ it and some do not. No production code path or key changes; the records go to a
 scratch copy (test_daily_capped_scratch), the fixture store is never written to.
 
   forced    the daily records written hold capped exactly where the fixture's
-            n_kept >= N; explore_panel, outbreaks (every scenario, each one,
-            each simulation) and outbreak_grid carry capped = {n_simulations,
-            of_simulations, max_clades, by_scenario} over the simulations they
-            read, null where none is capped; no saved record holds it
+            n_kept >= N; one capped simulation's record also has phi None (the
+            fixture has one more without a burn-in day). explore_panel counts
+            every simulation it lists, outbreaks (every scenario, each one, each
+            simulation) and outbreak_grid only those they count (n_runs, counts),
+            in capped = {n_simulations, of_simulations, max_clades, by_scenario},
+            null where none is capped; max_clades is the records' own cap N; a
+            daily record absent counts in of_simulations, not as capped, with one
+            stderr line; with no list of simulations explore.capped is null; no
+            saved record holds it
   warm logs warm_explore and warm_panels print one WARNING line with the count
             per scenario
   uncapped  on the fixture as it is, capped is null
@@ -20,7 +25,7 @@ scratch copy (test_daily_capped_scratch), the fixture store is never written to.
 
     systemd-run --user --scope -q -p MemoryMax=2G python -I figures_data_processing/test_daily_capped.py [--keep]
 """
-import argparse, contextlib, functools, io, json, os, shutil, sys, time
+import argparse, contextlib, io, json, os, shutil, sys, time
 
 import numpy as np
 
@@ -62,28 +67,39 @@ def stubbed(mod, **kw):
             setattr(mod, k, v)
 
 
-def forced(store, names, n_kept, N):
-    print(f"forced: max_clades {N}")
+def forced(store, names, n_kept, N, nophi):
+    print(f"forced: max_clades {N}, phi None in {nophi[0]}/{nophi[1]}'s daily record")
     want = {sc: [N if n_kept[sc, s] >= N else 0 for s in names[sc]] for sc in names}
-    allc = views.capped(want)
     ans = explore.explore_panel(store, dict(tfa.FIG5))
     got = {sc: [daily(store, sc, s) for s in names[sc]] for sc in names}
+    used = {sc: [w for d, w in zip(got[sc], want[sc]) if d["phi"] is not None] for sc in names}
+    allc, usedc = views.capped(want), views.capped(used)
+    print(f"       no burn-in day (phi None): {[(sc, s) for sc in names for s, d in zip(names[sc], got[sc]) if d['phi'] is None]}")
     check(all(d["capped"] == bool(w) and (not w or d["n_kept"] == N) for sc in names
               for d, w in zip(got[sc], want[sc])),
           f"the daily records hold capped where the fixture's n_kept >= {N}: "
           f"{sum(bool(w) for v in want.values() for w in v)} of {sum(map(len, want.values()))}")
-    check(allc and 0 < allc["n_simulations"] < allc["of_simulations"],
-          f"some capped, some not: {allc}")
-    check(ans["capped"] == allc, f"explore_panel: {ans['capped']}")
-    check(outbreaks.outbreaks(store, dict(tfa.PAGE))["capped"] == allc, "outbreaks, every scenario")
-    check(outbreaks.outbreak_grid(store, dict(tfa.PAGE))["capped"] == allc, "outbreak_grid")
-    per = [(outbreaks.outbreaks(store, dict(tfa.PAGE, scenario=sc))["capped"], views.capped({sc: want[sc]}))
+    check(usedc and 0 < usedc["n_simulations"] < allc["n_simulations"] and usedc["n_simulations"] < usedc["of_simulations"],
+          f"some capped, some not; the one without phi capped: {allc} / {usedc}")
+    n_ep = sum(len(v["runs"]) for v in ans["scenarios"].values())
+    check(ans["capped"] == allc and allc["of_simulations"] == n_ep,
+          f"explore_panel: {ans['capped']}, of_simulations = its {n_ep} runs (the one without phi included)")
+    ob, gr = outbreaks.outbreaks(store, dict(tfa.PAGE)), outbreaks.outbreak_grid(store, dict(tfa.PAGE))
+    n_ob = sum(v["n_runs"] for v in ob["scenarios"].values())
+    cell = gr["cells"][outbreaks.cell_key(0.05, 60, "first", "start")]
+    n_gr = sum(len(v["counts"]) for v in cell["scenarios"].values())
+    check(ob["capped"] == usedc and usedc["of_simulations"] == n_ob < n_ep,
+          f"outbreaks, every scenario: of_simulations {usedc['of_simulations']} = its n_runs, the one without phi left out")
+    check(gr["capped"] == usedc and n_gr == n_ob, f"outbreak_grid: the same, = its counts ({n_gr})")
+    check(allc["max_clades"] == N != compute.MAX_DAILY_CLADES,
+          f"max_clades {allc['max_clades']}: the records' own cap, not MAX_DAILY_CLADES {compute.MAX_DAILY_CLADES}")
+    per = [(outbreaks.outbreaks(store, dict(tfa.PAGE, scenario=sc))["capped"], views.capped({sc: used[sc]}))
            for sc in names]
     check(all(a == b for a, b in per), f"outbreaks per scenario: {[a and a['n_simulations'] for a, _ in per]}")
-    one = [(outbreaks.outbreaks(store, dict(tfa.PAGE, scenario=sc, seed=str(i)))["capped"], w)
-           for sc in names for i, w in enumerate(want[sc])]
+    one = [(outbreaks.outbreaks(store, dict(tfa.PAGE, scenario=sc, seed=str(i)))["capped"],
+            w and d["phi"] is not None) for sc in names for i, (d, w) in enumerate(zip(got[sc], want[sc]))]
     check(all((a is None) == (not w) and (a is None or (a["n_simulations"], a["of_simulations"]) == (1, 1))
-              for a, w in one), "outbreaks per simulation: {1 of 1} or null, as its own record")
+              for a, w in one), "outbreaks per simulation: {1 of 1} or null, as its own record; null without phi")
     exp = Experiment.of(store)
     saved = [records.load(store, kind, records.key_of(exp if kind == "explore_panel" else store, kind, parts)[0])
              for kind, parts in (
@@ -91,6 +107,26 @@ def forced(store, names, n_kept, N):
         ("outbreaks", [outbreaks._rules(outbreaks.read_rules(tfa.PAGE))]),
         ("outbreak_grid", [outbreaks._rules(outbreaks.read_rules(tfa.PAGE, grid=True))]))]
     check(not any("capped" in json.dumps(d) for d in saved), "no saved record of the three holds capped")
+    sc, s = next((sc, s) for sc in names for s, w in zip(names[sc], want[sc]) if w)
+    f = records.path(store, "daily", records.key_of(exp, "daily", [K, sc, s, MT])[0])
+    os.rename(f, f + ".test_aside")
+    explore._CAPPED.clear()
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            c = explore.explore_panel(store, dict(tfa.FIG5))["capped"]
+            explore.explore_panel(store, dict(tfa.FIG5))
+    finally:
+        os.rename(f + ".test_aside", f)
+        explore._CAPPED.clear()
+    check(c == dict(allc, n_simulations=allc["n_simulations"] - 1, by_scenario={
+        x: n - (x == sc) for x, n in allc["by_scenario"].items() if n - (x == sc)})
+          and err.getvalue().count("have no daily record") == 1,
+          f"a capped simulation's daily record absent (in-process: the answer's key is held): "
+          f"of_simulations kept, not counted capped, one stderr line: {err.getvalue().strip()[:90]}")
+    with stubbed(explore, _seed_names=lambda e, sc: (_ for _ in ()).throw(FileNotFoundError(sc))):
+        check(explore.capped(store, explore.read_params(tfa.FIG5), seeds=50) is None,
+              "no list of simulations in the store: explore.capped (outbreak_grid's) is null, no raise")
     return want
 
 
@@ -131,10 +167,10 @@ def timing(store):
     r = explore.read_params(tfa.FIG5)
     explore._CAPPED.clear()
     t0 = time.perf_counter()
-    explore.capped(store, r, 50)
+    explore.capped(store, r, seeds=50)
     cold = time.perf_counter() - t0
     t0 = time.perf_counter()
-    explore.capped(store, r, 50)
+    explore.capped(store, r, seeds=50)
     held = time.perf_counter() - t0
     print(f"       capped over the fixture's 10 simulations: {cold * 1e3:.1f} ms cold, {held * 1e3:.1f} ms held")
     rng = np.random.default_rng(20261217)
@@ -150,7 +186,7 @@ def timing(store):
     t0 = time.perf_counter()
     records.load(store, "daily", k)
     full = time.perf_counter() - t0
-    check(n == 200, f"a 200-clade x 2,000-day daily record ({os.path.getsize(f) / 1e6:.1f} MB on disk): "
+    check(n == (200, 100.0), f"a 200-clade x 2,000-day daily record ({os.path.getsize(f) / 1e6:.1f} MB on disk): "
                     f"capped read in {peek * 1e3:.1f} ms, the whole record in {full * 1e3:.0f} ms")
     os.remove(f)
     check(cold < 0.3, f"cold, 10 simulations: {cold:.3f} s < 0.3 s")
@@ -181,8 +217,15 @@ def main():
               "explore_panel, outbreaks and outbreak_grid on the fixture: capped null")
         timing(warm)
         bare = tfa.scratch_copy(os.path.join(SCRATCH, "test_bare"), memos=False)
-        with stubbed(compute, run_daily=functools.partial(compute.run_daily, max_clades=N)):
-            want = forced(bare, names, n_kept, N)
+        nophi = next((sc, s) for sc in names for s in names[sc] if n_kept[sc, s] >= N)
+        ssod0 = compute.ssod_for(nophi[0], nophi[1], tfa.STAMP, tfa.EXP_NAME)
+        real = compute.run_daily
+
+        def run_daily(ssod, p, mt=None):
+            res, err = real(ssod, p, mt, max_clades=N)
+            return (dict(res, phi=None) if res and ssod == ssod0 else res), err
+        with stubbed(compute, run_daily=run_daily):
+            want = forced(bare, names, n_kept, N, nophi)
             warm_logs(bare, want, N)
     finally:
         if not a.keep:

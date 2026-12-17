@@ -21,7 +21,7 @@ The pure core works on explore_panel's `scenarios` dict:
 records through explore._xmemo, keyed on the request without m_F and on the
 content of the explore_panel record they read. A record holds the scenarios and
 the tests; the request's rules, the notes and `capped` (explore.capped: the
-simulations behind the answer whose daily record is capped) are added when served.
+simulations the answer counts whose daily record is capped) are added when served.
 """
 import math
 
@@ -384,7 +384,7 @@ def outbreaks(store, q):
     `seed` (a seed_index) with it, restrict the runs; then tests is null."""
     r = read_rules(q)
     out = views.outbreaks_served(explore._xmemo(store, "outbreaks", [_rules(r)], (), None), r, ALPHA)
-    out["capped"] = explore.capped(store, r, r["seeds"], r["scenario"], r["seed"])
+    out["capped"] = explore.capped(store, r, {sc: [x["seed"] for x in v["runs"]] for sc, v in out["scenarios"].items()})
     return out
 
 
@@ -403,5 +403,5 @@ def outbreak_grid(store, q):
     owner's decision); p_holm_control is the control-only family."""
     r = read_rules(q, grid=True)
     out = views.outbreak_grid_served(explore._xmemo(store, "outbreak_grid", [_rules(r)], (), None), r, ALPHA)
-    out["capped"] = explore.capped(store, r, r["seeds"])
+    out["capped"] = explore.capped(store, r, seeds=r["seeds"])
     return out
