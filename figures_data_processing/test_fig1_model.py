@@ -52,6 +52,18 @@ def main():
             same = raises(lambda: pd.testing.assert_frame_equal(back, df, check_exact=True,
                                                                 check_index_type=True)) is None
             check(same and list(back.dtypes) == list(df.dtypes), f"{n}: exact, dtypes {[str(d) for d in df.dtypes]}")
+        import zipfile
+        p = os.path.join(top, "test_floats.npz")
+        with zipfile.ZipFile(p) as z:
+            packed = all(i.compress_type == zipfile.ZIP_DEFLATED for i in z.infolist())
+        plain = os.path.join(top, "test_floats_plain.npz")
+        with np.load(p, allow_pickle=False) as z:
+            np.savez(plain, **{k: z[k] for k in z.files})
+        same = raises(lambda: pd.testing.assert_frame_equal(fig1_model.read_frame(plain), frames["floats"],
+                                                            check_exact=True)) is None
+        check(packed and same and os.path.getsize(p) < os.path.getsize(plain),
+              f"frames are written compressed ({os.path.getsize(plain)} -> {os.path.getsize(p)} bytes); "
+              f"a frame saved uncompressed before v2.7.26 reads the same")
         check(raises(lambda: fig1_model.write_frame(os.path.join(top, "test_x.npz"),
                                                     pd.DataFrame({"a": [1]}, index=[5]))),
               "a non-RangeIndex frame is refused")

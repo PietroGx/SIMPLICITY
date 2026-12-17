@@ -9,9 +9,9 @@ values innermost, starting at offsets 1010 and 2354 (both 18 mod 32), so every
 m_F = 0 job of both kinds landed on the shards 2 mod 8. episodes at m_F = 0
 bootstraps every emergence episode of a build pooled (panels.episode_view ->
 _boot: an NBOOT x n matrix), and it was never memoised, so warming it computed
-and discarded. Checked on a fake 168-build store (scratch test_warm_shards_*):
+and discarded. Checked on a fake 144-build store (scratch test_warm_shards_*):
 
-  the legacy stride, as a negative control: all 168 m_F = 0 p3 jobs on 4 shards;
+  the legacy stride, as a negative control: all 144 m_F = 0 p3 jobs on 4 shards;
   shard(): every shard gets several m_F values and at most 3x its fair share of
   m_F = 0; the shards partition the plan; no episodes kind is planned.
 '''

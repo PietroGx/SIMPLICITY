@@ -65,7 +65,7 @@ def write_frame(path, df):
     if meta["columns"] != list(df.columns):
         raise TypeError(f"{path}: column names must be strings")
     tmp = path + ".tmp.npz"
-    np.savez(tmp, __meta__=np.array(json.dumps(meta)), **arrs)
+    np.savez_compressed(tmp, __meta__=np.array(json.dumps(meta)), **arrs)
     pd.testing.assert_frame_equal(read_frame(tmp), df, check_exact=True, check_index_type=True,
                                   check_column_type=True)
     os.replace(tmp, path)

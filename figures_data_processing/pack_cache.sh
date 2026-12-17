@@ -21,7 +21,7 @@
 # be afterok, which cancelled this job on any failure: the only sign of a
 # broken grid was an archive that never appeared. It can also be run by hand.
 #
-# It REFUSES to pack a partial grid: an archive holding 150 of 168 builds looks
+# It REFUSES to pack a partial grid: an archive holding 130 of 144 builds looks
 # the same from the outside and would be found out later, on the wrong machine.
 #
 # Completeness comes from `sweep.py --missing`, which is the same `done()` test
@@ -173,7 +173,7 @@ fi
 # Warm the panels BEFORE packing, so the archive carries them. The grid is the
 # expensive precomputation but not the whole of it: panel 4 walks every build
 # and memoises a row per (build, m_T, burn-in), ~200 s per m_T value on a
-# 168-build grid. Warming here, where the data already is, costs one core-hour
+# 144-build grid. Warming here, where the data already is, costs one core-hour
 # of a compute node and saves that wait on every machine the archive reaches.
 # Under run_precompute.sh the slurm_warm.sh array has already done it, so this
 # pass plans only the jobs whose saved record is absent (--missing: a stat per

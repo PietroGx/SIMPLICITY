@@ -33,7 +33,7 @@
 # job runs, refuses, and prints which grid indices are missing.
 #
 # Before submitting it runs the checks that are cheap on a login node and
-# expensive to get wrong 168 builds in, then shows what it found and asks. The
+# expensive to get wrong 144 builds in, then shows what it found and asks. The
 # clade-rule check is the one that matters: if the clade definition is broken,
 # every build in the grid is wrong in the same way and nothing downstream will
 # say so.
@@ -92,7 +92,7 @@
 # reports what a task actually costs on THIS cluster. Until it has been run the
 # cost line is an assumption: the one-build-per-task array was timed at 6 min a
 # build at --procs 2 on a developer box, which is the wrong machine with the
-# wrong core count. Run it once before committing to 21.
+# wrong core count. Run it once before committing to 18.
 #     STAMP=3 SEEDS=50 bash figures_data_processing/run_precompute.sh
 #
 # The env: this activates `simplicity` itself. scripts/launchers/start_simplicity_session.sh

@@ -5,6 +5,28 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.26 — 2026-12-17 — pietro gerletti
+
+### fig1_model frames are written as compressed npz
+
+- `fig1_model.write_frame`: `np.savez_compressed` in place of `np.savez`.
+  `read_frame` (`np.load`) reads both, so a `fig1_model/` exported before
+  this version is read as it is; the values are compared exactly on write as
+  before. `files` in `fig1_model/index.json` stays the sha256 of each .npz
+  file as written (an npz is a zip whose bytes are not reproducible, before
+  this version either).
+- Consequence: `fig1_model.py` is one of the files `fig1_model.code_hash()`
+  and `fig1.code_hash()` hash, so an existing `fig1/` reports stale ("code")
+  and `fig1.py` warns that `fig1_model/` was made by other code, until
+  `fig1.py` is run again locally. No number changes. `compress_store.py` does
+  not rewrite the .npz of an existing `fig1_model/`: they are compressed at
+  the next export.
+- Tests: `test_fig1_model.py` +1.
+- Comments only: the grid counts in `pack_cache.sh`, `run_precompute.sh` and
+  `tests/test_warm_shards.py` say 144 builds and 18 groups (v2.7.24).
+
+------------------------------------------------------------------------
+
 ## Version 2.7.25 — 2026-12-17 — pietro gerletti
 
 ### The panels index says which m_T values the store has
