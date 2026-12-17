@@ -190,9 +190,12 @@ def index(store):
     # simulations per scenario a run index can name: the most any build or the tx table holds
     n_seeds = {sc: max([b.get("counts", {}).get(sc, 0) for b in built]
                        + [(txi or {}).get("counts", {}).get(sc, 0)]) for sc in SCEN_ORDER}
+    # the m_T values the store holds a clade build at, at this checkout's build token
+    mt_values = sorted({float(b["params"]["mt"]) for b in built
+                        if b.get("code") == compute.code_hash() and "mt" in b.get("params", {})})
     return dict(store=store, code=compute.code_hash(), panels_code=code_hash(),
                 defaults=dict(compute.DEFAULTS, window="post"),
-                builds=built, transmissions=txi, prevalence=prevalence(store),
+                builds=built, mt_values=mt_values, transmissions=txi, prevalence=prevalence(store),
                 scen_order=SCEN_ORDER, n_seeds=n_seeds,
                 versions=versions.marker({k: kinds.code(k) for k in kinds.KINDS}))
 

@@ -8411,6 +8411,15 @@
   "win": 15.0,
   "window": "post"
  },
+ "mt_values": [
+  0.0,
+  0.001,
+  0.005,
+  0.01,
+  0.02,
+  0.05,
+  0.1
+ ],
  "n_seeds": {
   "HIV_high": 2,
   "HIV_low": 2,
@@ -8536,7 +8545,7 @@
   ]
  },
  "versions": {
-  "api": 1,
+  "api": 2,
   "kinds": {
    "across_ci": "<version>",
    "across_rows": "<version>",

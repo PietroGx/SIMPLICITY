@@ -177,6 +177,7 @@ def main():
 
         print("drop")
         on = {n: c for n, c in contents(root).items() if not any(f"cache/{o}/" in n.replace(os.sep, "/") for o in off)}
+        ix0 = panels.index(store)
         log = []
         r = compress_store.run(root, dry=True, drop=True, out=log.append)
         check(sum("off the grid" in l for l in log) == 24 and all(os.path.isdir(os.path.join(cache, o)) for o in off),
@@ -205,7 +206,8 @@ def main():
         check(not errs and not loads and absent(store) == 0,
               f"those {len(left)} made again in {dt:.1f} s from saved across_rows records: {len(loads)} builds read")
         ix = panels.index(store)
-        check(len(ix["builds"]) == 144, "panels.index: 144 builds")
+        check(len(ix["builds"]) == 144 and ix["mt_values"] == compute.MT_GRID and ix0["mt_values"] == compute.MT_VALUES,
+              f"panels.index: 144 builds, mt_values {ix['mt_values']} (with the builds at 0: {ix0['mt_values']})")
         a_, sz = panels.across(store, dict(tfa.OP)), panels.across_size(store, dict(tfa.OP))
         check(a_["values"] == compute.MT_GRID == a_["values_full"] and a_["values_missing"] == [],
               "across: the six values of the grid, none reported missing")

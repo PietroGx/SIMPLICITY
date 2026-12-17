@@ -5,6 +5,26 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.25 — 2026-12-17 — pietro gerletti
+
+### The panels index says which m_T values the store has
+
+- `panels.index` (what `/api/index` serves) gains `mt_values`: the sorted m_T
+  values the store holds a clade build at, at this checkout's build token.
+  `[0.0, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1]` on a store with every build,
+  the six of `compute.MT_GRID` once the builds at 0 are dropped or were never
+  made. It is derived from the builds' `index.json`; no record kind's digest
+  moves.
+- **`api` is 2** (`versions.json`). The new field moves the surface
+  (e2bc455d057e -> 5a7ce6860b12), and `versions.record_surface` records a
+  moved surface only at a higher api. The Figures tool in SIMPLICITY-suite
+  reads `api` 1 and no other (`tools/studio/server.py`, `API = 1`): it
+  answers every request with TOO_OLD on this checkout until its `API` is 2.
+- Pins: `test_reference_refactor/index.json` re-pinned (the field, and `api`
+  in its `versions`); no other pin changed.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.24 — 2026-12-17 — pietro gerletti
 
 ### m_T = 0 is no longer precomputed; a store may drop those builds
