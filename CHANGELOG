@@ -5,6 +5,27 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.31 — 2026-12-18 — pietro gerletti
+
+### Audit: what S7/S8 ask against the warm plan
+
+No code change. Checked under `records.cached_only()` on the fixture
+(`test_warm_plan.py`'s S7/S8 part) and by reading the plan at `--pairs all`,
+which `run_precompute.sh` gives both `slurm_explore.sh` jobs.
+
+- Warmed: `/api/outbreak_grid` at the detection tabs' defaults
+  (`warm_explore.panels_to_warm`, then `warm_figure5`'s grid), at each N
+  (2, 3, 10, 20, 50), window (1, 7, 30, 60) and prominence (0.05, 0.2, 0.3,
+  0.5) level at the operating point, at k 5 and 10 and at each m_T of
+  `compute.MT_GRID`; `/api/outbreaks` for every scenario at the defaults
+  (`outbreak_queries`); `scenario_clades`/`run_clades` at (7, 0.01).
+- Not warmed: `scenario_clades` at any other (k, m_T), and the m_T walk at
+  m_T 0 on a store whose `mt_values` lists it. BACKLOG has both, with the cost
+  of warming the first (4,250 `run_clades` jobs, about 2.6 core-hours at the
+  measured 112 s per scenario); not added.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.30 — 2026-12-17 — pietro gerletti
 
 ### `capped` counts the simulations the answer counts

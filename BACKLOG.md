@@ -191,6 +191,21 @@ it invalidates output produced before it.
 
 ## To do
 
+- [ ] **`scenario_clades` off the operating point is not warmed** (audit,
+  v2.7.31): the Clustering tab's whole-scenario request (`/api/scenario_clades`,
+  built from `run_clades` records) is warmed only at k 7, m_T 0.01
+  (`warm_explore.py`, the `op` flag of its jobs); a first request at another
+  m_T took about 112 s on a production store. Warming every (k, m_T) of the
+  build grid: 17 more pairs x 5 scenarios x 50 simulations = 4,250 `run_clades`
+  jobs, about 17 x 5 x 112 s = 2.6 core-hours at that measured point, on the
+  `slurm_explore.sh` shards that already pool every pair at `--pairs all`. Store
+  size: about 17 times today's `run_clades` records at (7, 0.01) (on the fixture
+  61 kB for 10 simulations, a fifth of its runs/; a production store not
+  measured; lower m_T keeps more clades, so larger records). Not added: owner's call.
+  Also not warmed: S7/S8's m_T walk at m_T 0, which `tab_sa.js` asks when
+  `/api/index`'s `mt_values` lists 0 (stores with builds at 0, made before
+  v2.7.24); `grid_pairs` holds `compute.MT_GRID` only.
+
 - [ ] **run_clades at m_T = 0 on stores exported before v2.6.54** (#20261204-2136,
   #20261204-2137, #20261208-1819): their runs/ records have no `in_daily`, so
   `clades.run_clades` keeps every clade and only flags `never_sampled`, a
