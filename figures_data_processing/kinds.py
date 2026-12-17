@@ -309,6 +309,7 @@ def _fixture_pass_here(store, out):
     finally:
         globals()["entry"] = real
     groups = {}
+    sweep.with_mt(compute.MT_VALUES)        # every m_T the fixture store holds a build at, 0 included
     for b in sweep.grid():
         groups.setdefault((b["k"], b["mt"]), []).append(b)
     with tempfile.TemporaryDirectory(prefix="test_fixture_run_", dir=os.path.dirname(store_abs)) as tmp:

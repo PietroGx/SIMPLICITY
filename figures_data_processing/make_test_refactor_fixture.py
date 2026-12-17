@@ -18,7 +18,11 @@ makes starts test_smoke_:
              one repeat at a time, each in its own
              systemd-run --user --scope -p MemoryMax=2G
   store      prepare.py --local (check, tx, runs, explore, grid, warm; no
-             fig1_model, no pack) under one such scope, --procs 1
+             fig1_model, no pack) under one such scope, --procs 1. With
+             --all-builds also sweep.py --mt-values 0 before the warm step:
+             the grid left m_T = 0 in v2.7.24, and the fixture stays the store
+             of an experiment precomputed before that (pins at m_T = 0, and
+             the clade_build reference of versions.py prove, keep their builds)
 
 The model's names cannot carry this fixture's name: the figure code only
 reads an experiment called <impact_long_shedders name>_#<stamp>, and a stamp
@@ -128,19 +132,24 @@ def sims():
 
 
 def store(all_builds):
-    cmd = SCOPE + [PY, "-I", os.path.join(HERE, "prepare.py"), "--local", "--stamp", STAMP,
-                   "--exp-name", EXP_NAME, "--store", BASE_STORE, "--seeds", str(SEEDS),
-                   "--procs", "1", "--skip", "fig1_model"] + (["--all-builds"] if all_builds else [])
-    print(f"[fixture] {' '.join(cmd)}", flush=True)
-    rc = subprocess.run(cmd, cwd=ROOT, env=env()).returncode
-    if rc:
-        raise SystemExit(f"prepare.py exited {rc}")
+    ident = ["--stamp", STAMP, "--exp-name", EXP_NAME, "--store", BASE_STORE, "--seeds", str(SEEDS), "--procs", "1"]
+    prep = SCOPE + [PY, "-I", os.path.join(HERE, "prepare.py"), "--local"] + ident
+    cmds = [prep + ["--skip", "fig1_model"]]
+    if all_builds:
+        cmds = [prep + ["--skip", "fig1_model,warm", "--all-builds"],
+                SCOPE + [PY, "-I", os.path.join(HERE, "sweep.py"), "--mt-values", "0"] + ident,
+                prep + ["--only", "warm"]]
+    for cmd in cmds:
+        print(f"[fixture] {' '.join(cmd)}", flush=True)
+        rc = subprocess.run(cmd, cwd=ROOT, env=env()).returncode
+        if rc:
+            raise SystemExit(f"{os.path.basename(cmd[len(SCOPE) + 2])} exited {rc}")
 
 
 def main():
     a = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     a.add_argument("--clean", action="store_true")
-    a.add_argument("--all-builds", action="store_true", help="the whole grid, 21 (k, m_T) groups")
+    a.add_argument("--all-builds", action="store_true", help="the whole grid, 18 (k, m_T) groups, and the 3 at m_T = 0")
     a.add_argument("--only", choices=("sims", "store"))
     a.add_argument("--repeat", nargs=2, help=argparse.SUPPRESS)
     a = a.parse_args()

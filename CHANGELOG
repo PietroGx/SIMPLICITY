@@ -5,6 +5,51 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.24 — 2026-12-17 — pietro gerletti
+
+### m_T = 0 is no longer precomputed; a store may drop those builds
+
+Measured on store #20261211-1730: the 24 builds at m_T = 0 are 35 of its
+48.6 GB (`clades_HIV_high.json` 1.0 GB each).
+
+- `compute.MT_GRID` (new): `MT_VALUES` without 0, the precomputed m_T values.
+  `MT_VALUES` itself is unchanged: the values a store may hold a build at,
+  which the across answer still looks for. `sweep.MT` is `MT_GRID`, so the
+  grid is 144 builds in 18 groups, and `sweep.done()`, `--missing`,
+  `pack_cache.sh`'s completeness gate and `warm_explore.grid_pairs()` no
+  longer expect m_T = 0. `slurm_precompute.sh`: `--array=0-17`.
+  `sweep.py --mt-values 0` still builds them on request.
+- Dropping them from a store: `compress_store.py <store> --drop-off-grid`
+  (lists, then deletes; `--dry-run` only lists), then
+  `layout.py prune --apply`, which deletes the saved records keyed on a build
+  that is gone. `layout.py unpack --grid-only` leaves them out while
+  extracting an older pack.
+- No saved record of the other 144 builds is recomputed from a build, and no
+  kind gets a new version. across_rows is one record per build and stays.
+  across_ci and across_size are keyed on the across_rows records of the m_T
+  values present, so with the m_T = 0 builds gone each of them (one per
+  build, 2 x 144) gets a new key and is made again from the saved across_rows
+  records: on the fixture 288 records in 1.7 s with no build read
+  (`warm_panels.py --what across_ci,across_size`). Their content changes with
+  the values: `values` loses 0.0 and across_size's `ref_m`, the reference of
+  `kept_pct`, becomes 0.001.
+- `panels._across_of`: `values_missing` lists the missing values of
+  `MT_GRID` and `values_full` is `MT_GRID` plus any other value present, so a
+  store without m_T = 0 is not reported incomplete. On a store that has every
+  value the across answer is as before. Digests of across_ci and across_size
+  moved; `versions.py prove across_ci across_size`: "version 1" for both.
+- The fixture keeps its m_T = 0 builds, as the store of an experiment
+  precomputed before this version: `make_test_refactor_fixture.py
+  --all-builds` adds `sweep.py --mt-values 0`, and the fixture pass of
+  `versions.py prove` computes clade_build at all 7 values. All 198 pins and
+  the reference of every kind are unchanged (19 of 19 kinds identical).
+- Not deleted by either tool: saved records with no clade build among their
+  inputs that were made at m_T = 0 (daily, anchors, explore_panel and what
+  reads them). BACKLOG.
+- Tests: `test_compressed_store.py` 26 (grid, drop, prune, which keys move).
+
+------------------------------------------------------------------------
+
 ## Version 2.7.23 — 2026-12-17 — pietro gerletti
 
 ### A store's large text files are kept gzip-compressed

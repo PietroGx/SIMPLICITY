@@ -784,6 +784,7 @@ RUNS_DIR = "runs"
 # panels cannot disagree about which values exist. Clade sizes stay in doubling
 # bins, as the artifact drew them.
 MT_VALUES = compute.MT_VALUES
+MT_GRID = compute.MT_GRID
 ACROSS_METRICS = ["clades", "singleton_frac", "median_size", "max_div",
                   "never_tx_frac"]
 
@@ -941,7 +942,9 @@ def _across_of(p, rows):
     `figures_data_processing/slurm_precompute.sh` is what fills the grid.
 
     m_T = 0 means no transmission minimum, so it is the value where the
-    definition is divergence alone. Above it a clade had to have transmitted,
+    definition is divergence alone; it is not precomputed since v2.7.24
+    (compute.MT_GRID), so a store has it only if it still holds those builds,
+    and it is never reported missing. Above it a clade had to have transmitted,
     though a designated clade can still carry no transmissions OF ITS OWN once
     its descendants have split off, which is why `never_tx_pct` is reported at
     every value.
@@ -967,7 +970,8 @@ def _across_of(p, rows):
         out[sc] = dict(runs=len(series), seeds=series, size_bins=bins[sc],
                        median=_median_per_value(series, values_present))
     return dict(kind="across", params=p, values=values_present,
-                values_missing=[m for m in MT_VALUES if m not in values_present], values_full=MT_VALUES,
+                values_missing=[m for m in MT_GRID if m not in values_present],
+                values_full=[m for m in MT_VALUES if m in MT_GRID or m in values_present],
                 metrics=ACROSS_METRICS, scenarios=out)
 
 

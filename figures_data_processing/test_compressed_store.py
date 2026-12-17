@@ -12,10 +12,15 @@ is never written to.
   unpack    a pack of the plain store unpacks compressed, member by member,
             leaving out the clade builds outside the grid; a pack of the
             compressed store unpacks to the same content
+  grid      sweep's grid is 144 builds in 18 groups, none at m_T = 0
+  drop      compress_store --drop-off-grid deletes the 24 builds at m_T = 0;
+            layout prune then deletes their records; of the other 144 builds
+            only across_ci and across_size get new keys, and they are made
+            from saved across_rows records without reading a build
 
     systemd-run --user --scope -p MemoryMax=2G python -I figures_data_processing/test_compressed_store.py [--keep]
 """
-import argparse, json, os, shutil, sys
+import argparse, collections, gzip, json, os, shutil, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -24,8 +29,11 @@ os.environ.setdefault("SIMPLICITY_SMOKE", "1")
 import test_fixture_answers as tfa
 os.environ.setdefault("SIMPLICITY_EXPERIMENT_SETTINGS", tfa.SETTINGS)
 import compress_store
+import compute
 import layout
+import panels
 import storefile as sf
+import sweep
 import warm_panels
 
 SCRATCH = os.path.join(tfa.FIXTURE, "test_compressed_store_scratch")
@@ -61,6 +69,18 @@ def absent(store):
     return len(warm_panels.plan(store, warm_panels.KINDS, missing=True)[1])
 
 
+def make_plain(root):
+    """Every file of the copy as a store held it before v2.7.23."""
+    for d, _, fs in os.walk(root):
+        for f in fs:
+            p = os.path.join(d, f)
+            if sf.is_gz(p):
+                with open(p, "rb") as fh:
+                    b = gzip.decompress(fh.read())
+                with open(p, "wb") as fh:
+                    fh.write(b)
+
+
 def pinned(label, store):
     r = tfa.run_pass(label, store, None)
     bad = []
@@ -84,6 +104,7 @@ def main():
         base = os.path.join(SCRATCH, "test_plain")
         store = tfa.scratch_copy(base, memos=True)
         root = os.path.dirname(store)
+        make_plain(root)
         plain = contents(root)
         n_jobs = len(warm_panels.plan(store, warm_panels.KINDS)[1])
 
@@ -109,6 +130,7 @@ def main():
         check(n == 198 and not bad, f"{n} pinned answers computed from the bare compressed store" + (f"; DIFFER {bad[:5]}" if bad else ""))
         recs = lambda r_: {os.path.basename(n_) for n_ in contents(r_) if n_.endswith(".rec")}
         bare_plain = tfa.scratch_copy(os.path.join(SCRATCH, "test_bare_plain"), memos=False)
+        make_plain(os.path.dirname(bare_plain))
         pinned("plain_bare", bare_plain)
         new, old, have = recs(os.path.dirname(bare)), recs(os.path.dirname(bare_plain)), recs(tfa.STORE_ROOT)
         check(new and new == old, f"its {len(new)} fresh records carry the keys a bare plain store gives"
@@ -121,8 +143,7 @@ def main():
         check(n == 198 and not bad, f"{n} pinned answers from the converted store" + (f"; DIFFER {bad[:5]}" if bad else ""))
 
         print("unpack")
-        grid = {g for g in layout.grid_builds() if "_m0_" not in g}     # v2.7.24 takes m_T = 0 out of the grid itself
-        layout.grid_builds = lambda: grid
+        grid = layout.grid_builds()
         cache = os.path.join(store, "cache")
         off = sorted(n for n in os.listdir(cache) if layout.off_grid(n, grid))
         base2 = os.path.join(SCRATCH, "test_unpacked")
@@ -147,6 +168,54 @@ def main():
               f"a pack of the compressed store unpacks to the same content ({len(now)} files)")
         du = lambda d: sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d))
         print(f"       archives: plain store {du(os.path.dirname(mf)) / 1e6:.1f} MB, compressed store {du(os.path.dirname(mf2)) / 1e6:.1f} MB")
+
+        print("grid")
+        g = sweep.grid()
+        check(len(g) == 144 and len(sweep.groups()) == 18 and all(p["mt"] > 0 for p in g) and sweep.MT == compute.MT_GRID
+              and compute.MT_VALUES == [0.0] + compute.MT_GRID, "sweep.grid(): 144 builds in 18 groups, none at m_T = 0")
+        check(len(off) == 24 and all("_m0_" in o for o in off), "the fixture store holds 24 builds outside it, all at m_T = 0")
+
+        print("drop")
+        on = {n: c for n, c in contents(root).items() if not any(f"cache/{o}/" in n.replace(os.sep, "/") for o in off)}
+        log = []
+        r = compress_store.run(root, dry=True, drop=True, out=log.append)
+        check(sum("off the grid" in l for l in log) == 24 and all(os.path.isdir(os.path.join(cache, o)) for o in off),
+              f"--drop-off-grid --dry-run lists the 24 builds ({r['dropped'] / 1e6:.1f} MB), deletes none")
+        compress_store.run(root, drop=True, out=lambda s: None)
+        check(not any(os.path.exists(os.path.join(cache, o)) for o in off) and contents(root) == on,
+              "--drop-off-grid: their folders deleted, every other file as it was")
+        log = []
+        layout.prune(store, True, log)
+        gone = sum(int(l.split()[1]) for l in log if "clade build that is gone" in l)
+        check(gone == 24 * 15 + 1, f"layout prune: {gone} saved records keyed on those builds deleted "
+                                   f"(15 a build as warmed, and the p3b the answers pass saved at m_T = 0)")
+        left = warm_panels.plan(store, warm_panels.KINDS, missing=True)[1]
+        by = collections.Counter(k for k, _ in left)
+        check(dict(by) == {"across_ci": 144, "across_size": 144},
+              f"of the other 144 builds' records only across_ci and across_size have new keys: {dict(by)}")
+        loads, real = [], panels._load_builds
+        panels._load_builds = lambda *a_: loads.append(a_) or real(*a_)
+        warm_panels._init(store)
+        t0 = time.time()
+        try:
+            errs = [e for e in (warm_panels._one(j)[3] for j in left) if e]
+        finally:
+            panels._load_builds = real
+        dt = time.time() - t0
+        check(not errs and not loads and absent(store) == 0,
+              f"those {len(left)} made again in {dt:.1f} s from saved across_rows records: {len(loads)} builds read")
+        ix = panels.index(store)
+        check(len(ix["builds"]) == 144, "panels.index: 144 builds")
+        a_, sz = panels.across(store, dict(tfa.OP)), panels.across_size(store, dict(tfa.OP))
+        check(a_["values"] == compute.MT_GRID == a_["values_full"] and a_["values_missing"] == [],
+              "across: the six values of the grid, none reported missing")
+        check(sz["ref_m"] == 0.001, "across_size: ref_m, the reference of kept_pct, is now m_T = 0.001 (it was 0)")
+        try:
+            panels.panel(store, dict(tfa.ALT, n="1"))
+            raised = None
+        except FileNotFoundError as e:
+            raised = e
+        check(raised is not None, f"a panel asked at m_T = 0 raises FileNotFoundError ({raised})")
     finally:
         shutil.rmtree(tfa.SCRATCH, ignore_errors=True)
         if not a.keep:

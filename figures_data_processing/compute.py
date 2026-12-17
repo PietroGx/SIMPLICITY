@@ -50,11 +50,15 @@ DEFAULTS = dict(k=7, mt=0.01, win=15.0, prom=0.10, lo=0.10, hi=0.90)
 LAB = {"standard": 0, "long": 1, "mixed": 2, "founder": 3}
 WINDOWS = ("post", "all")   # "post" = from the burn-in day; "all" = whole record
 
-# The m_T values, kept identical to the artifact's runs/formation.json so the
-# across-the-set tab's axis is unchanged. It lives here rather than in
-# panels.py because m_T became a BUILD parameter in v2.5.5: this is the grid's
-# m_T axis, and the sweep driver and the panels must agree on it.
+# The m_T values a store may hold a clade build at, kept identical to the
+# artifact's runs/formation.json so the across-the-set tab's axis is unchanged.
+# It lives here rather than in panels.py because m_T became a BUILD parameter
+# in v2.5.5, and the sweep driver and the panels must agree on it.
 MT_VALUES = [0.0, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1]
+# The m_T values that are precomputed (sweep.py's grid). m_T = 0 is not since
+# v2.7.24: 24 of 168 builds, 35 of 48.6 GB of store #20261211-1730. A store
+# that still has those builds is read as before.
+MT_GRID = [m for m in MT_VALUES if m > 0]
 
 
 def code_hash():

@@ -21,7 +21,7 @@ not precomputed: it costs milliseconds and its rules are what you explore.
 
 k and m_T default to the studio's operating point (SIMPLICITY-suite tools/studio/web/settings.js).
 --pairs all does every (k, m_T) of the build grid instead, which S2 (the
-clustering sensitivity tab) measures Figure 5 at: 21 pairs, 21 times the work.
+clustering sensitivity tab) measures Figure 5 at: 18 pairs, 18 times the work.
 After the runs, the Figure 5 panel is warmed under the default rules and under
 every saved set (detection_presets.json): at each pair, and at the set's own
 (k, m_T) once per server-side level of S3 (sa_levels.json: smoothing window,
@@ -84,7 +84,7 @@ def sa_levels():
 
 
 def grid_pairs():
-    return [(k, float(m)) for k in sweep.K for m in compute.MT_VALUES]
+    return [(k, float(m)) for k in sweep.K for m in sweep.MT]
 
 
 def preset_query(p):

@@ -9,8 +9,9 @@ cannot be driven from the Export page. This runs them sequentially:
 A set whose directory already carries the current code hash and the full run
 count is skipped, so an interrupted sweep resumes where it stopped.
 
-The grid is 3 k x 7 m_T x 4 windows x 2 prominences = 168 builds. Clustering
-depends only on (k, m_T), so the builds are run as 21 GROUPS: one compute.py
+The grid is 3 k x 6 m_T x 4 windows x 2 prominences = 144 builds (m_T = 0 is
+not precomputed since v2.7.24; --mt-values builds other values). Clustering
+depends only on (k, m_T), so the builds are run as 18 GROUPS: one compute.py
 call per group clusters each run once and writes the group's 8 builds
 (`--pairs`). `figures_data_processing/slurm_precompute.sh` runs one group per Slurm array
 task. `--list` prints the builds, `--groups` the groups; `--only N` runs build
@@ -40,7 +41,7 @@ WIN = [1.0, 7.0, 15.0, 21.0]
 PROM = [0.10, 0.20]
 # m_T is a BUILD axis since v2.5.5: rule B designation uses it, so each value is
 # its own partition. The values come from compute, which the panels also read.
-MT = compute.MT_VALUES
+MT = compute.MT_GRID
 LO, HI, WINDOW = 0.10, 0.90, "post"
 DEFAULT_STORE = os.path.join(ROOT, "Data", "figures")
 
@@ -85,6 +86,12 @@ def groups():
     clusters once for all of its builds. The contract with
     `slurm_precompute.sh`, as grid() is for single builds."""
     return [dict(k=k, mt=m) for k, m in itertools.product(K, MT)]
+
+
+def with_mt(values):
+    """Make `values` the m_T axis of grid() and groups() in this process."""
+    global MT
+    MT = [float(m) for m in values]
 
 
 def group_of(p):
@@ -193,7 +200,14 @@ def main():
     ap.add_argument("--status", action="store_true",
                     help="print the tally per state, the old directory count "
                          "beside it, and a line per unfinished build.")
+    ap.add_argument("--mt-values", default=None,
+                    help="comma-separated m_T values in place of the grid's "
+                         "(compute.MT_GRID), e.g. 0 for the builds that are no "
+                         "longer precomputed. Every index (--only, --group, "
+                         "--missing) then counts within these.")
     a = ap.parse_args()
+    if a.mt_values:
+        with_mt(a.mt_values.split(","))
     from _scenarios import resolve_stamp
     a.stamp = resolve_stamp(a.stamp, a.exp_name)
 

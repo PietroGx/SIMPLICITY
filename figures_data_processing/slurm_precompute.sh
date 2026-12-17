@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=fig2_precompute
-#SBATCH --array=0-20
+#SBATCH --array=0-17
 #SBATCH --time=12:00:00
 #SBATCH --mem=48G
 #SBATCH --cpus-per-task=4
@@ -19,23 +19,24 @@
 # PARTITION and cannot be applied over an existing build. The grid therefore
 # gains m_T as an axis:
 #
-#     3 k  x  7 m_T  x  4 smoothing windows  x  2 prominences  =  168 builds
+#     3 k  x  6 m_T  x  4 smoothing windows  x  2 prominences  =  144 builds
+# (m_T = 0 left the grid in v2.7.24)
 #
 # Clustering depends only on (k, m_T); the window and prominence only change
 # the episodes. So one task is one (k, m_T) GROUP: it reads and clusters each
-# run once and writes the group's 8 builds (win x prom). 21 tasks, not 168.
+# run once and writes the group's 8 builds (win x prom). 18 tasks, not 144.
 #
 # The grid is NOT restated here. `sweep.py --groups` prints the groups and
 # `sweep.py --group N` runs group N, so the axes live in one place and the
 # array index is the contract between them. Check before submitting:
 #
-#     python -I figures_data_processing/sweep.py --groups | wc -l    # must equal 21
+#     python -I figures_data_processing/sweep.py --groups | wc -l    # must equal 18
 #
 # Usage, from the REPO ROOT:
 #
 #     mkdir -p Data/logs/precompute
-#     sbatch figures_data_processing/slurm_precompute.sh                      # all 21
-#     sbatch --array=0-6 figures_data_processing/slurm_precompute.sh          # one k block
+#     sbatch figures_data_processing/slurm_precompute.sh                      # all 18
+#     sbatch --array=0-5 figures_data_processing/slurm_precompute.sh          # one k block
 #     sbatch figures_data_processing/slurm_precompute.sh /scratch/$USER/cache # another out dir
 #     STAMP=3 sbatch figures_data_processing/slurm_precompute.sh            # another experiment
 #

@@ -11,6 +11,21 @@ it invalidates output produced before it.
 
 ## Blockers (before next production rerun)
 
+- [ ] (2026-12-17, v2.7.24) **The m_T tab's reference moves when m_T = 0 is
+  not built.** `panels._across_size_of` takes `ref_m`, the denominator of
+  `kept_pct` in the "what is left" table, as the first m_T value with a build:
+  0 until now, 0.001 on a store without the m_T = 0 builds (every store
+  precomputed from v2.7.24, and #20261211-1730 once
+  `compress_store.py --drop-off-grid` has run). The across answer's `values`
+  lose 0.0 the same way. Decide whether the table should say so, or whether
+  the across_rows records at m_T = 0 should be kept (they are small) and read
+  without their builds.
+- [ ] (2026-12-17, v2.7.24) **Saved records made at m_T = 0 without a clade
+  build among their inputs stay on disk** after `--drop-off-grid` and
+  `layout.py prune`: daily, anchors, explore_panel and the outbreak records
+  over them. `layout._stale` only knows a record by its kind's version and its
+  clade_build input; deleting these needs each kind's `parts` read for m_T.
+
 - [x] (2026-12-16, v2.7.21) **k_d came from a search that did not converge.**
   `get_k_d_from_diagnosis_rate` returned k_d off by +3.4% (tau_3 48.23) and
   -2.7% (tau_3 350.23) and outside its own tolerance; now a root finder
