@@ -5,6 +5,26 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.29 — 2026-12-17 — pietro gerletti
+
+### The warm plan drops the m_T row's every-scenario outbreaks
+
+- `warm_explore.py`: v2.7.27's five every-scenario `/api/outbreaks` answers at
+  the operating k and each other m_T (brkF 0.05, brkH 60, pick first) are no
+  longer warmed; `mt_row_queries` is gone and `warm_figure5` loses its `row`
+  argument. No page asks them: S7/S8 (`tab_sa.js` in SIMPLICITY-suite) read the
+  m_T row from `/api/outbreak_grid`, which `--pairs all` warms at every pair as
+  before. The every-scenario, per-scenario and per-simulation outbreaks at the
+  operating point are warmed as before. An answer already saved stays where it is.
+- No record kind's code moved: `versions.py check` 19 of 19; `api` stays 3.
+- Tests: `test_warm_plan.py`'s m_T-row part becomes the S7/S8 part (13: the
+  grids at each server-side level and the outbreaks at the defaults from disk
+  on the fixture; the k and m_T walks' grids after `warm_figure5` on their
+  panels; no outbreaks off the operating point); `test_warm_answers.py`'s
+  `--pairs all` check: 21 outbreaks requests, the m_T row as grids.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.28 — 2026-12-17 — pietro gerletti
 
 ### Answers built on daily records say how many of them are capped

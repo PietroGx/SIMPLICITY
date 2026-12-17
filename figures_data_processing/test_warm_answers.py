@@ -177,12 +177,10 @@ def main_stubbed(d):
     check(rc == 1 and "5 memo write(s) failed" in out, "5 outbreaks memos (seed 1 of each scenario) not saved: exit 1")
     rc, log, out = main_run(d, pairs="all")
     row = [dict(PAGE, seeds="3", mt=str(m)) for m in compute.MT_GRID if m != 0.01]
-    got = [okey(q) for q in log["outbreaks"]]
-    check(rc == 0 and len(got) == 21 + len(row) and all(okey(q) in got for q in row)
-          and len({okey(q) for q in log["panel"]} & {okey(q) for q in row}) == len(row),
-          f"--pairs all: also the m_T row of S7/S8, {len(row)} every-scenario outbreaks at k=7, "
-          f"each after its own panel, keyed as the page's")
-
+    check(rc == 0 and [okey(q) for q in log["outbreaks"]] == [okey(q) for q in page]
+          and len({okey(q) for q in log["grid"]} & {okey(q) for q in row}) == len(row),
+          f"--pairs all: the m_T row of S7/S8 as {len(row)} outbreak grids at k=7, no outbreaks "
+          f"beyond the {len(page)} at the operating point")
 
 def main():
     with tempfile.TemporaryDirectory(prefix="test_warm_answers_") as d:
