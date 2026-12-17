@@ -26,6 +26,7 @@ for _p in (ROOT, os.path.join(HERE, "prep"), HERE):
         sys.path.insert(0, _p)
 
 import codehash as ch
+import storefile as sf
 import compute
 import clades
 import explore
@@ -56,6 +57,7 @@ OUTSIDE = {
         "_in_build", "_in_build_tx", "_in_tx", "_in_across", "_in_runs", "_in_panel",
         "_in_run", "_in_scenario")},
     "dump_atomic": "atomic file write (exports)",
+    "sf": "storefile: a store file's content, compressed on disk or plain",
     "code_hash": "the clade build's directory token",
     "compute.code_hash": "the same, through compute",
     "TAG": "record kind's name (clades)",
@@ -219,11 +221,16 @@ def _body(o):
 def _fixture_pass_here(store, out):
     """In its own process: tfa.queries() on `store` with each kind's entry
     recorded, then the three export kinds on every fixture simulation and every
-    clade-build group of the grid."""
+    clade-build group of the grid. In-process caches (lru_cache) are emptied
+    before each entry, so what an entry reaches runs under it. The clades
+    queries run a second time on the store as an export from before v2.6.8
+    left it (runs/index.json without phi and end), where run_index reads the
+    transmission table."""
     import hashlib
     import json
     import tempfile
     import test_fixture_answers as tfa
+    import layout
     import records
     import sweep
     import simplicity.dir_manager as dm
@@ -265,6 +272,10 @@ def _fixture_pass_here(store, out):
         fn = real(kind)
 
         def call(where, *parts):
+            for m in (panels, explore, outbreaks, clades):
+                for v in list(vars(m).values()):
+                    if callable(getattr(v, "cache_clear", None)):
+                        v.cache_clear()
             res = run(kind, lambda: fn(where, *parts))
             data = json.loads(records._body(res))
             ins = inputs(kind, where, parts)
@@ -272,14 +283,29 @@ def _fixture_pass_here(store, out):
                 dict(key=records.key(kind, version(kind), list(parts), ins), inputs=ins))
             return res
         return call
-    globals()["entry"] = recorded
-    try:
+    def ask(mods=None):
         for name, mod, fn, q in tfa.queries():
+            if mods and mod not in mods:
+                continue
             f = getattr(__import__(mod), fn)
             try:
                 f(store) if q is None else f(store, dict(q))
             except Exception:                                          # noqa: BLE001  pinned as raising
                 pass
+    globals()["entry"] = recorded
+    try:
+        ask()
+        f = os.path.join(store, panels.RUNS_DIR, "index.json")
+        with open(f) as fh:
+            idx = json.load(fh)
+        idx["seeds"] = [{k: v for k, v in s.items() if k not in ("phi", "end")} for s in idx["seeds"]]
+        with open(f, "w") as fh:
+            json.dump(idx, fh)
+        d = layout.memo_dir(store, "run_clades")
+        for n in os.listdir(d):
+            if n.startswith(("run_clades_", "clade_counts_")):
+                os.remove(os.path.join(d, n))
+        ask(("clades",))
     finally:
         globals()["entry"] = real
     groups = {}
@@ -302,8 +328,7 @@ def _fixture_pass_here(store, out):
                 files = {}
                 for p, _, fs in os.walk(d):
                     for n in fs:
-                        with open(os.path.join(p, n), "rb") as fh:
-                            files[os.path.relpath(os.path.join(p, n), d)] = hashlib.sha256(fh.read()).hexdigest()
+                        files[os.path.relpath(os.path.join(p, n), d)] = sf.digest(os.path.join(p, n))[1]
                 put("per_seed_export", [sc, seed], _body([res, sorted(files.items())]).replace(d, "<out>"))
     with open(out, "w") as fh:
         json.dump({k: dict(records=v["records"], called=sorted(v["called"])) for k, v in rep.items()}, fh)

@@ -20,6 +20,7 @@ import codehash as ch
 import compute
 import layout
 import records
+import storefile as sf
 import views
 import simplicity.clustering as cl
 from experiment import Experiment
@@ -206,7 +207,7 @@ def _load_builds(store, p):
     for sc in idx["scenarios"]:
         f = os.path.join(d, f"clades_{sc}.json")
         if os.path.exists(f):
-            out[sc] = json.load(open(f))["runs"]
+            out[sc] = sf.load(f)["runs"]
     return idx, out
 
 
@@ -370,7 +371,7 @@ def panel1_hosts(store, p, burnin):
     for sc in SCEN_ORDER:
         f = os.path.join(tx, f"tx_{sc}.json")
         hosts = ({r["seed"]: r["n_long"] / r["n_infected"]
-                  for r in json.load(open(f))["runs"] if r["n_infected"]}
+                  for r in sf.load(f)["runs"] if r["n_infected"]}
                  if os.path.exists(f) else {})
         G = ("founding", "standard", "mostly_std", "mostly_long", "only_long", "any_long")
         per, pin = {g: [] for g in G}, {g: [] for g in G}
@@ -442,7 +443,7 @@ def panel2(store, burnin):
     out = {}
     series = {}
     for sc in idx["scenarios"]:
-        runs = json.load(open(os.path.join(d, f"tx_{sc}.json")))["runs"]
+        runs = sf.load(os.path.join(d, f"tx_{sc}.json"))["runs"]
         who, cells, inten = [], {c: [] for c in CELLS}, dict(long=[], standard=[])
         # by transmitter type, as individuals_data spells it and fig3 filters it
         jumps = {t: ([], []) for t in ("long_shedder", "standard")}
@@ -798,7 +799,7 @@ def _tx_runs(store, sc):
     key = (f, os.stat(f).st_mtime_ns)
     if key not in _TX_RUNS:
         _TX_RUNS[key] = {r["seed"]: (r.get("phi"), r.get("end"))
-                         for r in json.load(open(f))["runs"]}
+                         for r in sf.load(f)["runs"]}
     return _TX_RUNS[key]
 
 
@@ -855,7 +856,7 @@ def run_file(store, q):
     f = os.path.join(store, RUNS_DIR, f"{scen}__{rec['seed']}.json")
     if not os.path.exists(f):
         raise FileNotFoundError(os.path.basename(f))
-    obj = json.load(open(f))
+    obj = sf.load(f)
     obj["phi"] = rec["phi"]
     obj["end"] = rec["end"]
     obj["seed_index"] = i

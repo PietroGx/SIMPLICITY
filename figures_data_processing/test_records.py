@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [ROOT, HERE]
 import records as rec
+import storefile as sf
 from experiment import Experiment
 
 ok = fail = 0
@@ -40,7 +41,7 @@ def atomic_cases(top):
     store = store_of(top, 1)
     k = rec.key("test_kind", "1", ["a", 1])
     f = rec.save(store, "test_kind", k, {"x": [1, 2.5, None]}, "1", code="c0", parts=["a", 1])
-    lines = open(f, "rb").read().split(b"\n")
+    lines = sf.read(f).split(b"\n")
     check(len(lines) == 3 and lines[2] == b"", f"two lines and a newline ({os.path.basename(f)})")
     check(f.endswith(".rec") and os.path.dirname(f).endswith(os.path.join("cache", "_panels")),
           "in layout.memo_dir as <kind>_<key>.rec")
@@ -90,7 +91,7 @@ def digest_cases(top):
              exp=Experiment("test_b", "2", b))
     pa, pb = rec.provenance(a, "test_kind", k), rec.provenance(b, "test_kind", k)
     check(pa != pb and pa["content"] == pb["content"], "other provenance, same content digest")
-    body = open(rec.path(a, "test_kind", k), "rb").read().split(b"\n")[1]
+    body = sf.read(rec.path(a, "test_kind", k)).split(b"\n")[1]
     check(pa["content"] == hashlib.sha256(body).hexdigest(), "content is sha256 of line 2 bytes")
     want = {"kind", "version", "code", "parts", "inputs", "content", "experiment", "package",
             "git", "libs", "host", "time"}
@@ -163,9 +164,8 @@ def provenance_cases(top):
     store = store_of(top, 7)
     k = rec.key("test_kind", "1", ["lazy"])
     f = rec.save(store, "test_kind", k, {"big": 1}, "1", code="c")
-    head = open(f, "rb").readline()
-    with open(f, "wb") as fh:
-        fh.write(head + b"{this is not json\n")
+    head = sf.read(f).split(b"\n")[0] + b"\n"
+    sf.write(f, head + b"{this is not json\n")
     check(rec.provenance(store, "test_kind", k)["code"] == "c"
           and rec.content_digest(store, "test_kind", k) == json.loads(head)["content"],
           "line 2 invalid JSON: provenance and content_digest still read")

@@ -38,6 +38,8 @@ import sys
 import tempfile
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
+sys.path.insert(0, os.path.join(REPO, 'figures_data_processing'))
+import storefile as sf                                            # noqa: E402
 PY = sys.executable
 EXPORT = os.path.join(REPO, 'scripts', 'run_export.py')
 N = 'test_smoke_impact_long_shedders'
@@ -133,7 +135,9 @@ def files(root, *tops):
         for d, _, fs in os.walk(a):
             for f in fs:
                 p = os.path.join(d, f)
-                out[os.path.relpath(p, root)] = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+                r = os.path.relpath(p, root)
+                # the studio store by content: unpack compresses a plain record (storefile.py)
+                out[r] = sf.digest(p)[1] if r.startswith(STORE) else hashlib.sha256(open(p, 'rb').read()).hexdigest()
     return out
 
 

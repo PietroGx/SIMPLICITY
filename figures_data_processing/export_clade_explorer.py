@@ -55,7 +55,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, 'figures_data_processing', 'prep'), ROOT]   # this checkout's simplicity/
+sys.path[:0] = [os.path.join(ROOT, 'figures_data_processing'), os.path.join(ROOT, 'figures_data_processing', 'prep'), ROOT]   # this checkout's simplicity/
 
 import simplicity.dir_manager as dm
 import simplicity.output_manager as om
@@ -63,6 +63,7 @@ import simplicity.clustering as cl
 import burnin as pre
 from _scenarios import EXP_NAME, resolve_scenarios, one_sod, scenario_meta
 from atomic_json import dump_atomic
+import storefile as sf
 
 SCEN_ORDER = ["control", "SOT", "HIV_low", "HIV_high", "edge_case"]
 THRESHOLDS = [0, 3, 5, 7, 10, 15, 20]
@@ -219,7 +220,7 @@ def _export_seed(job):
     }
     path = os.path.join(outdir, f"{tag}.json")
     content = dump_atomic(obj, path, separators=(",", ":"))
-    return tag, os.path.getsize(path), None, dict(
+    return tag, sf.digest(path)[0], None, dict(
         phi=None if phi is None else round(phi, 2), end=round(end, 2), content=content)
 
 

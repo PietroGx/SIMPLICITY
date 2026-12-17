@@ -17,6 +17,7 @@ import os
 import numpy as np
 
 import clade_preprocess as cp
+import storefile as sf
 import detection as dt
 
 # ------------------------------------------------------------------ panels
@@ -92,7 +93,7 @@ def prevalence(store):
         for sc in idx.get("scenarios", []):
             m = (idx.get("meta") or {}).get(sc) or {}
             tf = os.path.join(store, "tx", f"tx_{sc}.json")
-            runs = json.load(open(tf))["runs"] if os.path.exists(tf) else []
+            runs = sf.load(tf)["runs"] if os.path.exists(tf) else []
             out[sc] = dict(
                 design=m.get("ratio"),
                 scope=(None if "onset" not in m else

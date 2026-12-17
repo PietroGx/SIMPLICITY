@@ -93,7 +93,7 @@ def audit(cache, key, idx):
         f = os.path.join(cache, key, f"clades_{sc}.json")
         if not os.path.isfile(f):
             continue
-        runs = json.load(open(f))["runs"]
+        runs = P.sf.load(f)["runs"]
         rows[sc] = runs
         g = kept = found = nodef = nophi = 0
         for r in runs:
@@ -172,7 +172,7 @@ def audit_panel2(store, burnin=True):
           f"{'cell den.':>10} {'long int.':>10} {'std int.':>9}   "
           f"{'mean n_long':>11} {'mean n_std':>10}")
     for sc in idx["scenarios"]:
-        runs = json.load(open(os.path.join(d, f"tx_{sc}.json")))["runs"]
+        runs = P.sf.load(os.path.join(d, f"tx_{sc}.json"))["runs"]
         nophi = noev = used = nlong = nstd = 0
         sl, ss = [], []
         for r in runs:

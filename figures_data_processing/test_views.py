@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ROOT]
 import test_fixture_answers as tfa                                # noqa: E402
+import storefile as sf                                             # noqa: E402
 
 os.environ.update(SIMPLICITY_SMOKE="1", SIMPLICITY_EXPERIMENT_SETTINGS=tfa.SETTINGS)
 SCRATCH = os.path.join(tfa.FIXTURE, "test_views_scratch")
@@ -254,7 +255,7 @@ def fixture_cases():
     words = wording()
     n, held, keys, sims = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
     for f in glob.glob(os.path.join(os.path.dirname(store), "**", "*.rec"), recursive=True):
-        with open(f, "rb") as fh:
+        with sf.reader(f) as fh:
             kind = json.loads(fh.readline())["kind"]
             body = fh.read().decode()
         data = json.loads(body)

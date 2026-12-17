@@ -8,6 +8,9 @@ import base64, csv, json, os, sys
 
 import numpy as np
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, 'figures_data_processing'))
+import storefile as sf
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "Data", "figures", "impact_long_shedders_1", "exploration", "tx")
 PREV = os.path.join(ROOT, "tests", "_prevalence_window.csv")
@@ -35,7 +38,7 @@ ck(idx["cells"] == CELLS, f"cell order is transmitter->recipient: {idx['cells']}
 ck(not idx["failed"], f"no simulation failed the two-route check ({len(idx['failed'])} failures)")
 ck(all(c == 50 for c in idx["counts"].values()), f"50 simulations each: {idx['counts']}")
 
-DATA = {s: json.load(open(os.path.join(OUT, f"tx_{s}.json")))["runs"] for s in scens}
+DATA = {s: sf.load(os.path.join(OUT, f"tx_{s}.json"))["runs"] for s in scens}
 
 print("\nB. every simulation's own arithmetic closes")
 bad_len = bad_sum = bad_tot = bad_neg = 0

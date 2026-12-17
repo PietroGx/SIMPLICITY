@@ -5,6 +5,58 @@ Ordered by version number. Dates use YYYY-MM-DD.
 
 ------------------------------------------------------------------------
 
+## Version 2.7.23 — 2026-12-17 — pietro gerletti
+
+### A store's large text files are kept gzip-compressed
+
+No computed value changes: every content digest and every record key is over
+the uncompressed content, as before.
+
+- `figures_data_processing/storefile.py` (new): the one place that opens a
+  store's saved records (`.rec`), `clades_<scenario>.json`, `runs/` and `tx/`
+  files. A file keeps its name and is told apart by the gzip magic bytes, so
+  a reader gets the same content from a compressed or a plain file and every
+  existing store and pack stays readable. Writers compress: gzip level 6,
+  mtime 0, no file name in the header, so the same content gives the same
+  bytes. `index.json` and `experiment.json` stay plain.
+- Writers: `records.save`, `prep/atomic_json.dump_atomic` (the digest it
+  returns is of the JSON, not of the file). Readers: `records`, `panels`
+  (`_load_builds`, `panel1_hosts`, `panel2`, `_tx_runs`, `run_file`),
+  `views.prevalence`, `explore._store_seeds`, `check_run_clades.py`,
+  `layout._stale`; `records.file_digest` is of the content. The per-seed
+  export's `bytes` stays the size of the JSON.
+- `compress_store.py` (new): converts an existing store in place, file by
+  file: temp file, read back, sha256 of the content against the original,
+  then replace. Restartable; `--dry-run`; never enters a `fig1/` folder.
+  `--drop-off-grid` lists, then deletes, the clade builds outside
+  `sweep.grid()` (none until v2.7.24).
+- `layout.py unpack` extracts member by member and compresses a plain member
+  on the way, so a pack of plain files never needs its uncompressed size on
+  disk; the sha256 check of the archives and every refusal stay.
+  `--grid-only` leaves out clade builds outside `sweep.grid()`. `pack`
+  archives a compressed store as it is.
+- Measured on the fixture store (4,231 files): 136.1 MB plain, 7.4 MB
+  compressed (18.4x). Its pack: 4.6 MB from the plain store, 7.0 MB from the
+  compressed one (files compressed one by one share nothing in the archive).
+- Ledger: 11 kinds' code digests moved (their readers call `storefile`);
+  `versions.py prove` gave "version 1" for each: p1, p1c, p1h, p2, p3, p3b,
+  across_rows, explore_panel, run_clades, clade_counts, per_seed_export.
+  `storefile` is outside every closure (`kinds.OUTSIDE["sf"]`), as `open` and
+  `json.load` were. The fixture pass (`kinds._fixture_pass_here`) now empties
+  the `lru_cache`s before each entry and asks the clades queries a second
+  time on a store without `phi`/`end` in `runs/index.json` (an export from
+  before v2.6.8), so `explore._store_seeds` and `panels._tx_runs` run under
+  the kinds that reach them.
+- A pack made from a compressed store needs v2.7.23 or later to be read.
+- Tests: `test_storefile.py` (23), `test_compressed_store.py` (15: the
+  fixture store converted, all 3,068 warm jobs find their record before and
+  after, the 198 pinned answers from the converted store, pack and unpack
+  both ways); `test_fixture_answers.py` PASS; `versions.py check` 19 of 19;
+  `tests/test_run_export.py` 53 ok, comparing the restored store by content.
+  Tests that read a store file by hand now go through `storefile`.
+
+------------------------------------------------------------------------
+
 ## Version 2.7.22 — 2026-12-16 — pietro gerletti
 
 ### Each run records its k_d; the figure store states the rule

@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ROOT]
 import test_fixture_answers as tfa                                # noqa: E402
+import storefile as sf                                             # noqa: E402
 
 SCRATCH = os.path.join(tfa.FIXTURE, "test_daily_without_build_scratch")
 os.environ.update(SIMPLICITY_SMOKE="1", SIMPLICITY_EXPERIMENT_SETTINGS=tfa.SETTINGS)
@@ -47,8 +48,7 @@ def equal(store):
         n["builds"] += 1
         n[f"window {p['window']}"] += 1
         for sc in idx["scenarios"]:
-            with open(os.path.join(os.path.dirname(f), f"clades_{sc}.json")) as fh:
-                runs = json.load(fh)["runs"]
+            runs = sf.load(os.path.join(os.path.dirname(f), f"clades_{sc}.json"))["runs"]
             for r in runs:
                 bc = {str(c["name"]): c for c in r["clades"]}
                 ser = panels._daily_series(exp, int(p["k"]), sc, r["seed"], float(p["mt"]))

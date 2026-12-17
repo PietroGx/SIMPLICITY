@@ -21,7 +21,7 @@ ROOT = os.path.dirname(HERE)
 sys.path[:0] = [ROOT, os.path.join(HERE, "prep"), HERE]
 
 ALLOWED = {
-    "views": {"json", "os", "numpy", "clade_preprocess", "detection"},
+    "views": {"json", "os", "numpy", "clade_preprocess", "detection", "storefile"},
     "detection": {"numpy", "scipy.ndimage", "scipy.signal", "clade_preprocess"},
 }
 # clade_preprocess imports simplicity.output_manager for its own file readers;
@@ -32,8 +32,8 @@ CP_PURE = {"smooth", "episodes_of", "rise_of", "TROUGH_PROM", "CENSOR_TOL"}
 FORBIDDEN = {"records", "kinds", "versions", "_memo", "_xmemo", "panels", "explore", "outbreaks", "clades",
              "compute", "om", "dm", "output_manager", "run_context", "ssod_for", "one_sod", "_load_builds"}
 # functions of views.py that open a file, and what they open
-OPENS = {"prevalence": "tx/index.json and tx_<scenario>.json: the transmission table, a saved record "
-                       "kind, for total prevalence; never simulation output"}
+OPENS = {"prevalence": "tx/index.json and, through storefile, tx_<scenario>.json: the transmission table, "
+                       "a saved record kind, for total prevalence; never simulation output"}
 
 KIND_MODULES = ("panels", "explore", "outbreaks", "clades")
 # what opens raw simulation output, as the kind modules could name it
@@ -102,7 +102,7 @@ def pure_module(mod, opens):
     bad = sorted({f"{f}: {b}" for f, b, a in u if b in FORBIDDEN} | {f"{f}: .{a}" for f, b, a in u if a in FORBIDDEN})
     check(not bad, f"{mod}.py names no record machinery, door, build reader or simulation output"
           + (f"; NAMES {bad}" if bad else ""))
-    op = sorted({f for f, b, a in u if b == "open" and a is None})
+    op = sorted({f for f, b, a in u if b == "open" and a is None or b == "sf"})
     check(set(op) <= set(opens), f"{mod}.py opens files only in {sorted(opens) or 'no function'}"
           + (f"; ALSO IN {sorted(set(op) - set(opens))}" if set(op) - set(opens) else ""))
     writes = [n for n in ast.walk(t) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "open"

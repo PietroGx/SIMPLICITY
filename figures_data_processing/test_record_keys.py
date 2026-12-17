@@ -32,6 +32,7 @@ ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, ROOT]
 import test_fixture_answers as tfa                                # noqa: E402
 import versions                                                   # noqa: E402
+import storefile as sf                                             # noqa: E402
 
 SCRATCH = os.path.join(tfa.FIXTURE, "test_record_keys_scratch")
 os.environ.update(SIMPLICITY_SMOKE="1", SIMPLICITY_EXPERIMENT_SETTINGS=tfa.SETTINGS)
@@ -122,7 +123,7 @@ def recs(store):
     for d, _, fs in os.walk(root):
         for f in fs:
             if f.endswith(".rec"):
-                with open(os.path.join(d, f), "rb") as fh:
+                with sf.reader(os.path.join(d, f)) as fh:
                     out[os.path.relpath(os.path.join(d, f), root)] = json.loads(fh.readline())
     return out
 
@@ -149,15 +150,14 @@ def copy_of(src_store, name):
 
 
 def sha(f):
-    with open(f, "rb") as fh:
-        return hashlib.sha256(fh.read()).hexdigest()
+    """sha256 of the file's content, compressed on disk or not."""
+    return sf.digest(f)[1]
 
 
 def rewrite(f, change):
     """A JSON file changed and written as its writer writes it; the new content digest."""
     from prep.atomic_json import dump_atomic
-    with open(f) as fh:
-        j = json.load(fh)
+    j = sf.load(f)
     change(j)
     return dump_atomic(j, f)
 
@@ -364,8 +364,7 @@ def changed(bare, rr, calls):
     store = copy_of(bare, "test_changed_run")
     f = os.path.join(store, "runs", "SOT__seed_0000.json")
     old = sha(f)
-    with open(f, "ab") as fh:
-        fh.write(b"\n")
+    sf.write(f, sf.read(f) + b"\n")
     rewrite(os.path.join(store, "runs", "index.json"),
             lambda j: [s.update(content=sha(f)) for s in j["seeds"] if s["tag"] == "SOT__seed_0000"])
     mv, n = moved(store, rr, calls)

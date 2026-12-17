@@ -5,6 +5,8 @@ A record is one file, `<kind>_<key>.rec`, in layout.memo_dir(store, kind):
     line 1  provenance JSON: kind, version, code, parts, inputs, content, ...
     line 2  the data as JSON
 
+The file is gzip-compressed on disk (storefile.py); a plain one reads the same.
+
 `content` is the sha256 of line 2's bytes, so a downstream key that names this
 record by content is indifferent to when, where or by which commit it was made.
 The key carries the record kind's version and the input records' content digests,
@@ -24,6 +26,7 @@ import sys
 import threading
 
 import layout
+import storefile as sf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -62,7 +65,7 @@ def exists(store, kind, k):
 
 
 def _lines(f):
-    with open(f, "rb") as fh:
+    with sf.reader(f) as fh:
         head = fh.readline()
         body = fh.read()
     return head, body[:-1] if body.endswith(b"\n") else body
@@ -70,7 +73,7 @@ def _lines(f):
 
 def provenance(store, kind, k):
     """Line 1 only; line 2 is never read."""
-    with open(path(store, kind, k), "rb") as fh:
+    with sf.reader(path(store, kind, k)) as fh:
         return json.loads(fh.readline())
 
 
@@ -84,16 +87,12 @@ def digest(data):
 
 
 def file_digest(f):
-    """sha256 of a file's bytes, held in-process on (size, mtime). Only for an
+    """sha256 of a file's content, held in-process on (size, mtime). Only for an
     export whose index.json records no content digest (written before v2.7.18)."""
     st = os.stat(f)
     k = (os.path.realpath(f), st.st_size, st.st_mtime_ns)
     if k not in _FILES:
-        h = hashlib.sha256()
-        with open(f, "rb") as fh:
-            for b in iter(lambda: fh.read(1 << 20), b""):
-                h.update(b)
-        _FILES[k] = h.hexdigest()
+        _FILES[k] = sf.digest(f)[1]
     return _FILES[k]
 
 
@@ -169,8 +168,7 @@ def save(store, kind, k, data, version, code=None, parts=None, inputs=None, exp=
     os.makedirs(os.path.dirname(f), exist_ok=True)
     tmp = f"{f}.{socket.gethostname()}.{os.getpid()}.{threading.get_ident()}.tmp"
     try:
-        with open(tmp, "wb") as fh:
-            fh.write(head + b"\n" + body + b"\n")
+        sf.write(tmp, head + b"\n" + body + b"\n", f)
         try:
             os.link(tmp, f)             # exclusive: fails if a writer got there first
         except FileExistsError:

@@ -39,6 +39,7 @@ import numpy as np
 import compute
 import panels
 import records
+import storefile as sf
 import views
 import clade_preprocess as cp
 # the detection rules themselves: pure functions, shared with views.explore
@@ -197,8 +198,7 @@ def _store_seeds(store, scen):
                     (os.path.join(store, "tx", f"tx_{scen}.json"), lambda j: j["runs"]),
                     (os.path.join(store, "tx", "index.json"), lambda j: j.get("failed", []))):
         if os.path.isfile(f):
-            with open(f) as fh:
-                got |= {r["seed"] for r in pick(json.load(fh)) if r.get("scenario", scen) == scen}
+            got |= {r["seed"] for r in pick(sf.load(f)) if r.get("scenario", scen) == scen}
     return sorted(got)
 
 

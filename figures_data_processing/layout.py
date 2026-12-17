@@ -14,6 +14,10 @@
 
 A saved record is <kind>_<key>.rec (records.py); its key holds no path and no
 file time, so a packed and unpacked store answers from the same records.
+Saved records, clades_<scenario>.json, runs/ and tx/ files are gzip-compressed
+under their own names (storefile.py). pack archives them as they are; unpack
+compresses a plain member while extracting it, so a pack of plain files never
+needs its uncompressed size on disk.
 
 Packed into Data_Export/<exp_name>_#<stamp>/figures/ (the run export's figures
 folder, scripts/run_export.py; Data_Export/figures/<exp_name>_<stamp>/ until
@@ -26,12 +30,15 @@ old file never survives next to a new one.
     python -I figures_data_processing/layout.py migrate [--apply] [--prune]
     python -I figures_data_processing/layout.py prune --stamp 2 [--exp-name NAME] [--apply]
     python -I figures_data_processing/layout.py pack --stamp 2 [--exp-name NAME] [--dest DIR]
-    python -I figures_data_processing/layout.py unpack <manifest.txt>
+    python -I figures_data_processing/layout.py unpack <manifest.txt> [--grid-only]
 """
 import argparse, datetime, gzip, hashlib, os, shutil, subprocess, sys, tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import storefile as sf
 BASE = os.path.join(ROOT, "Data", "figures")
 EXPORT = os.path.join(ROOT, "Data_Export", "figures")    # the old place, --out
 
@@ -162,7 +169,7 @@ def _stale(path, current, builds):
     """Why nothing can read the saved record at `path`, or None. Line 1 only."""
     import json
     try:
-        with open(path, "rb") as fh:
+        with sf.reader(path) as fh:
             head = json.loads(fh.readline())
         kind, version, inputs = head["kind"], head["version"], head.get("inputs") or {}
     except Exception:                                            # noqa: BLE001
@@ -427,12 +434,27 @@ def marker_differences(packed, here):
             if a.get(k) != b.get(k)]
 
 
-def unpack(mpath, base, force=False):
+def grid_builds():
+    """The clade builds of the precompute grid, as folder names less the __<token>."""
+    import compute
+    import sweep
+    return {compute.params_key(p).rsplit("__", 1)[0] for p in sweep.grid()}
+
+
+def off_grid(name, grid):
+    """Whether cache/<name> is a clade build outside `grid` (grid_builds())."""
+    return not name.startswith("_") and "__" in name and name.rsplit("__", 1)[0] not in grid
+
+
+def unpack(mpath, base, force=False, grid_only=False):
     """Check every archive a manifest lists, then replace each section whole.
 
     Nothing changes unless every archive is present, matches its checksum and
     holds only <tag>/<section>/ files. A section the manifest does not carry is
     removed, as is anything that is not a section; LOCAL ones (fig1/) stay.
+    Members are extracted one at a time, a plain one compressed on the way
+    (storefile.put). grid_only: clade builds outside the precompute grid are
+    not extracted.
     """
     name, stamp, h, rows = read_manifest(mpath)
     if not (name and stamp and h and rows):
@@ -462,21 +484,34 @@ def unpack(mpath, base, force=False):
     shutil.rmtree(stage, ignore_errors=True)
     os.makedirs(stage)
     log, packed = [], set()
+    grid, skipped = grid_builds() if grid_only else None, set()
     try:
         for f, n, _ in rows:
             with tarfile.open(os.path.join(src, f), "r:gz") as t:
-                ms = t.getmembers()
-                for m in ms:
+                seen = 0
+                for m in t:
+                    seen += 1
                     parts = m.name.split("/")
                     if len(parts) < 3 or parts[0] != tag or parts[1] not in SECTIONS \
-                            or ".." in parts or set(parts) & set(LOCAL + PATIENT) or not m.isreg():
+                            or ".." in parts or set(parts) & set(LOCAL + PATIENT) or not m.isreg() \
+                            or m.name.startswith("/"):
                         raise SystemExit(f"[unpack] REFUSING, nothing changed: {f} holds "
                                          f"{m.name!r}, outside {tag}/<section>/")
                     packed.add(parts[1])
-                if len(ms) != n:
+                    if grid_only and parts[1:3] == [EXPLORATION, "cache"] and len(parts) > 4 \
+                            and off_grid(parts[3], grid):
+                        skipped.add(parts[3])
+                        continue
+                    dest = os.path.join(stage, *parts)
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    sf.put(t.extractfile(m), dest)
+                    os.utime(dest, (m.mtime, m.mtime))
+                if seen != n:
                     raise SystemExit(f"[unpack] REFUSING, nothing changed: {f} holds "
-                                     f"{len(ms)} files, the manifest says {n}")
-                t.extractall(stage, filter="data")
+                                     f"{seen} files, the manifest says {n}")
+        if skipped:
+            log.append(f"skipped {len(skipped)} clade builds outside the grid: "
+                       f"{', '.join(sorted(skipped)[:3])}{', ...' if len(skipped) > 3 else ''}")
         os.makedirs(root, exist_ok=True)
         for s in SECTIONS:
             p = os.path.join(root, s)
@@ -485,7 +520,7 @@ def unpack(mpath, base, force=False):
                 log.append(f"{'replace' if s in packed else 'delete '} {s}/")
             elif s in packed:
                 log.append(f"add     {s}/")
-            if s in packed:
+            if s in packed and os.path.isdir(os.path.join(stage, tag, s)):
                 os.rename(os.path.join(stage, tag, s), p)
         for n in sorted(os.listdir(root)):
             if n not in SECTIONS + LOCAL:
@@ -513,6 +548,8 @@ def main():
     u.add_argument("manifest")
     u.add_argument("--base", default=BASE)
     u.add_argument("--force", action="store_true", help="install although the build hash differs")
+    u.add_argument("--grid-only", action="store_true",
+                   help="leave out clade builds outside the precompute grid (sweep.grid())")
     p = sub.add_parser("pack", help="archive one experiment into Data_Export/<name>_#<stamp>/figures")
     p.add_argument("--base", default=BASE)
     p.add_argument("--dest", default=None, help="the folder [Data_Export/<name>_#<stamp>/figures]")
@@ -535,7 +572,7 @@ def main():
             print("dry run: nothing changed. --apply to do it.")
         return 0
     if a.cmd == "unpack":
-        root, h, log = unpack(a.manifest, a.base, a.force)
+        root, h, log = unpack(a.manifest, a.base, a.force, a.grid_only)
         print("\n".join(f"[unpack] {l}" for l in log))
         print(f"[unpack] {root} at build hash {h}. Restart the studio to drop its memory cache.")
         return 0

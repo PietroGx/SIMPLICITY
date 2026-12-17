@@ -28,6 +28,7 @@ import outbreaks as ob                                            # noqa: E402
 import clades                                                     # noqa: E402
 import views                                                      # noqa: E402
 import check_run_clades as crc                                    # noqa: E402
+import storefile as sf                                            # noqa: E402
 
 PINNED = os.path.join(HERE, "test_reference_page")
 INFO = {"nl": "nl", "ns": "ns", "p": "p", "vote": "vote", "root": "root_host", "size": "size",
@@ -426,7 +427,7 @@ def daily(top):
             if err:
                 check(False, f"{seed}: export failed: {err}")
                 continue
-            o = json.load(open(os.path.join(rd, f"{tag}.json")))
+            o = sf.load(os.path.join(rd, f"{tag}.json"))
             index.append(dict(tag=tag, scenario="SOT", seed=seed, **run))
             ph = sim["ph"].sort_values("Time_emergence", kind="mergesort")
             want = ph["Lineage_name"].isin(set(sim["lf"]["Lineage_name"])).to_numpy()
@@ -472,7 +473,7 @@ def daily(top):
               f"check_run_clades on the exported records and compute._one's builds: {rep['matched']}/{rep['cases']} "
               "cases match, no differences")
         for fn in glob.glob(os.path.join(rd, "*__test_daily_seed_*.json")):
-            o = json.load(open(fn))
+            o = sf.load(fn)
             o.pop("in_daily")
             json.dump(o, open(fn, "w"))
         rep = crc.check(store, [k for k, _ in KM], [m for _, m in KM], os.path.join(top, "test_clades_daily_memo_bare"))

@@ -28,7 +28,7 @@
 "members": {
 "figures_data_processing/panels.py:SCEN_ORDER": "cfee8459d53c",
 "figures_data_processing/panels.py:_bin_counts": "1bb70e3feb68",
-"figures_data_processing/panels.py:_load_builds": "e331c84218c0",
+"figures_data_processing/panels.py:_load_builds": "a7a335e191ab",
 "figures_data_processing/panels.py:across_rows": "5ab6449aac0e",
 "simplicity/clustering.py:keep_designated_clades": "4518dcc7eae1"
 },
@@ -401,8 +401,8 @@
 "figures_data_processing/panels.py:RUNS_DIR": "e7ec00ead157",
 "figures_data_processing/panels.py:SCEN_ORDER": "cfee8459d53c",
 "figures_data_processing/panels.py:_TX_RUNS": "532564e9218f",
-"figures_data_processing/panels.py:_tx_runs": "7c2325892ed5",
-"figures_data_processing/panels.py:run_file": "9906dee984d1",
+"figures_data_processing/panels.py:_tx_runs": "11e8b61705b2",
+"figures_data_processing/panels.py:run_file": "94957dfddcf9",
 "figures_data_processing/panels.py:run_index": "fdcb1d60c206"
 },
 "python": "3.11.15",
@@ -491,7 +491,7 @@
 "figures_data_processing/explore.py:_POOL": "8f7a62886e6c",
 "figures_data_processing/explore.py:_panel_build": "680756ca4cb5",
 "figures_data_processing/explore.py:_seed_names": "15a0a897eb37",
-"figures_data_processing/explore.py:_store_seeds": "d8bad14a9497",
+"figures_data_processing/explore.py:_store_seeds": "6767a93f2fc9",
 "figures_data_processing/explore.py:pool": "f5d558d36464",
 "figures_data_processing/panels.py:RUNS_DIR": "e7ec00ead157",
 "figures_data_processing/prep/clade_preprocess.py:CENSOR_TOL": "7be1a5e8f13b",
@@ -616,7 +616,7 @@
 "figures_data_processing/panels.py:SEED": "838fd91c8dcb",
 "figures_data_processing/panels.py:_boot": "6f4f77ba145c",
 "figures_data_processing/panels.py:_dur": "d21a66ea0127",
-"figures_data_processing/panels.py:_load_builds": "e331c84218c0",
+"figures_data_processing/panels.py:_load_builds": "a7a335e191ab",
 "figures_data_processing/panels.py:_prev": "fe682be08de8",
 "figures_data_processing/panels.py:class_of": "79f8adef8792",
 "figures_data_processing/panels.py:classes_for": "3f0597f9ec8d",
@@ -635,7 +635,7 @@
 "members": {
 "figures_data_processing/panels.py:SCEN_ORDER": "cfee8459d53c",
 "figures_data_processing/panels.py:_dur": "d21a66ea0127",
-"figures_data_processing/panels.py:_load_builds": "e331c84218c0",
+"figures_data_processing/panels.py:_load_builds": "a7a335e191ab",
 "figures_data_processing/panels.py:_prev": "fe682be08de8",
 "figures_data_processing/panels.py:panel1_clades": "4217877e7da5",
 "simplicity/clustering.py:keep_designated_clades": "4518dcc7eae1"
@@ -654,9 +654,9 @@
 "figures_data_processing/panels.py:SEED": "838fd91c8dcb",
 "figures_data_processing/panels.py:_boot": "6f4f77ba145c",
 "figures_data_processing/panels.py:_dur": "d21a66ea0127",
-"figures_data_processing/panels.py:_load_builds": "e331c84218c0",
+"figures_data_processing/panels.py:_load_builds": "a7a335e191ab",
 "figures_data_processing/panels.py:_prev": "fe682be08de8",
-"figures_data_processing/panels.py:panel1_hosts": "0c736ea0ebdf",
+"figures_data_processing/panels.py:panel1_hosts": "f7b280937d8d",
 "simplicity/clustering.py:keep_designated_clades": "4518dcc7eae1"
 },
 "python": "3.11.15",
@@ -676,7 +676,7 @@
 "figures_data_processing/panels.py:_intensity_ratio": "c706de483bfe",
 "figures_data_processing/panels.py:_jump_summary": "4e8c07a7d18e",
 "figures_data_processing/panels.py:_violin": "eef5b7430840",
-"figures_data_processing/panels.py:panel2": "189589cd7a2a"
+"figures_data_processing/panels.py:panel2": "c775c68392ff"
 },
 "python": "3.11.15",
 "records": {
@@ -691,7 +691,7 @@
 "figures_data_processing/panels.py:SEED": "838fd91c8dcb",
 "figures_data_processing/panels.py:_boot": "6f4f77ba145c",
 "figures_data_processing/panels.py:_dur": "d21a66ea0127",
-"figures_data_processing/panels.py:_load_builds": "e331c84218c0",
+"figures_data_processing/panels.py:_load_builds": "a7a335e191ab",
 "figures_data_processing/panels.py:_prev": "fe682be08de8",
 "figures_data_processing/panels.py:class_of": "79f8adef8792",
 "figures_data_processing/panels.py:emergence_of": "0cae1989e216",
@@ -710,7 +710,7 @@
 "members": {
 "figures_data_processing/panels.py:SCEN_ORDER": "cfee8459d53c",
 "figures_data_processing/panels.py:_dur": "d21a66ea0127",
-"figures_data_processing/panels.py:_load_builds": "e331c84218c0",
+"figures_data_processing/panels.py:_load_builds": "a7a335e191ab",
 "figures_data_processing/panels.py:_prev": "fe682be08de8",
 "figures_data_processing/panels.py:panel3_breakouts": "c98f957e3184",
 "simplicity/clustering.py:keep_designated_clades": "4518dcc7eae1"
@@ -728,7 +728,7 @@
 "figures_data_processing/export_clade_explorer.py:THRESHOLDS": "a2740173c578",
 "figures_data_processing/export_clade_explorer.py:_b64": "fc6533f16988",
 "figures_data_processing/export_clade_explorer.py:_csr": "55623d3e03f1",
-"figures_data_processing/export_clade_explorer.py:_export_seed": "f5c2189f9ed8",
+"figures_data_processing/export_clade_explorer.py:_export_seed": "02645d430e01",
 "figures_data_processing/export_clade_explorer.py:infected_at": "dd3b99749f76",
 "figures_data_processing/export_clade_explorer.py:sample_index": "bcd44d2ab603",
 "figures_data_processing/export_clade_explorer.py:sib_order": "9ad47a55c6dc",
@@ -792,8 +792,8 @@
 "figures_data_processing/panels.py:RUNS_DIR": "e7ec00ead157",
 "figures_data_processing/panels.py:SCEN_ORDER": "cfee8459d53c",
 "figures_data_processing/panels.py:_TX_RUNS": "532564e9218f",
-"figures_data_processing/panels.py:_tx_runs": "7c2325892ed5",
-"figures_data_processing/panels.py:run_file": "9906dee984d1",
+"figures_data_processing/panels.py:_tx_runs": "11e8b61705b2",
+"figures_data_processing/panels.py:run_file": "94957dfddcf9",
 "figures_data_processing/panels.py:run_index": "fdcb1d60c206"
 },
 "python": "3.11.15",

@@ -225,8 +225,8 @@ def registry_cases(scratch):
         rc, out = run("prove", "across_rows", "--report", r1)
         led = vs.load()
         check(rc == 0 and "is version 1" in out and len(led["kinds"]["across_rows"]) == 1
-              and len(led["kinds"]["across_rows"][0]["digests"]) == 2,
-              f"prove: records identical, the edit ran -> version 1 holds both digests: {out.strip().splitlines()[-1:]}")
+              and len(led["kinds"]["across_rows"][0]["digests"]) == len(led0["kinds"]["across_rows"][0]["digests"]) + 1,
+              f"prove: records identical, the edit ran -> version 1 gains the digest: {out.strip().splitlines()[-1:]}")
         check(all(led["kinds"][k] == led0["kinds"][k] for k in led0["kinds"] if k != "across_rows"),
               "no other kind's entry in the ledger changed")
         rep1 = json.load(open(r1))

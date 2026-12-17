@@ -45,6 +45,7 @@ import compute                                                    # noqa: E402
 import panels                                                     # noqa: E402
 import warm_panels                                                # noqa: E402
 import clades                                                     # noqa: E402
+import storefile as sf                                            # noqa: E402
 import simplicity.clustering as cl                                # noqa: E402
 
 FIELDS = (("size", "nlin", "size"), ("nlong", "nlong", "nl"), ("ndef", "ndef", "ndef"),
@@ -101,8 +102,7 @@ def check(store, ks, mts, memo):
             pos = {r["seed"]: i for i, r in enumerate(ri.get(sc, []))}
             if not os.path.exists(f) or not pos:
                 continue
-            with open(f) as fh:
-                runs = json.load(fh)["runs"]
+            runs = sf.load(f)["runs"]
             for run in runs:
                 if run["seed"] not in pos:
                     continue

@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(HERE, "prep"), ROOT]
 from atomic_json import dump_atomic
+import storefile as sf
 
 ok = fail = 0
 
@@ -127,7 +128,7 @@ def atomic_cases():
         except TypeError:
             raised = True
         check(raised, "a failed dump raises")
-        check(json.load(open(f)) == {"old": 1}, "and the target keeps its old content")
+        check(sf.load(f) == {"old": 1}, "and the target keeps its old content")
         check(os.listdir(d) == ["test_target.json"], f"and no .tmp is left: {os.listdir(d)}")
         g = os.path.join(d, "test_plain.json")
         with open(g, "w") as fh:
@@ -145,7 +146,7 @@ def atomic_cases():
         check(partial, "control: the same failure through open(..., 'w') leaves a partial target")
 
         dump_atomic({"x": [1, 2]}, f, indent=1)
-        check(open(f).read() == json.dumps({"x": [1, 2]}, indent=1), "json.dump's keywords pass through")
+        check(sf.read(f).decode() == json.dumps({"x": [1, 2]}, indent=1), "json.dump's keywords pass through")
 
         for sub in ("runs", "tx"):
             os.makedirs(os.path.join(d, "store", sub))
